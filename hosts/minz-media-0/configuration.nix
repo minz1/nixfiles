@@ -140,6 +140,7 @@ in
     owner = "oci";
   };
   sops.templates.seadexerr-env = {
+    restartUnits = [ "seadexerr.service" ];
     content = ''
       SONARR_API_KEY=${config.sops.placeholder.sonarr_api_key}
       RADARR_API_KEY=${config.sops.placeholder.radarr_api_key}
