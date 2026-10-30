@@ -732,35 +732,6 @@ in
             { certificate_selection.any_tag = [ "media" ]; }
           ];
           routes = [
-            # Temporary (remove after 2026-10-27): flush browsers' heuristically cached pre-plugin web chunks.
-            {
-              match = [
-                {
-                  host = [ "jellyfin.minz1.com" ];
-                  path = [
-                    "/web/"
-                    "/web/index.html"
-                  ];
-                }
-              ];
-              handle = [
-                (
-                  jellyfinProxy
-                  // {
-                    headers = {
-                      request.delete = [
-                        "If-None-Match"
-                        "If-Modified-Since"
-                      ];
-                      response.set = {
-                        "Cache-Control" = [ "no-cache" ];
-                        "Clear-Site-Data" = [ ''"cache"'' ];
-                      };
-                    };
-                  }
-                )
-              ];
-            }
             # Nix store files are dated 1970, so without this browsers cache /web/ for years.
             {
               match = [
