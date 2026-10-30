@@ -841,7 +841,6 @@ in
   # The apps keep live SQLite DBs in WAL mode, so they're stopped for the ~30s snapshot; decypharr
   # stays up since it backs the streaming mounts, and its small DB is the one hot copy. Its usenet metadata is
   # its own target so the arrs' stop window doesn't grow with it.
-  systemd.services."restic-backups-media-configs".path = [ pkgs.systemd ];
   homelab.backups.targets.media-configs = {
     paths = [
       "/var/lib/sonarr"
