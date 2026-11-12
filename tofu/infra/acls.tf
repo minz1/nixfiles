@@ -577,7 +577,7 @@ resource "incus_network_acl" "media" {
       source           = local.admin_ips
       destination_port = local.ports["decypharr-ui"]
       protocol         = "tcp"
-      description      = "decypharr UI via Caddy, desktop over WireGuard only"
+      description      = "decypharr UI via Caddy, admin clients over WireGuard only"
       state            = "enabled"
     },
   ])
