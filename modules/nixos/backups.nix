@@ -103,6 +103,8 @@ in
         inherit (target) wants;
         after = target.wants;
         restartTriggers = [ config.sops.templates."restic-s3-env".content ];
+        startLimitIntervalSec = 7200;
+        startLimitBurst = 3;
         serviceConfig = mkHardened (
           let
             capabilities = [
@@ -117,7 +119,11 @@ in
             ambientCapabilities = capabilities;
             extraSystemCallFilter = target.extraSystemCallFilter;
           }
-        );
+        )
+        // {
+          Restart = "on-failure";
+          RestartSec = "10min";
+        };
       }
     ) cfg.targets;
   };

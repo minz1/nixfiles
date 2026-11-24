@@ -276,7 +276,7 @@ in
         ];
       in
       ''
-        curl -fsS --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
+        curl -fsS --retry 150 --retry-all-errors --retry-delay 2 -o /dev/null \
           -H @${config.sops.templates.bazarr-api-header.path} \
           --data-urlencode languages-enabled=en \
           --data-urlencode languages-enabled=ja \
