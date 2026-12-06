@@ -8,10 +8,6 @@ resource "incus_image" "bootstrap" {
   alias {
     name = "nixos-bootstrap"
   }
-
-  lifecycle {
-    create_before_destroy = true
-  }
 }
 
 resource "incus_image" "bootstrap_container" {
@@ -23,9 +19,5 @@ resource "incus_image" "bootstrap_container" {
 
   alias {
     name = "nixos-bootstrap-container"
-  }
-
-  lifecycle {
-    create_before_destroy = true
   }
 }
