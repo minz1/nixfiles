@@ -12,6 +12,14 @@
       interface = "wg1";
       listenPort = 51820;
     };
+    dev = {
+      type = "wireguard";
+      subnet = "10.11.0.0/24";
+      interface = "wg2";
+      listenPort = 51821;
+      isolated = true;
+      routeTable = 11;
+    };
     incus_bridge = {
       type = "incus";
       subnet = "10.10.0.0/24";
@@ -53,11 +61,19 @@
         nix_gib = 20;
         rustfs_disk = "/dev/disk/by-id/virtio-ord-0120c5fa42b742";
       };
-      networks.mgmt = {
-        ip = "10.8.0.1";
-        role = "server";
-        publicKey = "R42VqreOxYnlgs6SoaX+uOHrzComhJcOMshgjjXHcBc=";
-        endpoint = "144.202.58.162:51820";
+      networks = {
+        mgmt = {
+          ip = "10.8.0.1";
+          role = "server";
+          publicKey = "R42VqreOxYnlgs6SoaX+uOHrzComhJcOMshgjjXHcBc=";
+          endpoint = "144.202.58.162:51820";
+        };
+        dev = {
+          ip = "10.11.0.1";
+          role = "server";
+          publicKey = "OFuIKfg3PiGDvsBoqNi1Ay4htKBRrSzZIWmdUlWfhhI=";
+          endpoint = "144.202.58.162:51821";
+        };
       };
     };
 
@@ -68,6 +84,15 @@
         ip = "10.8.0.4";
         role = "client";
         publicKey = "2TsSYIS2fQMNCI1cXfRHGYF6F7B8DAw5eMtdbJfQoDA=";
+      };
+    };
+
+    minz-iphone = {
+      kind = "device";
+      networks.dev = {
+        ip = "10.11.0.3";
+        role = "client";
+        publicKey = "90uUshcO1WFCliQruDyUHKYKf5Tn8cj4mCRQbMNKFR8=";
       };
     };
 
@@ -166,7 +191,7 @@
         nix_gib = 60;
         total_gib = 100;
         cpus = 4;
-        memory_gib = 14;
+        memory_gib = 6;
       };
       networks.incus_bridge.ip = "10.10.0.13";
     };
@@ -196,6 +221,18 @@
       };
     };
 
+    minz-dev-0 = {
+      kind = "incus-vm";
+      roles = [ "dev-box" ];
+      incus = {
+        nix_gib = 30;
+        total_gib = 80;
+        cpus = 4;
+        memory_gib = 8;
+      };
+      networks.incus_bridge.ip = "10.10.0.16";
+    };
+
     minz-home-nix-0 = {
       kind = "incus-host";
       storage = {
@@ -223,6 +260,12 @@
           role = "client";
           publicKey = "5jZQ6SJ/TvsXkFhTV3U1MsNtTpeii0AsKSOM80KGiSE=";
           extraAllowedIPs = [ "10.10.0.0/24" ];
+        };
+        dev = {
+          ip = "10.11.0.2";
+          role = "client";
+          publicKey = "OOqesLchuXbvtazfZXcgpQJICv9tAWwAEAHx4qzZrnw=";
+          extraAllowedIPs = [ "10.10.0.16/32" ];
         };
         incus_bridge = {
           ip = "10.10.0.1";

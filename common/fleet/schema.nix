@@ -33,6 +33,8 @@ let
         type = types.nullOr types.port;
         default = null;
       };
+      isolated = flag;
+      routeTable = optInt "Dedicated policy routing table on server nodes for an isolated WireGuard network.";
     };
   };
 
@@ -129,6 +131,7 @@ let
             types.enum [
               "admin-client"
               "ci-runner"
+              "dev-box"
             ]
           );
           default = [ ];

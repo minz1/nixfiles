@@ -16,9 +16,10 @@ let
   );
   pkiPort = topology.services.step-ca.port;
   allHostIps = lib.mapAttrsToList (_: net: net.ip) (
-    lib.filterAttrs (name: _: name != "edge" && topology.networks.${name}.type != "lan") (
-      me.networks or { }
-    )
+    lib.filterAttrs (
+      name: _:
+      name != "edge" && topology.networks.${name}.type != "lan" && !topology.networks.${name}.isolated
+    ) (me.networks or { })
   );
 in
 {

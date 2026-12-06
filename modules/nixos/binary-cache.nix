@@ -14,7 +14,15 @@ let
   # ci-runner nodes get the runner incus_network_acl (tofu/infra/acls.tf), which grants full HTTP/HTTPS
   # egress for nix builds, unlike other Incus guests (default-reject) — safe to also use
   # cache.nixos.org as a substituter fallback here, the network access already exists.
-  restrictToAttic = isGuest && !lib.elem "ci-runner" topology.nodes.${hostName}.roles;
+  restrictToAttic =
+    isGuest
+    && !lib.any (
+      r:
+      lib.elem r [
+        "ci-runner"
+        "dev-box"
+      ]
+    ) topology.nodes.${hostName}.roles;
 in
 lib.mkMerge [
   (lib.mkIf restrictToAttic {

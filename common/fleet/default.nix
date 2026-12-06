@@ -40,7 +40,12 @@ let
     mapAttrsToList (net: m: {
       node = n.name;
       inherit net;
-      inherit (m) ip role endpoint;
+      inherit (m)
+        ip
+        role
+        endpoint
+        extraAllowedIPs
+        ;
     }) n.networks
   ) nodeList;
   inNet = net: filter (m: m.net == net) memberships;
@@ -82,6 +87,19 @@ let
     ) (attrNames cfg.networks)
     ++ map (m: "${m.node}: endpoint on ${m.net} but role is not server") (
       filter (m: m.endpoint != null && m.role != "server") memberships
+    )
+    ++ concatMap (
+      net:
+      let
+        v = cfg.networks.${net};
+        hasExtra = lib.any (m: m.extraAllowedIPs != [ ]) (inNet net);
+      in
+      lib.optional (
+        v.type == "wireguard" && v.isolated && hasExtra && v.routeTable == null
+      ) "network ${net}: isolated wireguard network with extraAllowedIPs needs routeTable"
+    ) (attrNames cfg.networks)
+    ++ map (t: "duplicate network routeTable ${toString t}") (
+      dupes (filter (t: t != null) (map (v: v.routeTable) (attrValues cfg.networks)))
     )
     ++ concatMap (
       n:
@@ -211,7 +229,12 @@ in
     );
   tunnelEndpoints = lib.sort lib.lessThan (
     map (m: m.ip) (
-      filter (m: nodes.${m.node}.kind == "vps" && cfg.networks.${m.net}.type == "wireguard") memberships
+      filter (
+        m:
+        nodes.${m.node}.kind == "vps"
+        && cfg.networks.${m.net}.type == "wireguard"
+        && !cfg.networks.${m.net}.isolated
+      ) memberships
     )
   );
   endpointsFor =

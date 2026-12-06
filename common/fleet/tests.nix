@@ -213,6 +213,35 @@ in
         "10.9.0.1"
       ];
     };
+    testIsolatedTunnelExcluded = {
+      expr =
+        (mkFleet (with' {
+          topology.networks.dev = {
+            type = "wireguard";
+            subnet = "10.11.0.0/24";
+            interface = "wg2";
+            listenPort = 51821;
+            isolated = true;
+          };
+          topology.nodes.hub.networks.dev = {
+            ip = "10.11.0.1";
+            role = "server";
+            endpoint = "192.0.2.1:51821";
+          };
+          topology.nodes.phone = {
+            kind = "device";
+            networks.dev = {
+              ip = "10.11.0.3";
+              role = "client";
+            };
+          };
+        })).tunnelEndpoints;
+      expected = [
+        "10.8.0.1"
+        "10.8.0.6"
+        "10.9.0.1"
+      ];
+    };
     testContracts = {
       expr =
         (mkFleet (withLocal {
@@ -327,6 +356,28 @@ in
     {
       name = "node on an unknown network";
       args = with' { topology.nodes.guest.networks.lan.ip = "192.168.0.2"; };
+    }
+    {
+      name = "isolated wireguard with extraAllowedIPs without routeTable";
+      args = with' {
+        topology.networks.dev = {
+          type = "wireguard";
+          subnet = "10.11.0.0/24";
+          interface = "wg2";
+          listenPort = 51821;
+          isolated = true;
+        };
+        topology.nodes.hub.networks.dev = {
+          ip = "10.11.0.1";
+          role = "server";
+          endpoint = "192.0.2.1:51821";
+        };
+        topology.nodes.host.networks.dev = {
+          ip = "10.11.0.2";
+          role = "client";
+          extraAllowedIPs = [ "10.10.0.16/32" ];
+        };
+      };
     }
     {
       name = "service hosted on a device";

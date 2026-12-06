@@ -82,6 +82,9 @@ let
       }
       // lib.optionalAttrs isServer {
         inherit (networkConfig) listenPort;
+      }
+      // lib.optionalAttrs (isServer && networkConfig.routeTable != null) {
+        table = toString networkConfig.routeTable;
       };
     };
 
@@ -104,6 +107,36 @@ in
   config = {
     networking.wireguard.interfaces = builtins.listToAttrs (
       lib.mapAttrsToList generateInterface wireguardNetworks
+    );
+
+    systemd.network.networks = builtins.listToAttrs (
+      lib.concatLists (
+        lib.mapAttrsToList (
+          networkName: networkConfig:
+          let
+            currentNetCfg = currentNode.networks.${networkName};
+          in
+          lib.optional (currentNetCfg.role == "server" && networkConfig.routeTable != null) {
+            name = "40-${networkConfig.interface}";
+            value = {
+              routingPolicyRules = [
+                {
+                  IncomingInterface = networkConfig.interface;
+                  Table = networkConfig.routeTable;
+                  Priority = 100;
+                }
+              ];
+              routes = [
+                {
+                  Destination = "0.0.0.0/0";
+                  Type = "blackhole";
+                  Table = networkConfig.routeTable;
+                }
+              ];
+            };
+          }
+        ) wireguardNetworks
+      )
     );
 
     # Servers route packets between peers — requires IP forwarding at the kernel level.

@@ -104,6 +104,21 @@ in
   };
 
   networking.nftables.enable = true;
+  networking.nftables.tables.wg-dev-isolation = {
+    family = "inet";
+    content = ''
+      chain input {
+        type filter hook input priority filter - 10; policy accept;
+        iifname "${topology.networks.dev.interface}" drop
+      }
+      chain forward {
+        type filter hook forward priority filter - 10; policy accept;
+        iifname "${topology.networks.dev.interface}" oifname "${topology.networks.dev.interface}" accept
+        iifname "${topology.networks.dev.interface}" drop
+        oifname "${topology.networks.dev.interface}" drop
+      }
+    '';
+  };
   homelab.wireguard.fleetTCPPorts = [
     topology.services.rustfs.port
   ];

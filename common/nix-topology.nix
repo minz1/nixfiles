@@ -7,12 +7,14 @@ let
   networkNames = {
     mgmt = "Management (WireGuard)";
     edge = "Edge (WireGuard)";
+    dev = "Dev Access (WireGuard)";
     incus_bridge = "Incus Bridge";
     home_lan = "Home LAN";
   };
 
   nodeIcons = {
     minz-desktop = "devices.laptop";
+    minz-iphone = "devices.laptop";
   };
 
   topoNetworks = lib.mapAttrs (name: net: {

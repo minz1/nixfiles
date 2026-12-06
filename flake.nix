@@ -286,6 +286,8 @@
               topology
               node
               mkHardened
+              home-manager
+              rex
               ;
           };
           modules = [

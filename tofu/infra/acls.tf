@@ -84,6 +84,7 @@ locals {
     "minz-attic-0"     = incus_network_acl.attic.name
     "minz-git-0"       = incus_network_acl.forgejo.name
     "minz-unifi-0"     = incus_network_acl.unifi.name
+    "minz-dev-0"       = incus_network_acl.dev.name
     }, {
     for n, v in local.all_nodes : n => incus_network_acl.runner.name if contains(v.roles, "ci-runner")
   })
@@ -632,4 +633,69 @@ resource "incus_network_acl" "unifi" {
       state            = "enabled"
     },
   ])
+}
+
+resource "incus_network_acl" "dev" {
+  name        = "dev"
+  description = "minz-dev-0: minimal bridge egress + public TCP 22/80/443 only"
+
+  ingress = local.common_ingress
+
+  egress = [
+    {
+      action      = "reject"
+      protocol    = "icmp6"
+      icmp_type   = "143"
+      description = "Suppress MLDv2 multicast listener reports (unlogged)"
+      state       = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = local.all_nodes["minz-home-nix-0"].networks.incus_bridge.ip
+      destination_port = "123"
+      protocol         = "udp"
+      description      = "NTP from the Incus host"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = local.all_nodes[var.fleet.services["step-ca"].host].networks.incus_bridge.ip
+      destination_port = local.ports["step-ca"]
+      protocol         = "tcp"
+      description      = "ACME for the internal cert (step-ca)"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = local.all_nodes[var.fleet.services.loki.host].networks.incus_bridge.ip
+      destination_port = local.ports.loki
+      protocol         = "tcp"
+      description      = "Alloy log push to Loki"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = local.all_nodes[var.fleet.services.attic.host].networks.incus_bridge.ip
+      destination_port = local.ports.attic
+      protocol         = "tcp"
+      description      = "Nix substituter (Attic)"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = join(",", local.public_ipv4)
+      destination_port = "22,80,443"
+      protocol         = "tcp"
+      description      = "Public IPv4 SSH, HTTP, HTTPS"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "2000::/3"
+      destination_port = "22,80,443"
+      protocol         = "tcp"
+      description      = "Public IPv6 SSH, HTTP, HTTPS"
+      state            = "enabled"
+    },
+  ]
 }
