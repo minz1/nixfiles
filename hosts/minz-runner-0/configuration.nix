@@ -47,7 +47,10 @@ in
   systemd.services.podman-runner-prune = {
     description = "Prune unused Podman images/containers/volumes for the CI runner cache";
     after = [ "user@${toString config.users.users.podman-runner.uid}.service" ];
-    path = [ pkgs.podman ];
+    path = [
+      "/run/wrappers"
+      pkgs.podman
+    ];
     serviceConfig = {
       Type = "oneshot";
       User = "podman-runner";
