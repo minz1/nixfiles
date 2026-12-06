@@ -403,9 +403,8 @@ in
                       |= "type=SYSCALL"
                       |= "key=\"svc-exec\""
                       !~ "exe=\"/nix/store/"
-                      !~ "UID=\"(oci|podman-runner)\""
+                      !~ "UID=\"(oci|podman-runner|unifi-oci)\""
                       !~ "exe=\"/var/lib/grafana/plugins/"
-                      !~ "exe=\"/var/lib/unifi/bin/mongod\""
                     [10m]
                   )
                 )
@@ -426,7 +425,7 @@ in
                       |~ "comm=\"(sh|bash|dash|ash|zsh|ksh|python[0-9.]*|perl|ruby|php|node|lua[0-9.]*)\""
                       !~ "comm=\"sh\".*UID=\"postgres\""
                       !~ "comm=\"bash\".*UID=\"git\""
-                      !~ "UID=\"podman-runner\""
+                      !~ "UID=\"(podman-runner|unifi-oci)\""
                     [10m]
                   )
                 )

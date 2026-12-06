@@ -76,7 +76,7 @@ with config.nodes;
     };
     unifi = {
       host = minz-unifi-0.name;
-      port = 8443;
+      port = 443;
     };
   };
   hostPorts.node-exporter = 9100;
