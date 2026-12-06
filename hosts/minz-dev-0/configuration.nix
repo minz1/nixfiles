@@ -123,11 +123,24 @@ in
   };
 
   services.openssh = {
-    settings.AllowUsers = [
-      "minz1@${desktopIp}"
-      "dev@${desktopIp}"
-      "dev@${iphoneIp}"
-    ];
+    settings = {
+      AllowUsers = [
+        "minz1@${desktopIp}"
+        "dev@${desktopIp}"
+        "dev@${iphoneIp}"
+      ];
+      Ciphers = [
+        "chacha20-poly1305@openssh.com"
+        "aes256-gcm@openssh.com"
+        "aes128-gcm@openssh.com"
+      ];
+      Macs = [
+        "hmac-sha2-512-etm@openssh.com"
+        "hmac-sha2-256-etm@openssh.com"
+        "umac-128-etm@openssh.com"
+        "hmac-sha2-256"
+      ];
+    };
     extraConfig = ''
       Match User dev Address ${desktopIp}
         AllowTcpForwarding yes
