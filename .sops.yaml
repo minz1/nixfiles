@@ -23,6 +23,8 @@ keys:
 
   - &minz-git-0 age1le933x7ueml6jh23ukduptafh6tmct6zc4e4e87ka9gz2zy7ceyq4zw9f7
 
+  - &minz-unifi-0 age1w52k7qzynjng8c63ewyp5x352rjhlfnpatg0rc83uax5xsfvw45qhrj3c8
+
   - &minz-desktop age1hex008rutasr2s8hfdzx7akqul50x8nxzs0h75xppeu5lxq77ywsg8v2gv
 
 creation_rules:
@@ -30,6 +32,12 @@ creation_rules:
     key_groups:
       - age:
           - *minz-git-0
+          - *minz-desktop
+
+  - path_regex: secrets/minz-unifi-0\.yaml$
+    key_groups:
+      - age:
+          - *minz-unifi-0
           - *minz-desktop
 
   - path_regex: secrets/shared/forgejo\.yaml$
@@ -165,6 +173,7 @@ creation_rules:
           - *minz-media-0
           - *minz-pki-0
           - *minz-services-0
+          - *minz-unifi-0
           - *minz-vultr-nix-0
           - *minz-desktop
 

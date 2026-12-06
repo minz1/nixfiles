@@ -11,3 +11,4 @@
 /nix/store/wr75wyy8ia29nvnh9zq2kbxg0fyd1li3-gssapi-1.11.1 sha256-WD2nDH37z+2a2nyVbdgU3pwCG43hl710dc+hkQ5v3tk=
 # lanzaboote stub: code/data identical, only PE timestamp/checksum/debug-GUID (lld hash of build incl. path) differ.
 /nix/store/ps221w3wz5phy3mczwxg3ys2nksymw2l-lanzaboote-stub-1.1.0 sha256-tTeyKPRZfxHo3g4sUjaFoaRw7L7lbX2YJPASKzn2hAk=
+/nix/store/pid0ihllcmlgnd40s1bym7vkq6sqx09c-lanzaboote-stub-1.2.0 sha256-0+pco8dwNupGxGeIaOZXG+gUCD+RqdzCkgFYSFLcAIg=

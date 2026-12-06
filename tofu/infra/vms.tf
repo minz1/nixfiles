@@ -59,6 +59,18 @@ resource "incus_instance" "vm" {
     )
   }
 
+  dynamic "device" {
+    for_each = contains(keys(each.value.networks), "home_lan") ? [1] : []
+    content {
+      name = "eth1"
+      type = "nic"
+      properties = {
+        nictype = "macvlan"
+        parent  = var.fleet.networks.home_lan.interface
+      }
+    }
+  }
+
   device {
     name = "root"
     type = "disk"

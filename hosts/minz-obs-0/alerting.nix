@@ -405,6 +405,7 @@ in
                       !~ "exe=\"/nix/store/"
                       !~ "UID=\"(oci|podman-runner)\""
                       !~ "exe=\"/var/lib/grafana/plugins/"
+                      !~ "exe=\"/var/lib/unifi/bin/mongod\""
                     [10m]
                   )
                 )
