@@ -105,25 +105,26 @@ in
         restartTriggers = [ config.sops.templates."restic-s3-env".content ];
         startLimitIntervalSec = 7200;
         startLimitBurst = 3;
-        serviceConfig = mkHardened (
-          let
-            capabilities = [
-              "CAP_DAC_OVERRIDE"
-              "CAP_DAC_READ_SEARCH"
-            ]
-            ++ target.extraCapabilities;
-          in
-          {
-            privateUsers = false;
-            capabilityBoundingSet = capabilities;
-            ambientCapabilities = capabilities;
-            extraSystemCallFilter = target.extraSystemCallFilter;
-          }
-        )
-        // {
-          Restart = "on-failure";
-          RestartSec = "10min";
-        };
+        serviceConfig =
+          mkHardened (
+            let
+              capabilities = [
+                "CAP_DAC_OVERRIDE"
+                "CAP_DAC_READ_SEARCH"
+              ]
+              ++ target.extraCapabilities;
+            in
+            {
+              privateUsers = false;
+              capabilityBoundingSet = capabilities;
+              ambientCapabilities = capabilities;
+              extraSystemCallFilter = target.extraSystemCallFilter;
+            }
+          )
+          // {
+            Restart = "on-failure";
+            RestartSec = "10min";
+          };
       }
     ) cfg.targets;
   };
