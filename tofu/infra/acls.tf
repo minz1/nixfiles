@@ -83,6 +83,7 @@ locals {
     "minz-game-0"      = incus_network_acl.game.name
     "minz-attic-0"     = incus_network_acl.attic.name
     "minz-git-0"       = incus_network_acl.forgejo.name
+    "minz-unifi-0"     = incus_network_acl.unifi.name
     }, {
     for n, v in local.all_nodes : n => incus_network_acl.runner.name if contains(v.roles, "ci-runner")
   })
@@ -594,6 +595,41 @@ resource "incus_network_acl" "media" {
       destination = "2000::/3"
       description = "Public IPv6 internet"
       state       = "enabled"
+    },
+  ])
+}
+
+resource "incus_network_acl" "unifi" {
+  name        = "unifi"
+  description = "minz-unifi-0: bridge-internal egress, RustFS backups, HTTPS for AP firmware, admin UI from mgmt"
+
+  ingress = concat(local.common_ingress, [
+    {
+      action           = "allow"
+      source           = local.admin_ips
+      destination_port = local.ports.unifi
+      protocol         = "tcp"
+      description      = "UniFi web UI from admin clients over WireGuard"
+      state            = "enabled"
+    },
+  ])
+
+  egress = concat(local.common_egress, [
+    {
+      action           = "allow"
+      destination      = local.mgmt_subnet
+      destination_port = local.ports.rustfs
+      protocol         = "tcp"
+      description      = "restic backups to RustFS on vultr-nix-0"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "0.0.0.0/0"
+      destination_port = "443"
+      protocol         = "tcp"
+      description      = "HTTPS egress for Ubiquiti AP firmware updates"
+      state            = "enabled"
     },
   ])
 }

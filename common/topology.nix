@@ -89,7 +89,7 @@
       incus = {
         root_gib = 160;
         cpus = 4;
-        memory_gib = 14;
+        memory_gib = 10;
         gpu = true;
         nesting = true;
       };
@@ -180,6 +180,20 @@
         memory_gib = 2;
       };
       networks.incus_bridge.ip = "10.10.0.14";
+    };
+
+    minz-unifi-0 = {
+      kind = "incus-vm";
+      incus = {
+        nix_gib = 15;
+        total_gib = 25;
+        cpus = 2;
+        memory_gib = 2;
+      };
+      networks = {
+        incus_bridge.ip = "10.10.0.15";
+        home_lan.ip = "192.168.0.6";
+      };
     };
 
     minz-home-nix-0 = {
