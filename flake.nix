@@ -287,6 +287,7 @@
               node
               mkHardened
               home-manager
+              llm-agents
               rex
               ;
           };
