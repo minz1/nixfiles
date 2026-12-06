@@ -57,6 +57,10 @@ in
   programs.fish.enable = true;
   documentation.man.cache.enable = false;
 
+  programs.ssh.knownHosts."git.minz1.com" = {
+    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEiNsLA9PhsTGg6i4uAHGmJOEZS4J4oUQlUwNunepkx3";
+  };
+
   hardware.graphics = {
     enable = true;
     extraPackages = with pkgs; [
@@ -185,6 +189,7 @@ in
         home.stateVersion = "26.05";
 
         home.packages = with pkgs; [
+          go
           rojo
           luau-lsp
           selene
@@ -213,6 +218,12 @@ in
         home.sessionVariables = {
           SSH_ASKPASS_REQUIRE = "never";
           ROBLOX_OPEN_CLOUD_API_KEY_FILE = robloxKeyPath;
+        };
+
+        programs.ssh.settings."git.minz1.com" = {
+          User = "git";
+          IdentityFile = "~/.ssh/id_ed25519";
+          IdentitiesOnly = true;
         };
 
         programs.mcp = {
