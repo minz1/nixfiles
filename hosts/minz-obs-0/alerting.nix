@@ -523,7 +523,7 @@ in
             (mkLogCountRule {
               uid = "router-syslog-silent";
               title = "Router syslog stream silent";
-              logql = ''sum(count_over_time({job="openwrt-syslog"}[30m]))'';
+              logql = ''sum(count_over_time({job=~"openwrt-syslog|adguard-querylog"}[30m]))'';
               threshold = 1;
               evaluatorType = "lt";
               noDataState = "Alerting";
