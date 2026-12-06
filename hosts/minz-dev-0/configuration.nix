@@ -132,7 +132,7 @@ in
       Match User dev Address ${desktopIp}
         AllowTcpForwarding yes
         GatewayPorts no
-        PermitOpen 127.0.0.1:34872 127.0.0.1:5900 127.0.0.1:6080
+        PermitOpen 127.0.0.1:34872 127.0.0.1:5900 127.0.0.1:6080 127.0.0.1:8090
         PermitListen 127.0.0.1:*
     '';
   };
