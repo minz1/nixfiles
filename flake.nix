@@ -53,6 +53,19 @@
       url = "github:oddlama/nix-topology";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nixos-wsl = {
+      url = "github:nix-community/NixOS-WSL/main";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    llm-agents.url = "github:numtide/llm-agents.nix";
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -72,6 +85,10 @@
       whitelist-sync,
       nix-topology,
       treefmt-nix,
+      home-manager,
+      nixos-wsl,
+      llm-agents,
+      rex,
     }:
     let
       system = "x86_64-linux";
@@ -221,7 +238,7 @@
         ];
       };
 
-      nixosConfigurations = builtins.mapAttrs (
+      fleetNixosConfigurations = builtins.mapAttrs (
         name: node:
         let
           isContainer = node.kind == "incus-container";
@@ -298,6 +315,24 @@
         }
       ) configurableNodes;
 
+      nixosConfigurations = fleetNixosConfigurations // {
+        minz-desktop = nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = {
+            inherit
+              llm-agents
+              rex
+              topology
+              ;
+          };
+          modules = [
+            nixos-wsl.nixosModules.default
+            home-manager.nixosModules.home-manager
+            ./hosts/minz-desktop/configuration.nix
+          ];
+        };
+      };
+
     in
     {
       inherit nixosConfigurations;
@@ -306,7 +341,7 @@
         inherit pkgs;
         modules = [
           ./common/nix-topology.nix
-          { inherit nixosConfigurations; }
+          { nixosConfigurations = fleetNixosConfigurations; }
         ];
       };
 
