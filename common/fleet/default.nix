@@ -53,7 +53,7 @@ let
   # shortcut: /24 only, upgrade if a non-/24 network is added
   prefixOf = subnet: lib.concatStringsSep "." (lib.take 3 (lib.splitString "." subnet));
   isGuest = node: node.kind == "incus-vm" || node.kind == "incus-container";
-  guests = filter (n: isGuest n && n.incus != null) nodeList;
+  guests = filter (n: isGuest n && n.incus != null && n.incus.running) nodeList;
   incusHost = lib.findFirst (n: n.kind == "incus-host") null nodeList;
   needs =
     n: field: value:
@@ -119,6 +119,7 @@ let
                 "${n.name}: nix_gib ${toString n.incus.nix_gib} leaves under 4 GiB of total_gib ${toString n.incus.total_gib} for /persist"
           else
             needs n "incus.root_gib" n.incus.root_gib
+            ++ lib.optional (!n.incus.running) "${n.name}: running = false is only supported on incus-vm"
         )
       else
         [ ]

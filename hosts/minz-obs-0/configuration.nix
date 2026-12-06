@@ -23,7 +23,7 @@ let
     cert_file = "${certDir}/fullchain.pem";
     key_file = "${certDir}/key.pem";
   };
-  nixosNodes = lib.filterAttrs (_: n: n.kind != "device") topology.nodes;
+  nixosNodes = lib.filterAttrs (_: n: n.kind != "device" && (n.incus.running or true)) topology.nodes;
   nodeExporterTargets = lib.mapAttrsToList (
     name: _: "${fleet.addressOf "minz-obs-0" name}:${toString topology.hostPorts.node-exporter}"
   ) nixosNodes;

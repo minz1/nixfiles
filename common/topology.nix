@@ -154,6 +154,7 @@
         total_gib = 100;
         cpus = 4;
         memory_gib = 14;
+        running = false;
       };
       networks.incus_bridge = {
         ip = "10.10.0.9";

@@ -134,7 +134,7 @@
 
       deployHostname = name: _: fleet.addressOf adminClient name;
 
-      deployableNodes = configurableNodes;
+      deployableNodes = nixpkgs.lib.filterAttrs (_: n: n.incus.running or true) configurableNodes;
 
       # Dependency-ordered deploy phases, derived from the routing topology
       topologyList = nixpkgs.lib.attrValues topology.nodes;

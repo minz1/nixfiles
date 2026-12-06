@@ -280,6 +280,23 @@ in
         networks.incus_bridge.ip = "10.10.0.9";
       };
       hostDirs = base.hostDirs ++ [ "box" ];
+    })
+    && evaluates (with' {
+      topology.nodes.guest.incus = {
+        memory_gib = 12;
+      };
+      topology.nodes.parked = {
+        kind = "incus-vm";
+        incus = {
+          cpus = 2;
+          memory_gib = 14;
+          nix_gib = 10;
+          total_gib = 20;
+          running = false;
+        };
+        networks.incus_bridge.ip = "10.10.0.10";
+      };
+      hostDirs = base.hostDirs ++ [ "parked" ];
     });
 
   negative = map (n: n // { failed = !(evaluates n.args); }) [

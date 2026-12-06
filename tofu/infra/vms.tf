@@ -27,9 +27,10 @@ locals {
 resource "incus_instance" "vm" {
   for_each = local.nixos_vms
 
-  name  = each.key
-  image = "nixos-bootstrap" # stable alias — incus_image.bootstrap.fingerprint would force-replace on every republish
-  type  = "virtual-machine"
+  name    = each.key
+  image   = "nixos-bootstrap" # stable alias — incus_image.bootstrap.fingerprint would force-replace on every republish
+  type    = "virtual-machine"
+  running = each.value.incus.running
 
   depends_on = [incus_image.bootstrap]
 

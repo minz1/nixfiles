@@ -83,6 +83,10 @@ let
       total_gib = optInt "Size of the whole data disk in GiB; /persist gets what /nix leaves (incus-vm).";
       root_gib = optInt "Root disk size in GiB (incus-container).";
       gpu = flag;
+      running = mkOption {
+        type = types.bool;
+        default = true;
+      };
       nesting = flag;
     };
   };
