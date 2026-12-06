@@ -79,6 +79,15 @@ in
               mountOptions = [ "umask=0077" ];
             };
           };
+        }
+        // lib.optionalAttrs (node.incus.swap_gib != null) {
+          swap = {
+            size = "${toString node.incus.swap_gib}G";
+            content = {
+              type = "swap";
+              discardPolicy = "both";
+            };
+          };
         };
       };
     };

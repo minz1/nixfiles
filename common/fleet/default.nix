@@ -117,8 +117,12 @@ let
               lib.optional
                 (n.incus.nix_gib != null && n.incus.total_gib != null && n.incus.nix_gib + 4 > n.incus.total_gib)
                 "${n.name}: nix_gib ${toString n.incus.nix_gib} leaves under 4 GiB of total_gib ${toString n.incus.total_gib} for /persist"
+            ++
+              lib.optional (n.incus.swap_gib != null && (n.incus.swap_gib < 1 || n.incus.swap_gib > 9))
+                "${n.name}: swap_gib ${toString n.incus.swap_gib} must be between 1 and 9 GiB to fit alongside ESP on the 10 GiB root disk"
           else
             needs n "incus.root_gib" n.incus.root_gib
+            ++ lib.optional (n.incus.swap_gib != null) "${n.name}: swap_gib is only valid on incus-vm"
             ++ lib.optional (!n.incus.running) "${n.name}: running = false is only supported on incus-vm"
         )
       else

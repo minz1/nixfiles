@@ -284,6 +284,7 @@ in
     && evaluates (with' {
       topology.nodes.guest.incus = {
         memory_gib = 12;
+        swap_gib = 8;
       };
       topology.nodes.parked = {
         kind = "incus-vm";
@@ -362,6 +363,28 @@ in
           nix_gib = 18;
           total_gib = 20;
         };
+      };
+    }
+    {
+      name = "swap_gib exceeds root disk";
+      args = with' {
+        topology.nodes.guest.incus.swap_gib = 10;
+      };
+    }
+    {
+      name = "swap_gib on container";
+      args = with' {
+        topology.nodes.box = {
+          kind = "incus-container";
+          incus = {
+            cpus = 1;
+            memory_gib = 2;
+            root_gib = 10;
+            swap_gib = 4;
+          };
+          networks.incus_bridge.ip = "10.10.0.9";
+        };
+        hostDirs = base.hostDirs ++ [ "box" ];
       };
     }
     {

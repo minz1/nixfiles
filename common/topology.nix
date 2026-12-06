@@ -226,10 +226,11 @@
       kind = "incus-vm";
       roles = [ "dev-box" ];
       incus = {
-        nix_gib = 30;
-        total_gib = 80;
-        cpus = 4;
-        memory_gib = 8;
+        nix_gib = 60;
+        total_gib = 110;
+        swap_gib = 8;
+        cpus = 8;
+        memory_gib = 18;
         gpu = "0000:00:02.0";
       };
       networks.incus_bridge.ip = "10.10.0.16";
