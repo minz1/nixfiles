@@ -77,23 +77,25 @@ in
 
   home-manager.useGlobalPkgs = true;
   home-manager.useUserPackages = true;
-  home-manager.extraSpecialArgs = { inherit rex; };
+  home-manager.extraSpecialArgs = {
+    inherit
+      llm-agents
+      rex
+      ;
+  };
 
   home-manager.users.minz1 = {
-    imports = [ ../../modules/home/dev.nix ];
+    imports = [
+      ../../modules/home/dev.nix
+      ../../modules/home/agents.nix
+    ];
 
     home.stateVersion = "26.05";
 
     home.packages = with pkgs; [
       go
-      nodejs
       fastfetch
-      bubblewrap
       win-browser
-      tmux
-      uv
-      gh
-      llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.antigravity-cli
     ];
 
     home.sessionPath = [ "$HOME/.local/bin" ];
@@ -194,24 +196,9 @@ in
       Install.WantedBy = [ "timers.target" ];
     };
 
-    programs.claude-code = {
-      enable = true;
-      package = llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-code;
-      mutableSettings = true;
-      settings = {
-        theme = "dark";
-        permissions.deny = [
-          "Read(./.env)"
-          "Read(./secrets/**)"
-          "Bash(curl:*)"
-          "WebSearch"
-        ];
-        permissions.allow = [
-          "mcp__kagi__kagi_search_fetch"
-          "mcp__kagi__kagi_extract"
-        ];
-      };
-    };
+    programs.claude-code.settings.permissions.deny = [
+      "Bash(curl:*)"
+    ];
 
     systemd.user.services.codex-update-check = {
       Unit.Description = "Check llm-agents.nix for a newer Codex";
@@ -242,13 +229,6 @@ in
       };
       Install.WantedBy = [ "timers.target" ];
     };
-
-    programs.codex = {
-      enable = true;
-      package = llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex;
-    };
-
-    programs.opencode.enable = true;
 
     home.file.".claude/CLAUDE.md".text = ''
       # Global preferences
