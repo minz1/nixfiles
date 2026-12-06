@@ -158,6 +158,9 @@ let
         ) "service ${s} uses hostPort ${h}'s port ${toString p}"
       ) cfg.hostPorts
     ) (attrNames cfg.services)
+    ++ map (pci: "multiple running guests claim GPU ${pci}") (
+      dupes (filter (g: g != null) (map (n: n.incus.gpu) guests))
+    )
     ++ lib.optional (
       filter (n: lib.elem "admin-client" n.roles) nodeList == [ ]
     ) "no node has role admin-client"

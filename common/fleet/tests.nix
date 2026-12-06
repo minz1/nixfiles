@@ -365,6 +365,23 @@ in
       };
     }
     {
+      name = "duplicate gpu across running guests";
+      args = with' {
+        topology.nodes.guest.incus.gpu = "0000:00:02.0";
+        topology.nodes.box = {
+          kind = "incus-container";
+          incus = {
+            cpus = 1;
+            memory_gib = 2;
+            root_gib = 10;
+            gpu = "0000:00:02.0";
+          };
+          networks.incus_bridge.ip = "10.10.0.9";
+        };
+        hostDirs = base.hostDirs ++ [ "box" ];
+      };
+    }
+    {
       name = "host dir without node";
       args = base // {
         hostDirs = base.hostDirs ++ [ "ghost" ];

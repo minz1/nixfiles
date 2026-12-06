@@ -8,7 +8,6 @@
 {
   sops.secrets.jellyfin_admin_password = { };
 
-  # Arc A310 DRM passthrough via Incus cgroup allowlist; VAAPI device: /dev/dri/renderD129
   hardware.graphics.enable = true;
   hardware.graphics.extraPackages = with pkgs; [
     intel-media-driver
@@ -112,7 +111,7 @@
     hardwareAcceleration = {
       enable = true;
       type = "qsv";
-      device = "/dev/dri/renderD129";
+      device = "/dev/dri/renderD128";
     };
     forceEncodingConfig = true;
     transcoding = {

@@ -40,8 +40,15 @@ in
     zfs = true;
   };
   networking.hostId = "89cfdf56"; # unique per host, required by ZFS
+  boot.initrd.kernelModules = [
+    "vfio_pci"
+    "vfio"
+    "vfio_iommu_type1"
+  ];
   boot.extraModprobeConfig = ''
     options zfs zfs_arc_max=4294967296
+    softdep i915 pre: vfio-pci
+    softdep xe pre: vfio-pci
   '';
   services.zfs.autoScrub = {
     enable = true;
@@ -68,6 +75,7 @@ in
   boot.kernelParams = [
     "intel_iommu=on"
     "iommu=pt"
+    "vfio-pci.ids=8086:9bc5"
     "i915.enable_guc=3"
   ];
 

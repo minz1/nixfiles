@@ -115,7 +115,7 @@
         root_gib = 160;
         cpus = 4;
         memory_gib = 10;
-        gpu = true;
+        gpu = "0000:03:00.0";
         nesting = true;
       };
       networks.incus_bridge = {
@@ -230,6 +230,7 @@
         total_gib = 80;
         cpus = 4;
         memory_gib = 8;
+        gpu = "0000:00:02.0";
       };
       networks.incus_bridge.ip = "10.10.0.16";
     };

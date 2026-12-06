@@ -91,6 +91,18 @@ resource "incus_instance" "vm" {
     }
   }
 
+  dynamic "device" {
+    for_each = each.value.incus.gpu != null ? [each.value.incus.gpu] : []
+    content {
+      name = "gpu"
+      type = "gpu"
+      properties = {
+        gputype = "physical"
+        pci     = device.value
+      }
+    }
+  }
+
 }
 
 # --- NixOS containers ---
@@ -168,12 +180,13 @@ resource "incus_instance" "container" {
 
   # GPU DRM passthrough via cgroup device allowlisting — no VFIO/IOMMU required.
   dynamic "device" {
-    for_each = each.value.incus.gpu ? [1] : []
+    for_each = each.value.incus.gpu != null ? [each.value.incus.gpu] : []
     content {
       name = "gpu"
       type = "gpu"
       properties = {
         gputype = "physical"
+        pci     = device.value
       }
     }
   }
