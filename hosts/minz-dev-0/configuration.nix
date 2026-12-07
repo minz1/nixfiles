@@ -69,6 +69,37 @@ in
     ];
   };
 
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    alsa.support32Bit = true;
+    pulse.enable = true;
+    wireplumber.enable = true;
+    extraConfig.pipewire."99-headless-sink" = {
+      "context.objects" = [
+        {
+          factory = "adapter";
+          args = {
+            "factory.name" = "support.null-audio-sink";
+            "node.name" = "headless-sink";
+            "node.description" = "Headless Virtual Audio Sink";
+            "media.class" = "Audio/Sink";
+            "audio.position" = [
+              "FL"
+              "FR"
+            ];
+            "monitor.channel-volumes" = true;
+            "monitor.passthrough" = true;
+            "priority.session" = 1000;
+            "priority.driver" = 1000;
+          };
+        }
+      ];
+    };
+  };
+
+  environment.variables.XKB_CONFIG_ROOT = "${pkgs.xkeyboard-config}/share/X11/xkb";
+
   programs.nix-ld = {
     enable = true;
     libraries = with pkgs; [
@@ -83,8 +114,11 @@ in
       libxkbcommon
       libx11
       libxcursor
+      libxdamage
       libxi
+      libxinerama
       libxrandr
+      libxrender
       libxext
       libxfixes
       libxcb
@@ -203,6 +237,10 @@ in
           gamescope
           sway
           wayvnc
+          wf-recorder
+          grim
+          libva-utils
+          pulseaudio
           pciutils
           ffmpeg
           imagemagick
