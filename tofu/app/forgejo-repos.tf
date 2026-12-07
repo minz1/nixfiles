@@ -14,7 +14,10 @@ ephemeral "sops_file" "forgejo" {
 }
 
 locals {
-  forgejo_repos = ["nixfiles"]
+  forgejo_repos = [
+    "nixfiles",
+    "robloxassetpreviewer",
+  ]
 }
 
 resource "forgejo_repository" "repo" {

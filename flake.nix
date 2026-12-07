@@ -49,6 +49,10 @@
       url = "github:minz1/minecraft-whitelist-sync";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    robloxassetpreviewer = {
+      url = "git+https://git.minz1.com/minz1/robloxassetpreviewer";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nix-topology = {
       url = "github:oddlama/nix-topology";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -83,6 +87,7 @@
       decypharr,
       mediafixer,
       whitelist-sync,
+      robloxassetpreviewer,
       nix-topology,
       treefmt-nix,
       home-manager,
@@ -298,12 +303,14 @@
             mediafixer.nixosModules.media-fixer
             mediafixer.nixosModules.media-agent
             whitelist-sync.nixosModules.default
+            robloxassetpreviewer.nixosModules.default
             {
               networking.hostName = name;
               services.media-fixer.package = mediafixer.packages.${system}.media-fixer;
               services.media-agent.package = mediafixer.packages.${system}.media-agent;
               services.minecraft-whitelist-sync.package =
                 whitelist-sync.packages.${system}.minecraft-whitelist-sync;
+              services.robloxassetpreviewer.package = robloxassetpreviewer.packages.${system}.default;
             }
             nix-topology.nixosModules.default
             ./modules/nixos/base.nix

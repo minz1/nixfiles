@@ -311,6 +311,24 @@
         "nixpkgs-lib": "nixpkgs-lib_4"
       },
       "locked": {
+        "lastModified": 1796169493,
+        "narHash": "sha256-Ljl9I/IJyDOIfWQtXod8f81JnDgc4HoveQrobekrtX4=",
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "rev": "63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "type": "github"
+      }
+    },
+    "flake-parts_6": {
+      "inputs": {
+        "nixpkgs-lib": "nixpkgs-lib_5"
+      },
+      "locked": {
         "lastModified": 1788450739,
         "narHash": "sha256-glZLQlzIn1fXH6PazR2iUmTo7kzzyYSshrWhLS9TqCU=",
         "owner": "hercules-ci",
@@ -667,6 +685,21 @@
     },
     "nixpkgs-lib_4": {
       "locked": {
+        "lastModified": 1795928076,
+        "narHash": "sha256-2/n+aJ69nHqhMh3//zNOzohEu5bI29vtIhtXQ6Cns3M=",
+        "owner": "nix-community",
+        "repo": "nixpkgs.lib",
+        "rev": "052e13f3a0d2defdd6ac5024c21fc127d1da09ee",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "nixpkgs.lib",
+        "type": "github"
+      }
+    },
+    "nixpkgs-lib_5": {
+      "locked": {
         "lastModified": 1788057806,
         "narHash": "sha256-DTQSMxzDWmT0zhguthvegnVkn7CFqGCv4IHCzk5ZUpM=",
         "owner": "nix-community",
@@ -832,6 +865,27 @@
         "url": "https://pkgs.superlogical.com/rex/nix/stable.tar.gz"
       }
     },
+    "robloxassetpreviewer": {
+      "inputs": {
+        "flake-parts": "flake-parts_5",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796622604,
+        "narHash": "sha256-uSfYhUzC1H40KEX3mbCR5rKoJbAvYqS5oGXmaEOeY/E=",
+        "ref": "refs/heads/main",
+        "rev": "c197a902390732ac95b83dac6504f9ea0aab0a76",
+        "revCount": 5,
+        "type": "git",
+        "url": "https://git.minz1.com/minz1/robloxassetpreviewer"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://git.minz1.com/minz1/robloxassetpreviewer"
+      }
+    },
     "root": {
       "inputs": {
         "authentik-nix": "authentik-nix",
@@ -849,6 +903,7 @@
         "nixpkgs": "nixpkgs_4",
         "quadlet-nix": "quadlet-nix",
         "rex": "rex",
+        "robloxassetpreviewer": "robloxassetpreviewer",
         "sops-nix": "sops-nix",
         "treefmt-nix": "treefmt-nix",
         "whitelist-sync": "whitelist-sync"
@@ -1005,7 +1060,7 @@
     },
     "whitelist-sync": {
       "inputs": {
-        "flake-parts": "flake-parts_5",
+        "flake-parts": "flake-parts_6",
         "nixpkgs": [
           "nixpkgs"
         ]

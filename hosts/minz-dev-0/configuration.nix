@@ -185,6 +185,12 @@ in
     ];
   };
 
+  services.robloxassetpreviewer = {
+    enable = true;
+    userService = false;
+    user = "dev";
+  };
+
   services.pipewire = {
     enable = true;
     alsa.enable = true;
