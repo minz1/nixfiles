@@ -75,14 +75,15 @@ in
   sops.secrets."ntfy_grafana_password_hash" = { };
   sops.secrets."ntfy_phone_password_hash" = { };
   sops.secrets."ntfy_bindery_password_hash" = { };
+  sops.secrets."ntfy_dev_agents_password_hash" = { };
 
   sops.templates."ntfy-env" = {
     restartUnits = [
       "ntfy-sh.service"
     ];
     content = ''
-      NTFY_AUTH_USERS='grafana:${config.sops.placeholder.ntfy_grafana_password_hash}:user,phone:${config.sops.placeholder.ntfy_phone_password_hash}:user,bindery:${config.sops.placeholder.ntfy_bindery_password_hash}:user'
-      NTFY_AUTH_ACCESS='grafana:homelab-alerts:write-only,phone:homelab-alerts:read-only,bindery:books-requests:write-only,phone:books-requests:read-only'
+      NTFY_AUTH_USERS='grafana:${config.sops.placeholder.ntfy_grafana_password_hash}:user,phone:${config.sops.placeholder.ntfy_phone_password_hash}:user,bindery:${config.sops.placeholder.ntfy_bindery_password_hash}:user,devagents:${config.sops.placeholder.ntfy_dev_agents_password_hash}:user'
+      NTFY_AUTH_ACCESS='grafana:homelab-alerts:write-only,phone:homelab-alerts:read-only,bindery:books-requests:write-only,phone:books-requests:read-only,devagents:dev-agents:write-only,phone:dev-agents:read-only'
     '';
   };
 

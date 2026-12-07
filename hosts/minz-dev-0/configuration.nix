@@ -14,12 +14,128 @@ let
   iphoneIp = topology.nodes.minz-iphone.networks.dev.ip;
   kagiKeyPath = config.sops.secrets.kagi_api_key.path;
   robloxKeyPath = config.sops.secrets.roblox_open_cloud_api_key.path;
+  ntfyHost = topology.contracts.publicHosts.ntfy;
+  notifyDevCurlrcPath = config.sops.templates."notify-dev-curlrc".path;
   kagiMcp = pkgs.writeShellScriptBin "kagi-mcp" ''
     set -eu
     IFS= read -r KAGI_API_KEY < ${kagiKeyPath}
     export KAGI_API_KEY
     exec ${pkgs.uv}/bin/uvx kagimcp "$@"
   '';
+  notifyDev = pkgs.writeShellApplication {
+    name = "notify-dev";
+    runtimeInputs = with pkgs; [
+      curl
+      jq
+    ];
+    text = ''
+      title=""
+      priority="default"
+      tags=""
+      click=""
+      body=""
+      positional=()
+
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          -t|--title)
+            [ "$#" -ge 2 ] || { printf 'notify-dev: %s requires a value\n' "$1" >&2; exit 2; }
+            title="$2"
+            shift 2
+            ;;
+          -p|--priority)
+            [ "$#" -ge 2 ] || { printf 'notify-dev: %s requires a value\n' "$1" >&2; exit 2; }
+            priority="$2"
+            shift 2
+            ;;
+          -g|--tags)
+            [ "$#" -ge 2 ] || { printf 'notify-dev: %s requires a value\n' "$1" >&2; exit 2; }
+            tags="$2"
+            shift 2
+            ;;
+          -c|--click)
+            [ "$#" -ge 2 ] || { printf 'notify-dev: %s requires a value\n' "$1" >&2; exit 2; }
+            click="$2"
+            shift 2
+            ;;
+          -b|--body)
+            [ "$#" -ge 2 ] || { printf 'notify-dev: %s requires a value\n' "$1" >&2; exit 2; }
+            body="$2"
+            shift 2
+            ;;
+          -h|--help)
+            printf 'Usage: notify-dev [--title STR] [--priority min|low|default|high|urgent|1-5] [--tags CSV] [--click URL] [--body STR] [MESSAGE...]\n'
+            exit 0
+            ;;
+          --)
+            shift
+            while [ "$#" -gt 0 ]; do
+              positional+=("$1")
+              shift
+            done
+            ;;
+          -*)
+            printf 'notify-dev: unknown option: %s\n' "$1" >&2
+            exit 2
+            ;;
+          *)
+            positional+=("$1")
+            shift
+            ;;
+        esac
+      done
+
+      if [ -z "$body" ]; then
+        if [ "''${#positional[@]}" -gt 0 ]; then
+          body="''${positional[*]}"
+        elif [ ! -t 0 ]; then
+          body="$(cat)"
+        fi
+      fi
+
+      if [ -z "$body" ] && [ -z "$title" ]; then
+        printf 'notify-dev: message body or --title is required\n' >&2
+        exit 2
+      fi
+
+      case "$priority" in
+        min|1) priority_num=1 ;;
+        low|2) priority_num=2 ;;
+        default|3|"") priority_num=3 ;;
+        high|4) priority_num=4 ;;
+        max|urgent|5) priority_num=5 ;;
+        *)
+          printf 'notify-dev: invalid priority: %s\n' "$priority" >&2
+          exit 2
+          ;;
+      esac
+
+      if [ ! -r "${notifyDevCurlrcPath}" ]; then
+        printf 'notify-dev: cannot read %s\n' "${notifyDevCurlrcPath}" >&2
+        exit 1
+      fi
+
+      payload="$(
+        jq -nc \
+          --arg topic "dev-agents" \
+          --arg message "$body" \
+          --arg title "$title" \
+          --arg tags "$tags" \
+          --arg click "$click" \
+          --argjson priority "$priority_num" \
+          '{topic: $topic, message: $message, priority: $priority}
+           + (if $title != "" then {title: $title} else {} end)
+           + (if $tags != "" then {tags: ($tags | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0)))} else {} end)
+           + (if $click != "" then {click: $click} else {} end)'
+      )"
+
+      curl -fsS --max-time 15 \
+        --config "${notifyDevCurlrcPath}" \
+        -H "Content-Type: application/json" \
+        --data-binary "$payload" \
+        "https://${ntfyHost}" >/dev/null
+    '';
+  };
 in
 {
   imports = [ home-manager.nixosModules.home-manager ];
@@ -147,6 +263,19 @@ in
     mode = "0400";
   };
 
+  sops.secrets.ntfy_dev_agents_password = {
+    owner = "dev";
+    mode = "0400";
+  };
+
+  sops.templates."notify-dev-curlrc" = {
+    owner = "dev";
+    mode = "0400";
+    content = ''
+      user = "devagents:${config.sops.placeholder.ntfy_dev_agents_password}"
+    '';
+  };
+
   users.users.dev = {
     isNormalUser = true;
     uid = 1001;
@@ -249,6 +378,7 @@ in
             ps.pillow
           ]))
           kagiMcp
+          notifyDev
         ];
 
         home.sessionPath = [ "$HOME/.local/bin" ];
