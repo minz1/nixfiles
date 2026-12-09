@@ -14,6 +14,7 @@ in
       ntfy = "ntfy.minz1.com";
       books = "books.minz1.com";
       bindery = "bindery.minz1.com";
+      fluxer = "fluxer.minz1.com";
     };
     oidc.grafana = {
       clientId = "grafana";
@@ -34,6 +35,13 @@ in
     oidc.bindery = {
       clientId = "bindery";
       redirectUris = [ "https://${hosts.bindery}/api/v1/auth/oidc/authentik/callback" ];
+    };
+    oidc.fluxer = {
+      clientId = "fluxer";
+      redirectUris = [
+        "https://${hosts.fluxer}/auth/sso/callback"
+        "fluxer://auth/sso/callback"
+      ];
     };
     mediaFixerPath = "/media";
     seerrIngestPath = "/ingest/seerr";
@@ -62,5 +70,6 @@ in
       audiobookshelf.port = 13378;
       bindery.port = 8787;
     };
+    localPorts.minz-services-0.fluxer.port = 8095;
   };
 }

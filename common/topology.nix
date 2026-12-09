@@ -165,9 +165,9 @@
       kind = "incus-vm";
       incus = {
         nix_gib = 18;
-        total_gib = 24;
+        total_gib = 40;
         cpus = 2;
-        memory_gib = 2;
+        memory_gib = 4;
       };
       networks.incus_bridge = {
         ip = "10.10.0.6";

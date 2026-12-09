@@ -199,6 +199,22 @@ resource "incus_network_acl" "services" {
       description      = "Caddy HTTPS"
       state            = "enabled"
     },
+    {
+      action           = "allow"
+      source           = local.edge_subnet
+      destination_port = local.ports["fluxer-voice-tcp"]
+      protocol         = "tcp"
+      description      = "Fluxer voice ICE-TCP forwarded by the edge"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      source           = local.edge_subnet
+      destination_port = local.ports["fluxer-voice-udp"]
+      protocol         = "udp"
+      description      = "Fluxer voice UDP forwarded by the edge"
+      state            = "enabled"
+    },
   ])
 
   egress = concat(local.common_egress, [

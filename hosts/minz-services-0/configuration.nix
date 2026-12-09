@@ -11,6 +11,7 @@ let
   caddyHttpsPort = topology.services.services-caddy.port;
   mediaFixerPort = 8081;
   ntfyPort = 2586; # module default listen-http = "127.0.0.1:2586"
+  fluxerPort = topology.contracts.localPorts.minz-services-0.fluxer.port;
 
   contracts = topology.contracts;
   mediaIp = topology.nodes.${topology.services.media-caddy.host}.networks.incus_bridge.ip;
@@ -18,6 +19,8 @@ let
   inherit (import ../../modules/lib/caddy.nix { inherit lib topology; }) denyUnless;
 in
 {
+  imports = [ ./fluxer.nix ];
+
   system.stateVersion = "25.11";
 
   # Go caches the TLS cert pool at startup; try-reload-or-restart triggers a full restart for services without ExecReload, which is what we need after cert renewal.
@@ -149,6 +152,27 @@ in
         ];
       }
       {
+        match = [ { host = [ contracts.publicHosts.fluxer ]; } ];
+        handle = [
+          {
+            handler = "subroute";
+            routes = [
+              (denyUnless { nodes = [ "minz-vultr-nix-1" ]; })
+              {
+                handle = [
+                  {
+                    handler = "reverse_proxy";
+                    upstreams = [ { dial = "127.0.0.1:${toString fluxerPort}"; } ];
+                    headers.request.set."Host" = [ "{http.request.host}" ];
+                    flush_interval = -1;
+                  }
+                ];
+              }
+            ];
+          }
+        ];
+      }
+      {
         # .internal alias lets Grafana publish over the bridge instead of hairpinning through the edge
         match = [
           {
@@ -171,7 +195,9 @@ in
 
   networking.firewall.allowedTCPPorts = [
     caddyHttpsPort
+    endpoints.fluxer-voice-tcp.port
   ];
+  networking.firewall.allowedUDPPorts = [ endpoints.fluxer-voice-udp.port ];
 
   systemd.services.media-fixer.serviceConfig.SupplementaryGroups = [ "caddy" ];
   systemd.services.media-fixer.serviceConfig.EnvironmentFile = [
