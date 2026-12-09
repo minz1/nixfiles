@@ -9,7 +9,6 @@
 let
   contracts = topology.contracts;
   host = contracts.publicHosts.fluxer;
-  oidc = contracts.oidc.fluxer;
   port = contracts.localPorts.minz-services-0.fluxer.port;
   edgePublicIp = lib.head (
     lib.splitString ":" topology.nodes.minz-vultr-nix-1.networks.edge.endpoint
@@ -65,12 +64,7 @@ in
         FLUXER_LIVEKIT_USE_EXTERNAL_IP = "false";
         FLUXER_LIVEKIT_TCP_PORT = tcpPort;
         FLUXER_LIVEKIT_UDP_PORT = udpPort;
-        FLUXER_SSO_ENABLED = "true";
-        FLUXER_SSO_ISSUER = "https://${contracts.publicHosts.auth}/application/o/${oidc.clientId}/";
-        FLUXER_SSO_CLIENT_ID = oidc.clientId;
         FLUXER_SSO_CLIENT_SECRET_FILE = ssoSecretInContainer;
-        FLUXER_SSO_DISPLAY_NAME = "Authentik";
-        FLUXER_SSO_ENFORCED = "true";
       };
     };
   };
