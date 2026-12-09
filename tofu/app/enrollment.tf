@@ -14,3 +14,10 @@ module "books" {
   app_name = "books"
   group_id = authentik_group.book_users.id
 }
+
+module "fluxer" {
+  source       = "./modules/app-enrollment"
+  app_name     = "fluxer"
+  group_id     = authentik_group.fluxer_users.id
+  redirect_url = "https://${local.contracts.publicHosts.fluxer}/"
+}
