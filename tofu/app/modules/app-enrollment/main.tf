@@ -171,25 +171,3 @@ resource "authentik_flow_stage_binding" "join_write" {
   stage  = authentik_stage_user_write.join.id
   order  = 20
 }
-
-resource "authentik_stage_redirect" "done" {
-  count         = var.redirect_url == null ? 0 : 1
-  name          = "${var.app_name}-done-redirect"
-  mode          = "static"
-  target_static = var.redirect_url
-  keep_context  = false
-}
-
-resource "authentik_flow_stage_binding" "enroll_redirect" {
-  count  = var.redirect_url == null ? 0 : 1
-  target = authentik_flow.enrollment.uuid
-  stage  = authentik_stage_redirect.done[0].id
-  order  = 50
-}
-
-resource "authentik_flow_stage_binding" "join_redirect" {
-  count  = var.redirect_url == null ? 0 : 1
-  target = authentik_flow.join.uuid
-  stage  = authentik_stage_redirect.done[0].id
-  order  = 30
-}

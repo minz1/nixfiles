@@ -8,9 +8,3 @@ variable "group_id" {
   type        = string
   default     = null
 }
-
-variable "redirect_url" {
-  description = "Where to send the user once enrollment or join finishes. Omit to land on the Authentik user panel."
-  type        = string
-  default     = null
-}

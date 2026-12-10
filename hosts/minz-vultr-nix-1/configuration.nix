@@ -18,8 +18,6 @@ let
   inherit (endpoints) authentik grafana;
   forgejo = endpoints.git;
   forgejoSsh = endpoints.git-ssh;
-  fluxerVoiceTcp = endpoints.fluxer-voice-tcp;
-  fluxerVoiceUdp = endpoints.fluxer-voice-udp;
   publicIp = lib.head (lib.splitString ":" node.networks.edge.endpoint);
   hubPublicIp = lib.head (lib.splitString ":" topology.nodes.minz-vultr-nix-0.networks.mgmt.endpoint);
   crowdsecConfigDir = config.services.crowdsec.settings.config.config_paths.config_dir;
@@ -346,17 +344,6 @@ in
             }
           }
         }
-        ${publicIp}:${toString fluxerVoiceTcp.port} {
-          route {
-            proxy ${fluxerVoiceTcp.ip}:${toString fluxerVoiceTcp.port}
-          }
-        }
-        udp/${publicIp}:${toString fluxerVoiceUdp.port} {
-          idle_timeout 60s
-          route {
-            proxy udp/${fluxerVoiceUdp.ip}:${toString fluxerVoiceUdp.port}
-          }
-        }
       }
     '';
 
@@ -415,12 +402,6 @@ in
       ${hosts.books} = mkProxyVhost { endpoint = media; };
 
       ${hosts.bindery} = mkProxyVhost { endpoint = media; };
-
-      ${hosts.fluxer} = mkProxyVhost {
-        endpoint = servicesCaddy;
-        clientAuth = true;
-        extra = "flush_interval -1";
-      };
 
       # routed by Host header to the ntfy route on services-0's shared Caddy instance
       ${hosts.ntfy} = mkProxyVhost {
@@ -530,9 +511,7 @@ in
   networking.firewall.allowedTCPPorts = [
     velocityPort
     22
-    fluxerVoiceTcp.port
   ];
-  networking.firewall.allowedUDPPorts = [ fluxerVoiceUdp.port ];
 
   environment.persistence."/persist".directories = [
     {

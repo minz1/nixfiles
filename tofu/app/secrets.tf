@@ -37,7 +37,3 @@ data "sops_file" "bindery" {
 data "sops_file" "audiobookshelf" {
   source_file = "${path.root}/../../secrets/shared/audiobookshelf.yaml"
 }
-
-data "sops_file" "fluxer" {
-  source_file = "${path.root}/../../secrets/shared/fluxer.yaml"
-}

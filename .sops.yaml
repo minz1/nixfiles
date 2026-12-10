@@ -217,12 +217,6 @@ creation_rules:
           - *minz-services-0
           - *minz-desktop
 
-  - path_regex: secrets/shared/fluxer\.yaml$
-    key_groups:
-      - age:
-          - *minz-services-0
-          - *minz-desktop
-
   - path_regex: secrets/shared/bazarr\.yaml$
     key_groups:
       - age:

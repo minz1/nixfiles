@@ -78,14 +78,6 @@ with config.nodes;
       host = minz-unifi-0.name;
       port = 443;
     };
-    fluxer-voice-tcp = {
-      host = minz-services-0.name;
-      port = 7881;
-    };
-    fluxer-voice-udp = {
-      host = minz-services-0.name;
-      port = 7882;
-    };
   };
   hostPorts.node-exporter = 9100;
 }
