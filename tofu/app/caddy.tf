@@ -33,6 +33,7 @@ resource "authentik_outpost" "proxy" {
   protocol_providers = [
     authentik_provider_proxy.arrs.id,
     authentik_provider_proxy.media_fixer.id,
+    authentik_provider_proxy.robloxpreview.id,
   ]
 
   config = jsonencode({

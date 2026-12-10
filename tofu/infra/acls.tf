@@ -639,7 +639,16 @@ resource "incus_network_acl" "dev" {
   name        = "dev"
   description = "minz-dev-0: minimal bridge egress + public TCP 22/80/443 and UDP 49152-65535"
 
-  ingress = local.common_ingress
+  ingress = concat(local.common_ingress, [
+    {
+      action           = "allow"
+      source           = local.edge_subnet
+      destination_port = local.ports["dev-caddy"]
+      protocol         = "tcp"
+      description      = "Caddy HTTPS (asset previewer) from the edge"
+      state            = "enabled"
+    },
+  ])
 
   egress = [
     {

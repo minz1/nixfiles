@@ -190,6 +190,40 @@ in
     userService = false;
     user = "dev";
   };
+  systemd.services.robloxassetpreviewer.environment.PREVIEWER_BASE_PATH = "/robloxpreview";
+
+  homelab.internalProxy.servers.dev = {
+    port = topology.services.dev-caddy.port;
+    clientAuth = "require";
+    allowedClientNodes = [ "minz-vultr-nix-1" ];
+    routes = [
+      {
+        match = [
+          {
+            host = [ topology.contracts.publicHosts.robloxpreview ];
+            path = [ "/robloxpreview" "/robloxpreview/*" ];
+          }
+        ];
+        handle = [
+          {
+            handler = "reverse_proxy";
+            upstreams = [ { dial = "127.0.0.1:8090"; } ];
+            headers.request.set."Host" = [ "{http.request.host}" ];
+            flush_interval = -1;
+          }
+        ];
+      }
+      {
+        handle = [
+          {
+            handler = "static_response";
+            status_code = 404;
+          }
+        ];
+      }
+    ];
+  };
+  networking.firewall.allowedTCPPorts = [ topology.services.dev-caddy.port ];
 
   services.pipewire = {
     enable = true;

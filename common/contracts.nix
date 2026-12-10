@@ -14,6 +14,7 @@ in
       ntfy = "ntfy.minz1.com";
       books = "books.minz1.com";
       bindery = "bindery.minz1.com";
+      robloxpreview = "robloxpreview.minz1.com";
     };
     oidc.grafana = {
       clientId = "grafana";
