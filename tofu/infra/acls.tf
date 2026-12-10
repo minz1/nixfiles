@@ -722,6 +722,14 @@ resource "incus_network_acl" "dev" {
       state            = "enabled"
     },
     {
+      action      = "allow"
+      destination = join(",", local.public_ipv4)
+      protocol    = "icmp4"
+      icmp_type   = "8"
+      description = "Public IPv4 ICMP echo (Roblox client server-latency pings)"
+      state       = "enabled"
+    },
+    {
       action           = "allow"
       destination      = "2000::/3"
       destination_port = "49152-65535"
