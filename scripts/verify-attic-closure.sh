@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+if [ "${1:-}" = --fetch-one ]; then
+    out="$3/$(basename "$4")"
+    nix path-info --option narinfo-cache-negative-ttl 0 --option narinfo-cache-positive-ttl 0 \
+        --store "$2" --json --json-format 1 "$4" > "$out" 2> /dev/null || rm -f "$out"
+    exit 0
+fi
+
 repo=$(git rev-parse --show-toplevel)
 
 host="${1:?usage: verify-attic-closure.sh <host> [<toplevel>]}"
@@ -32,6 +40,11 @@ if [ -f "$allowlist" ]; then
     done < "$allowlist"
 fi
 
+remote_dir=$(mktemp -d)
+trap 'rm -rf "$remote_dir"' EXIT
+echo "$local_json" | jq -j 'to_entries[] | select(any(.value.signatures[]?; startswith("homelab:")) | not) | .key + "\u0000"' \
+    | xargs -0 -r -n 1 -P "${ATTIC_VERIFY_JOBS:-16}" "$BASH" "$0" --fetch-one "$attic_url" "$remote_dir"
+
 mismatches=()
 allowlisted=0
 checked=0
@@ -42,9 +55,9 @@ while IFS=$'\t' read -r p local_hash signed; do
         continue
     fi
 
-    remote_json=$(nix path-info --option narinfo-cache-negative-ttl 0 --option narinfo-cache-positive-ttl 0 \
-        --store "$attic_url" --json --json-format 1 "$p" 2> /dev/null) || continue
-    remote_hash=$(echo "$remote_json" | jq -r --arg p "$p" '.[$p].narHash // empty')
+    remote_file="$remote_dir/$(basename "$p")"
+    [ -f "$remote_file" ] || continue
+    remote_hash=$(jq -r --arg p "$p" '.[$p].narHash // empty' "$remote_file")
     [ -z "$remote_hash" ] && continue
 
     checked=$((checked + 1))

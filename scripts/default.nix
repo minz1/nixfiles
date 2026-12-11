@@ -194,7 +194,9 @@ let
     };
     verify-attic-closure = mkScript "verify-attic-closure" {
       runtimeInputs = [
+        coreutils
         curl
+        findutils
         git
         jq
         p.fleet-cli
