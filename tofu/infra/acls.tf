@@ -637,7 +637,7 @@ resource "incus_network_acl" "unifi" {
 
 resource "incus_network_acl" "dev" {
   name        = "dev"
-  description = "minz-dev-0: minimal bridge egress + public TCP 22/80/443 and UDP 49152-65535"
+  description = "minz-dev-0: minimal bridge egress + public TCP 22/80/443, UDP 443 and UDP 49152-65535"
 
   ingress = concat(local.common_ingress, [
     {
@@ -712,6 +712,22 @@ resource "incus_network_acl" "dev" {
       destination_port = "49152-65535"
       protocol         = "udp"
       description      = "Public IPv4 ephemeral UDP (Roblox Studio Team Create / RakNet)"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = join(",", local.public_ipv4)
+      destination_port = "443"
+      protocol         = "udp"
+      description      = "Public IPv4 HTTP/3 (QUIC)"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "2000::/3"
+      destination_port = "443"
+      protocol         = "udp"
+      description      = "Public IPv6 HTTP/3 (QUIC)"
       state            = "enabled"
     },
     {
