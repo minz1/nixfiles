@@ -24,6 +24,11 @@ in
     mutableSettings = true;
     settings = {
       theme = "dark";
+      attribution = {
+        commit = "";
+        pr = "";
+        sessionUrl = false;
+      };
       permissions.deny = [
         "Read(./.env)"
         "Read(./secrets/**)"
