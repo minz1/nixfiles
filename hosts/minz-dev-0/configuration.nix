@@ -190,7 +190,20 @@ in
     userService = false;
     user = "dev";
   };
-  systemd.services.robloxassetpreviewer.environment.PREVIEWER_BASE_PATH = "/robloxpreview";
+  systemd.services.robloxassetpreviewer = {
+    environment.PREVIEWER_BASE_PATH = "/robloxpreview";
+    serviceConfig.EnvironmentFile = config.sops.templates."robloxassetpreviewer-env".path;
+  };
+
+  sops.secrets.roblox_asset_delivery_api_key = { };
+
+  sops.templates."robloxassetpreviewer-env" = {
+    mode = "0400";
+    restartUnits = [ "robloxassetpreviewer.service" ];
+    content = ''
+      ROBLOX_ASSET_DELIVERY_API_KEY=${config.sops.placeholder.roblox_asset_delivery_api_key}
+    '';
+  };
 
   homelab.internalProxy.servers.dev = {
     port = topology.services.dev-caddy.port;
