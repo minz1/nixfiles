@@ -873,11 +873,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796970073,
-        "narHash": "sha256-SxIu8P/t1+9dwmR9joDI+uKsMOidGk+lWpN6yd+/qE4=",
+        "lastModified": 1796981577,
+        "narHash": "sha256-1KpTI05TGcMa0fUSS4uHJIGxXu+2YJlvzZBumDjJu+A=",
         "ref": "refs/heads/main",
-        "rev": "fd3292bf7ad23017b97779584d46b3da26c36c8f",
-        "revCount": 19,
+        "rev": "e01e3861ac6f91f79b6f560fa1ae2f6876230b6e",
+        "revCount": 20,
         "type": "git",
         "url": "https://git.minz1.com/minz1/robloxassetpreviewer"
       },
