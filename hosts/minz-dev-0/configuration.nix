@@ -189,6 +189,7 @@ in
     enable = true;
     userService = false;
     user = "dev";
+    turntables.enable = true;
   };
   systemd.services.robloxassetpreviewer = {
     environment.PREVIEWER_BASE_PATH = "/robloxpreview";
