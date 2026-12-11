@@ -357,7 +357,21 @@
 
       inherit deployPhases;
 
-      fleet = fleetJson;
+      fleet = fleetJson // {
+        publicFirewall = builtins.mapAttrs (
+          name: _:
+          let
+            fw = fleetNixosConfigurations.${name}.config.networking.firewall;
+          in
+          assert lib.assertMsg (
+            fw.allowedTCPPortRanges == [ ] && fw.allowedUDPPortRanges == [ ]
+          ) "${name}: publicFirewall does not handle port ranges";
+          {
+            tcp = fw.allowedTCPPorts;
+            udp = fw.allowedUDPPorts;
+          }
+        ) (lib.filterAttrs (_: node: node.kind == "vps") fleet.nodes);
+      };
 
       checks.${system} =
         scripts.packages

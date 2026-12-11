@@ -1,39 +1,41 @@
 locals {
-  vultr_rules = {
-    ssh-v6         = { ip_type = "v6", protocol = "tcp", port = "22", notes = "" }
-    http-v6        = { ip_type = "v6", protocol = "tcp", port = "80", notes = "" }
-    https-v6       = { ip_type = "v6", protocol = "tcp", port = "443", notes = "" }
-    ssh-v4         = { ip_type = "v4", protocol = "tcp", port = "22", notes = "" }
-    http-v4        = { ip_type = "v4", protocol = "tcp", port = "80", notes = "" }
-    https-v4       = { ip_type = "v4", protocol = "tcp", port = "443", notes = "" }
-    wireguard-v4   = { ip_type = "v4", protocol = "udp", port = "51820", notes = "Wireguard" }
-    wireguard-v6   = { ip_type = "v6", protocol = "udp", port = "51820", notes = "Wireguard" }
-    minecraft      = { ip_type = "v4", protocol = "tcp", port = "25565", notes = "Minecraft" }
-    bedrock        = { ip_type = "v4", protocol = "udp", port = "19132", notes = "Bedrock (UDP)" }
-    monifactory    = { ip_type = "v4", protocol = "tcp", port = "25566", notes = "Monifactory" }
-    factorio       = { ip_type = "v4", protocol = "udp", port = "34197", notes = "Factorio" }
-    terraria       = { ip_type = "v4", protocol = "tcp", port = "7777", notes = "Terraria" }
-    hytale         = { ip_type = "v4", protocol = "udp", port = "5520", notes = "Hytale" }
-    wireguard-edge = { ip_type = "v4", protocol = "udp", port = "51821", notes = "" }
-    fluxer-tcp     = { ip_type = "v4", protocol = "tcp", port = "7881", notes = "Fluxer" }
-    fluxer-udp     = { ip_type = "v4", protocol = "udp", port = "7882", notes = "Fluxer" }
+  vps_hosts = {
+    hub  = "minz-vultr-nix-0"
+    edge = "minz-vultr-nix-1"
   }
+
+  vps_rules = merge(flatten([
+    for role, host in local.vps_hosts : [
+      for proto in ["tcp", "udp"] : {
+        for pair in setproduct(var.fleet.publicFirewall[host][proto], ["v4", "v6"]) :
+        "${role}-${proto}-${pair[0]}-${pair[1]}" => {
+          role     = role
+          protocol = proto
+          port     = tostring(pair[0])
+          ip_type  = pair[1]
+        }
+      }
+    ]
+  ])...)
+
 }
 
-resource "vultr_firewall_group" "shared" {
-  description = "minz-firewall-1"
+resource "vultr_firewall_group" "host" {
+  for_each = local.vps_hosts
+
+  description = each.value
 }
 
-resource "vultr_firewall_rule" "shared" {
-  for_each = local.vultr_rules
+resource "vultr_firewall_rule" "host" {
+  for_each = local.vps_rules
 
-  firewall_group_id = vultr_firewall_group.shared.id
+  firewall_group_id = vultr_firewall_group.host[each.value.role].id
   ip_type           = each.value.ip_type
   protocol          = each.value.protocol
   subnet            = each.value.ip_type == "v4" ? "0.0.0.0" : "::"
   subnet_size       = 0
   port              = each.value.port
-  notes             = each.value.notes
+  notes             = "nixos firewall of ${local.vps_hosts[each.value.role]}"
 }
 
 resource "vultr_instance" "hub" {
@@ -43,7 +45,9 @@ resource "vultr_instance" "hub" {
   plan              = "vc2-1c-2gb"
   os_id             = 2284
   backups           = "disabled"
-  firewall_group_id = vultr_firewall_group.shared.id
+  firewall_group_id = vultr_firewall_group.host["hub"].id
+
+  depends_on = [vultr_firewall_rule.host]
 
   lifecycle {
     prevent_destroy = true
@@ -58,7 +62,9 @@ resource "vultr_instance" "edge" {
   plan              = "vhp-1c-2gb-amd"
   os_id             = 2284
   backups           = "disabled"
-  firewall_group_id = vultr_firewall_group.shared.id
+  firewall_group_id = vultr_firewall_group.host["edge"].id
+
+  depends_on = [vultr_firewall_rule.host]
 
   lifecycle {
     prevent_destroy = true

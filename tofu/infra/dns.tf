@@ -7,41 +7,12 @@ data "cloudflare_zone" "minz1" {
 locals {
   zone_id = data.cloudflare_zone.minz1.zone_id
 
-  edge_hosts = toset([
-    "admin",
-    "arr",
-    "atm",
-    "auth",
-    "bindery",
-    "books",
-    "fluxer",
-    "git",
-    "grafana",
-    "jellyfin",
-    "mc",
-    "ntfy",
-    "robloxpreview",
-    "seerr",
-    "terraria",
-  ])
+  edge_hosts = setunion(
+    [for fqdn in values(var.fleet.contracts.publicHosts) : trimsuffix(fqdn, ".minz1.com")],
+    ["git", "mc", "atm"],
+  )
 
   srv_records = {
-    factorio = {
-      name     = "_factorio._udp.minz1.com"
-      comment  = "Factorio Server"
-      priority = 10
-      weight   = 10
-      port     = 34197
-      target   = "factorio.minz1.com"
-    }
-    hytale = {
-      name     = "_hytale._udp.minz1.com"
-      comment  = null
-      priority = 0
-      weight   = 0
-      port     = 5520
-      target   = "hytale.minz1.com"
-    }
     minecraft = {
       name     = "_minecraft._tcp.minecraft.minz1.com"
       comment  = null
@@ -49,14 +20,6 @@ locals {
       weight   = 0
       port     = 25565
       target   = "atm.minz1.com"
-    }
-    terraria = {
-      name     = "_terraria._tcp.minz1.com"
-      comment  = null
-      priority = 0
-      weight   = 0
-      port     = 7777
-      target   = "terraria.minz1.com"
     }
   }
 }
