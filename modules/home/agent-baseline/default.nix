@@ -93,6 +93,12 @@ in
     source = config.lib.file.mkOutOfStoreSymlink "${agySkillsDir}/${lib.removePrefix ".claude/skills/" p}";
   });
 
+  programs.claude-code.settings.attribution = {
+    commit = "";
+    pr = "";
+    sessionUrl = false;
+  };
+
   programs.claude-code.settings.hooks.PreToolUse = [
     {
       matcher = "Bash";
