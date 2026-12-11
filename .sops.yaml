@@ -48,6 +48,11 @@ creation_rules:
           - *minz-dev-0
           - *minz-desktop
 
+  - path_regex: secrets/shared/providers\.yaml$
+    key_groups:
+      - age:
+          - *minz-desktop
+
   - path_regex: secrets/shared/forgejo\.yaml$
     key_groups:
       - age:

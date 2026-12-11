@@ -14,6 +14,14 @@ terraform {
       source  = "carlpett/sops"
       version = "~> 1.4"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 5.0"
+    }
+    vultr = {
+      source  = "vultr/vultr"
+      version = "~> 2.33"
+    }
   }
 
   backend "s3" {
@@ -65,3 +73,14 @@ provider "incus" {
 
 provider "sops" {}
 
+ephemeral "sops_file" "providers" {
+  source_file = "${path.root}/../../secrets/shared/providers.yaml"
+}
+
+provider "cloudflare" {
+  api_token = ephemeral.sops_file.providers.data["cloudflare_api_token"]
+}
+
+provider "vultr" {
+  api_key = ephemeral.sops_file.providers.data["vultr_api_key"]
+}
