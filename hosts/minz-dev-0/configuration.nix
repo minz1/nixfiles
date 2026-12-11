@@ -387,6 +387,7 @@ in
         imports = [
           ../../modules/home/dev.nix
           ../../modules/home/agents.nix
+          ../../modules/home/agent-baseline
         ];
 
         home.stateVersion = "26.05";
@@ -465,28 +466,19 @@ in
             cfg="$HOME/.gemini/config/mcp_config.json"
             ${pkgs.coreutils}/bin/mkdir -p "$HOME/.gemini/config"
             tmp="$(${pkgs.coreutils}/bin/mktemp "$HOME/.gemini/config/.mcp_config.json.XXXXXX")"
-            if [ -s "$cfg" ]; then
-              ${pkgs.jq}/bin/jq --arg cmd "${kagiMcp}/bin/kagi-mcp" '.mcpServers.kagi = { command: $cmd }' "$cfg" > "$tmp"
-            else
-              ${pkgs.jq}/bin/jq -n --arg cmd "${kagiMcp}/bin/kagi-mcp" '{ mcpServers: { kagi: { command: $cmd } } }' > "$tmp"
-            fi
+            ${pkgs.coreutils}/bin/cat ${
+              pkgs.writeText "antigravity-mcp-config.json" (
+                builtins.toJSON {
+                  mcpServers = {
+                    kagi.command = "${kagiMcp}/bin/kagi-mcp";
+                    roblox-studio.command = "/home/dev/.tuxblox/studio-mcp";
+                  };
+                }
+              )
+            } > "$tmp"
             ${pkgs.coreutils}/bin/chmod 600 "$tmp"
             ${pkgs.coreutils}/bin/mv "$tmp" "$cfg"
           fi
-        '';
-
-        home.file.".claude/CLAUDE.md".text = ''
-          # Global preferences
-          - Prefer rg over grep, fd over find. Use explicit `nix develop` (no direnv).
-          - This is a headless NixOS + Home Manager dev VM (`minz-dev-0`); never edit
-            generated files under /nix/store. System config lives in the nixfiles repo
-            and is deployed from `minz-desktop`.
-          - For web search use the Kagi MCP (`kagi_search_fetch` and `kagi_extract`).
-            The built-in WebSearch is disabled.
-          - No code comments, including `shortcut:` markers. Rationale goes in commit
-            messages and docs.
-          - Commit messages say what changed in plain words: no internal tracking IDs
-            and no Co-Authored-By or other attribution trailers.
         '';
       };
   };
