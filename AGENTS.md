@@ -30,11 +30,11 @@ Before deploying, make sure flake.lock is not older than what the fleet runs (co
 - App APIs can echo secrets: Grafana's `GET /api/v1/provisioning/contact-points` returns plaintext. The k8s-style `/apis/notifications.alerting.grafana.app/...` endpoint redacts. Prefer reading the Nix source/rendered file over asking the live service.
 - Rotation: generate and pipe into `sops set file '["key"]' "\"$(...)\""`; verify by hash, never by printing. Token/secret entry is the owner's manual step: tell them the key name and file.
 - Shared secrets live in `secrets/shared/<topic>.yaml` (NixOS `sopsFile`, tofu `sops_file`).
-- All SSH host keys go through the sops key ceremony (bootstrap-keygen → bootstrap-store-key → bootstrap-install[-vm]), no exceptions.
+- All SSH host keys go through the sops key ceremony (bootstrap-keygen → bootstrap-store-key → bootstrap-install[-vm]).
 
 ## Live hosts
 - SSH to fleet hosts over WireGuard (their `mgmt` IPs in `common/topology.nix`, e.g. home-nix-0 = 10.8.0.5), never a 192.168.* address: obs-0's `ssh-lan-login` alert pages the owner on any LAN login.
-- If a test result surprises you, read the command's stdout/stderr before acting. `sudo -u '#UID'` is unsupported on this fleet; test as a UID with `setpriv --reuid=<uid> --regid=<gid> --clear-groups --no-new-privs <cmd>`.
+- `sudo -u '#UID'` is unsupported on this fleet; test as a UID with `setpriv --reuid=<uid> --regid=<gid> --clear-groups --no-new-privs <cmd>`.
 - Before `restic restore`, `df -h` the exact target. Impermanence roots are small tmpfs; restore into `/persist/...` or restore a subset.
 - Units with `RefuseManualStop` (auditd daemon) only pick up changes on reboot. Check `systemctl show <unit> -p RefuseManualStop` before assuming a deploy applied. auditd *plugin* changes do apply via its reload.
 - Scripts handed to the owner must assert every precondition before the first stop/copy/write, live in this session's scratchpad with the full path given, and after they run, check the services they touched are up.
