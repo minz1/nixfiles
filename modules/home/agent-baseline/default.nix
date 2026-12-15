@@ -18,6 +18,17 @@ let
   };
   guardCmd = mode: "${guard}/bin/agent-guard ${mode}";
 
+  heartbeat = pkgs.writeShellApplication {
+    name = "agent-heartbeat";
+    runtimeInputs = with pkgs; [ coreutils ];
+    text = builtins.readFile ./agent-heartbeat.sh;
+  };
+  heartbeatEvent = event: {
+    type = "command";
+    command = "${heartbeat}/bin/agent-heartbeat event ${event}";
+    timeout = 10;
+  };
+
   skillNames = [
     "ai-orchestrator"
     "game-feel-audio-vfx"
@@ -76,7 +87,10 @@ let
   };
 in
 {
-  home.packages = [ guard ];
+  home.packages = [
+    guard
+    heartbeat
+  ];
 
   home.file = {
     ".claude/CLAUDE.md".source = ./global.md;
@@ -92,6 +106,17 @@ in
   // lib.genAttrs (map (n: ".claude/skills/${n}") skillNames) (p: {
     source = config.lib.file.mkOutOfStoreSymlink "${agySkillsDir}/${lib.removePrefix ".claude/skills/" p}";
   });
+
+  programs.claude-code.settings.hooks.StopFailure = [
+    { hooks = [ (heartbeatEvent "stop_failure") ]; }
+  ];
+
+  programs.claude-code.settings.hooks.Notification = [
+    {
+      matcher = "permission_prompt";
+      hooks = [ (heartbeatEvent "permission_prompt") ];
+    }
+  ];
 
   programs.claude-code.settings.hooks.PreToolUse = [
     {

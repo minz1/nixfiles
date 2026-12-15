@@ -21,6 +21,7 @@ in
   imports = [
     ./common.nix
     ./observability-agent.nix
+    ./agent-heartbeat.nix
     ./backups.nix
     ./binary-cache.nix
     ./internal-proxy.nix

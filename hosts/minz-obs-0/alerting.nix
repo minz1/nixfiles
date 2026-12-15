@@ -318,6 +318,32 @@ in
               summary = "{{ $labels.name }} failed on {{ $labels.instance }} — internal certs are 168h, pki-0 may be unreachable";
             })
             (mkThresholdRule {
+              uid = "agent-loop-stalled";
+              title = "Agent loop stalled";
+              expr = "(time() - agent_heartbeat_last_seconds - agent_heartbeat_max_age_seconds) * agent_heartbeat_armed";
+              evaluatorType = "gt";
+              evaluatorParams = [ 0 ];
+              summary = "{{ $labels.loop }} loop of {{ $labels.user }} on {{ $labels.instance }} missed its heartbeat — crashed, stuck, held or out of quota; run `agent-heartbeat stop {{ $labels.loop }}` if it was stopped on purpose";
+            })
+            (mkThresholdRule {
+              uid = "agent-stop-failure";
+              title = "Agent session stopped on an API error";
+              expr = ''time() - agent_hook_event_last_seconds{event="stop_failure"}'';
+              evaluatorType = "lt";
+              evaluatorParams = [ 1800 ];
+              for = "0s";
+              summary = "Claude Code session of {{ $labels.user }} on {{ $labels.instance }} ended a turn on an API error (usage or rate limit, or outage)";
+            })
+            (mkThresholdRule {
+              uid = "agent-permission-wait";
+              title = "Unattended agent waiting on a permission prompt";
+              expr = ''(time() - agent_hook_event_last_seconds{event="permission_prompt"}) and on (instance, user) (max by (instance, user) (agent_heartbeat_armed) == 1)'';
+              evaluatorType = "lt";
+              evaluatorParams = [ 1800 ];
+              for = "0s";
+              summary = "Claude Code session of {{ $labels.user }} on {{ $labels.instance }} is waiting on a permission prompt while an agent loop is armed";
+            })
+            (mkThresholdRule {
               uid = "public-cert-expiry";
               title = "Public certificate expiring soon";
               expr = "probe_ssl_earliest_cert_expiry - time()";

@@ -185,6 +185,11 @@ in
     ];
   };
 
+  homelab.agentHeartbeat = {
+    enable = true;
+    users = [ "dev" ];
+  };
+
   services.robloxassetpreviewer = {
     enable = true;
     userService = false;
