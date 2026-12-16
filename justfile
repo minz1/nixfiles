@@ -14,3 +14,8 @@ setup-dev-ca:
 topology:
     nix build .#topology.x86_64-linux.config.output -o result-topology
     @echo "SVGs at {{ justfile_directory() }}/result-topology/{main,network}.svg"
+
+desktop-update:
+    nix flake update nixpkgs home-manager nixos-wsl llm-agents
+    sudo nixos-rebuild switch --flake .#minz-desktop
+    systemctl --user start desktop-update-check.service

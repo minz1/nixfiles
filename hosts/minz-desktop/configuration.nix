@@ -15,6 +15,8 @@ let
   '';
 in
 {
+  imports = [ ./updates.nix ];
+
   wsl.enable = true;
   wsl.defaultUser = "minz1";
 
@@ -118,7 +120,7 @@ in
       };
 
       interactiveShellInit = lib.mkAfter ''
-        for f in ~/.cache/claude-code-update ~/.cache/codex-update
+        for f in ~/.cache/llm-agents-update ~/.cache/desktop-updates
           if test -s $f
             set_color yellow; cat $f; set_color normal
           end
@@ -166,69 +168,9 @@ in
       }
     '';
 
-    systemd.user.services.claude-code-update-check = {
-      Unit.Description = "Check llm-agents.nix for a newer Claude Code";
-      Service = {
-        Type = "oneshot";
-        ExecStart = toString (
-          pkgs.writeShellScript "claude-code-update-check" ''
-            set -eu
-            have=${llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-code.version}
-            new=$(/run/current-system/sw/bin/nix eval --refresh --raw github:numtide/llm-agents.nix#packages.${pkgs.stdenv.hostPlatform.system}.claude-code.version)
-            out="$HOME/.cache/claude-code-update"
-            if [ "$new" != "$have" ] && [ "$(printf '%s\n%s\n' "$have" "$new" | ${pkgs.coreutils}/bin/sort -V | ${pkgs.coreutils}/bin/tail -1)" = "$new" ]; then
-              ${pkgs.coreutils}/bin/mkdir -p "$HOME/.cache"
-              echo "Claude Code $new available (have $have): nix flake update llm-agents --flake ~/projects/nixfiles && nrs" > "$out"
-            else
-              ${pkgs.coreutils}/bin/rm -f "$out"
-            fi
-          ''
-        );
-      };
-    };
-    systemd.user.timers.claude-code-update-check = {
-      Unit.Description = "Daily Claude Code update check";
-      Timer = {
-        OnCalendar = "daily";
-        Persistent = true;
-        OnStartupSec = "5min";
-      };
-      Install.WantedBy = [ "timers.target" ];
-    };
-
     programs.claude-code.settings.permissions.deny = [
       "Bash(curl:*)"
     ];
-
-    systemd.user.services.codex-update-check = {
-      Unit.Description = "Check llm-agents.nix for a newer Codex";
-      Service = {
-        Type = "oneshot";
-        ExecStart = toString (
-          pkgs.writeShellScript "codex-update-check" ''
-            set -eu
-            have=${llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex.version}
-            new=$(/run/current-system/sw/bin/nix eval --refresh --raw github:numtide/llm-agents.nix#packages.${pkgs.stdenv.hostPlatform.system}.codex.version)
-            out="$HOME/.cache/codex-update"
-            if [ "$new" != "$have" ] && [ "$(printf '%s\n%s\n' "$have" "$new" | ${pkgs.coreutils}/bin/sort -V | ${pkgs.coreutils}/bin/tail -1)" = "$new" ]; then
-              ${pkgs.coreutils}/bin/mkdir -p "$HOME/.cache"
-              echo "Codex $new available (have $have): nix flake update llm-agents --flake ~/projects/nixfiles && nrs" > "$out"
-            else
-              ${pkgs.coreutils}/bin/rm -f "$out"
-            fi
-          ''
-        );
-      };
-    };
-    systemd.user.timers.codex-update-check = {
-      Unit.Description = "Daily Codex update check";
-      Timer = {
-        OnCalendar = "daily";
-        Persistent = true;
-        OnStartupSec = "5min";
-      };
-      Install.WantedBy = [ "timers.target" ];
-    };
 
     home.file.".claude/CLAUDE.md".text = ''
       # Global preferences
