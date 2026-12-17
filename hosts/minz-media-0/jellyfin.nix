@@ -133,4 +133,30 @@
       };
     };
   };
+
+  users.groups.jellyfin-logs = { };
+
+  systemd.tmpfiles.rules = [
+    "a+ ${config.services.jellyfin.dataDir} - - - - group:jellyfin-logs:--x"
+    "a+ ${config.services.jellyfin.logDir} - - - - group:jellyfin-logs:r-x,default:group:jellyfin-logs:r--"
+  ];
+
+  systemd.services.alloy.serviceConfig.SupplementaryGroups = [ "jellyfin-logs" ];
+
+  environment.etc."alloy/jellyfin-transcode.alloy".text = ''
+    local.file_match "jellyfin_transcode" {
+      path_targets = [{
+        "__path__" = "${config.services.jellyfin.logDir}/FFmpeg.Transcode-*.log",
+        "job"      = "jellyfin-transcode",
+        "host"     = "${config.networking.hostName}",
+        "unit"     = "jellyfin.service",
+      }]
+      ignore_older_than = "1h"
+    }
+
+    loki.source.file "jellyfin_transcode" {
+      targets    = local.file_match.jellyfin_transcode.targets
+      forward_to = [loki.process.scrub.receiver]
+    }
+  '';
 }
