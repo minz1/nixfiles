@@ -30,4 +30,11 @@ endpoint = "https://${attic_host}.internal/"
 token-file = "${config_dir}/token"
 CONF
 
-attic push homelab --stdin --ignore-upstream-cache-filter < "$paths_file"
+for attempt in 1 2 3; do
+    if attic push homelab --stdin --ignore-upstream-cache-filter < "$paths_file"; then
+        exit 0
+    fi
+    echo "attic push attempt ${attempt} failed" >&2
+    sleep 30
+done
+exit 1
