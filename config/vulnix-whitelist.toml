@@ -1,0 +1,4 @@
+["brotli-1.2.1"]
+cve = ["CVE-2026-111497"]
+until = "2027-03-01"
+comment = "Fixed in 1.2.1 per the CNA record; nixpkgs source has DecodeBlockTypeAndLength returning BrotliDecoderErrorCode. NVD range is stale."
