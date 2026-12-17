@@ -28,6 +28,7 @@ in
   imports = [
     ./hardware-configuration.nix
     ../../modules/nixos/secureboot.nix
+    ./desktop-link.nix
   ];
 
   system.stateVersion = "25.11";

@@ -15,7 +15,10 @@ let
   '';
 in
 {
-  imports = [ ./updates.nix ];
+  imports = [
+    ./updates.nix
+    ./desktop-link.nix
+  ];
 
   wsl.enable = true;
   wsl.defaultUser = "minz1";
