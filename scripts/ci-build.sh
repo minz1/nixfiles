@@ -1,33 +1,31 @@
 #!/usr/bin/env bash
-# Builds closures and records their paths for ci-attic-push.sh. Never sees the push token.
-# Assumes root in the job container (writes /etc/hosts, CA bundle).
-set -euo pipefail
-repo=$(git rev-parse --show-toplevel)
+set -uo pipefail
 
 hosts=("$@")
+out_dir="${RUNNER_TEMP:-/tmp}"
+paths_file="${out_dir}/attic-paths.txt"
+failed_file="${out_dir}/build-failed.txt"
+: > "$paths_file"
+: > "$failed_file"
+
 if [ "${#hosts[@]}" -eq 0 ]; then
     echo "No affected hosts; nothing to build."
     exit 0
 fi
 
-attic_host=$(fleet host attic)
-attic_ip=$(fleet address "$attic_host")
-
-if ! grep -q " ${attic_host}.internal\$" /etc/hosts; then
-    echo "${attic_ip} ${attic_host}.internal" >> /etc/hosts
-fi
-
-cp "${repo}/hosts/minz-pki-0/root_ca.crt" /usr/local/share/ca-certificates/minz-pki-0-root.crt
-update-ca-certificates
-
-attrs=()
 for host in "${hosts[@]}"; do
-    attrs+=(".#nixosConfigurations.${host}.config.system.build.toplevel")
+    echo "::group::build ${host}"
+    if path=$(nix build --no-update-lock-file --keep-going --no-link --print-out-paths \
+        ".#nixosConfigurations.${host}.config.system.build.toplevel"); then
+        echo "$path" >> "$paths_file"
+    else
+        echo "$host" >> "$failed_file"
+    fi
+    echo "::endgroup::"
 done
 
-paths=$(nix build \
-    --no-update-lock-file \
-    --extra-substituters "https://${attic_host}.internal/homelab" \
-    --extra-trusted-public-keys "homelab:/832u4B/jZREiimqBzchHGyXQZaUVKoG4TlO/nUJh10=" \
-    --no-link --print-out-paths "${attrs[@]}")
-echo "$paths" > "${RUNNER_TEMP:-/tmp}/attic-paths.txt"
+built=$(wc -l < "$paths_file")
+echo "Built ${built} of ${#hosts[@]} hosts."
+if [ -s "$failed_file" ]; then
+    echo "Failed: $(tr '\n' ' ' < "$failed_file")"
+fi

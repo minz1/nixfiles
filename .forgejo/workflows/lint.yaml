@@ -9,7 +9,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
-      - uses: https://github.com/DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25  # v22
+      - name: Use the runner's Nix
+        run: echo "$NIX_BIN" >> "$GITHUB_PATH"
 
       - name: nix flake check
         run: nix flake check --no-update-lock-file

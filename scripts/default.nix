@@ -102,16 +102,13 @@ let
       runtimeInputs = [
         attic-client
         coreutils
-        p.fleet-cli
-      ];
-    };
-    ci-build = mkScript "ci-build" {
-      runtimeInputs = [
-        coreutils
         git
         gnugrep
         p.fleet-cli
       ];
+    };
+    ci-build = mkScript "ci-build" {
+      runtimeInputs = [ coreutils ];
     };
     caddy-pins-check = mkScript "caddy-pins-check" {
       runtimeInputs = [

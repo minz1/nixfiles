@@ -11,7 +11,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: https://github.com/DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25  # v22
+      - name: Use the runner's Nix
+        run: echo "$NIX_BIN" >> "$GITHUB_PATH"
 
       - name: Verify flake.lock is current
         run: |
@@ -40,3 +41,12 @@ jobs:
       - name: Check caddy plugin pins
         run: |
           nix develop --no-update-lock-file --command just ci caddy-pins "${{ github.event.before }}" "${{ github.sha }}"
+
+      - name: Report build failures
+        if: steps.affected.outputs.hosts != ''
+        run: |
+          failed="${RUNNER_TEMP:-/tmp}/build-failed.txt"
+          if [ -s "$failed" ]; then
+            echo "Hosts that failed to build: $(tr '\n' ' ' < "$failed")"
+            exit 1
+          fi

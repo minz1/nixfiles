@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
-# Pushes the paths ci-build.sh recorded. Runs as its own CI step so no build process shares an environment with the token.
 set -euo pipefail
 
 : "${ATTIC_PUSH_TOKEN:?ATTIC_PUSH_TOKEN not set}"
+repo=$(git rev-parse --show-toplevel)
 paths_file="${RUNNER_TEMP:-/tmp}/attic-paths.txt"
 attic_host=$(fleet host attic)
+attic_ip=$(fleet address "$attic_host")
+
+if [ ! -s "$paths_file" ]; then
+    echo "No built paths to push."
+    exit 0
+fi
+
+if ! grep -q " ${attic_host}.internal\$" /etc/hosts; then
+    echo "${attic_ip} ${attic_host}.internal" >> /etc/hosts
+fi
+cp "${repo}/hosts/minz-pki-0/root_ca.crt" /usr/local/share/ca-certificates/minz-pki-0-root.crt
+update-ca-certificates
 
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/attic"
 mkdir -p "$config_dir"
@@ -18,5 +30,4 @@ endpoint = "https://${attic_host}.internal/"
 token-file = "${config_dir}/token"
 CONF
 
-# --ignore-upstream-cache-filter: Attic skips storing paths it thinks are on cache.nixos.org — fatal, guests can't reach it.
 attic push homelab --stdin --ignore-upstream-cache-filter < "$paths_file"

@@ -33,6 +33,13 @@ in
           url = "https://${forgejoHost}";
           uuid = runner.uuidOf runner.id;
         };
+        runner.envs = {
+          NIX_REMOTE = "daemon";
+          NIX_BIN = "${config.nix.package}/bin";
+          NIX_CONFIG = "experimental-features = nix-command flakes";
+        };
+        container.options = "--volume /nix:/nix:ro";
+        container.valid_volumes = [ "/nix" ];
         cache.enabled = false;
         # "-": job containers get no podman socket; the daemon finds it via DOCKER_HOST.
         container.docker_host = "-";
