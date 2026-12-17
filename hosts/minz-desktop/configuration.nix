@@ -164,10 +164,6 @@ in
       }
     '';
 
-    programs.claude-code.settings.permissions.deny = [
-      "Bash(curl:*)"
-    ];
-
     home.file.".claude/CLAUDE.md".text = ''
       # Global preferences
       - Prefer rg over grep, fd over find.
