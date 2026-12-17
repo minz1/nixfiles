@@ -477,11 +477,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797484704,
-        "narHash": "sha256-cEolp915Mc6HcFiu5cHeJL4NS+HTfb5BNV788dN6Z1U=",
+        "lastModified": 1797496719,
+        "narHash": "sha256-P254yf1w03FI3FLYr+DRBWt1McLIfnhGsGObMlZ9xoQ=",
         "owner": "minz1",
         "repo": "media-fixer",
-        "rev": "adffe3fad2ed13fd42e6cde3d8016298f05392da",
+        "rev": "63663b7f4b49bc6e21a811435c6362bfe8ff6824",
         "type": "github"
       },
       "original": {
