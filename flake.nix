@@ -539,7 +539,7 @@
         nixos-anywhere = nixos-anywhere.packages.${system}.nixos-anywhere;
         incus-bootstrap-image = pkgs.runCommand "nixos-bootstrap-incus" { } ''
           mkdir -p $out
-          ln -s ${bootstrapImage.config.system.build.qemuImage}/nixos.qcow2 $out/nixos.qcow2
+          ln -s ${bootstrapImage.config.system.build.repartImage}/${bootstrapImage.config.image.baseName}.qcow2 $out/nixos.qcow2
           ln -s ${bootstrapImage.config.system.build.metadata}/tarball/*.tar.xz $out/metadata.tar.xz
         '';
         incus-bootstrap-container-image = pkgs.runCommand "nixos-bootstrap-incus-container" { } ''
