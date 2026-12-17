@@ -55,7 +55,7 @@ in
       ownerID = "162286895827648514";
     };
 
-    llm.model = "google/gemini-2.5-flash";
+    llm.model = "google/gemini-3.5-flash-lite";
 
     decypharr.url = "https://${endpoints.decypharr-ui.ip}:${toString endpoints.decypharr-ui.port}";
     jellyfin.url = "https://${endpoints.jellyfin-api.ip}:${toString endpoints.jellyfin-api.port}";
