@@ -12,6 +12,18 @@ for w in "$@"; do
         exit 1
     }
 done
+if [ "${DEPLOY_UNPUSHED:-0}" != 1 ]; then
+    if ! git -C "$repo" fetch --quiet origin main; then
+        echo "Could not fetch origin/main to check HEAD is pushed. Set DEPLOY_UNPUSHED=1 to deploy anyway." >&2
+        exit 1
+    fi
+    if ! git -C "$repo" merge-base --is-ancestor HEAD origin/main; then
+        echo "HEAD is not on origin/main, so CI has not built it into Attic and every closure would be copied from this machine." >&2
+        echo "Push, let the build workflow finish, then deploy. Set DEPLOY_UNPUSHED=1 to deploy anyway." >&2
+        exit 1
+    fi
+fi
+
 failed=()
 attic_host=$(fleet host attic) || exit 1
 

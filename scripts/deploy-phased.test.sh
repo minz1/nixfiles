@@ -4,7 +4,7 @@ set -euo pipefail
 scripts="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-unset SKIP_ATTIC_VERIFY STUB_GIT_RC STUB_VERIFY_RC STUB_RETRY_RC STUB_WAIT_RC STUB_NIX_BUILD_RC STUB_NIX_OMIT STUB_NIX_DUP
+unset SKIP_ATTIC_VERIFY DEPLOY_UNPUSHED STUB_GIT_FETCH_RC STUB_GIT_UNPUSHED STUB_GIT_RC STUB_VERIFY_RC STUB_RETRY_RC STUB_WAIT_RC STUB_NIX_BUILD_RC STUB_NIX_OMIT STUB_NIX_DUP
 export STUB_WORK="$work"
 log="$work/log"
 mkdir -p "$work/bin"
@@ -42,6 +42,10 @@ EOF
 cat > "$work/bin/git" << 'EOF'
 #!/usr/bin/env bash
 [ "${STUB_GIT_RC:-0}" = 0 ] || exit "$STUB_GIT_RC"
+case " $* " in
+*" fetch "*) exit "${STUB_GIT_FETCH_RC:-0}" ;;
+*" merge-base "*) exit "${STUB_GIT_UNPUSHED:-0}" ;;
+esac
 echo "$STUB_WORK"
 EOF
 cat > "$work/bin/nix" << 'EOF'
@@ -166,5 +170,14 @@ run minz-obs-0 minz-obs-0 || fail "case 15: repeated host name rejected"
 
 if STUB_GIT_RC=128 run minz-obs-0; then fail "case 16: git failure not fatal"; fi
 [ "$(count '^nix ')" = 0 ] || fail "case 16: built after git failure"
+
+if STUB_GIT_UNPUSHED=1 run minz-obs-0; then fail "case 17: unpushed HEAD deployed"; fi
+[ "$(count '^nix ')" = 0 ] || fail "case 17: built with unpushed HEAD"
+
+STUB_GIT_UNPUSHED=1 DEPLOY_UNPUSHED=1 run minz-obs-0 || fail "case 18: DEPLOY_UNPUSHED did not override"
+has "deploy-retry minz-obs-0" || fail "case 18: obs-0 not deployed"
+
+if STUB_GIT_FETCH_RC=1 run minz-obs-0; then fail "case 19: failed fetch tolerated"; fi
+[ "$(count '^nix ')" = 0 ] || fail "case 19: built after failed fetch"
 
 echo "deploy-phased.test.sh: all cases passed"
