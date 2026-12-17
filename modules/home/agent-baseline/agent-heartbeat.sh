@@ -36,25 +36,25 @@ user="$(id -un)"
 now="$(date +%s)"
 
 case "$cmd" in
-beat | stop)
-    armed=1
-    max_age="${3:-10800}"
-    [[ "$max_age" =~ ^[0-9]+$ ]] || usage
-    if [ "$cmd" = stop ]; then
-        armed=0
-    fi
-    labels="user=\"$user\",loop=\"$name\""
-    publish "$user-loop-$name.prom" "agent_heartbeat_armed{$labels} $armed
+    beat | stop)
+        armed=1
+        max_age="${3:-10800}"
+        [[ "$max_age" =~ ^[0-9]+$ ]] || usage
+        if [ "$cmd" = stop ]; then
+            armed=0
+        fi
+        labels="user=\"$user\",loop=\"$name\""
+        publish "$user-loop-$name.prom" "agent_heartbeat_armed{$labels} $armed
 agent_heartbeat_last_seconds{$labels} $now
 agent_heartbeat_max_age_seconds{$labels} $max_age
 "
-    ;;
-event)
-    cat > /dev/null || true
-    publish "$user-event-$name.prom" "agent_hook_event_last_seconds{user=\"$user\",event=\"$name\"} $now
+        ;;
+    event)
+        cat > /dev/null || true
+        publish "$user-event-$name.prom" "agent_hook_event_last_seconds{user=\"$user\",event=\"$name\"} $now
 "
-    ;;
-*)
-    usage
-    ;;
+        ;;
+    *)
+        usage
+        ;;
 esac

@@ -220,7 +220,10 @@ in
         match = [
           {
             host = [ topology.contracts.publicHosts.robloxpreview ];
-            path = [ "/robloxpreview" "/robloxpreview/*" ];
+            path = [
+              "/robloxpreview"
+              "/robloxpreview/*"
+            ];
           }
         ];
         handle = [
