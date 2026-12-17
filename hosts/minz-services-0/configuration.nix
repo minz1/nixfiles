@@ -195,6 +195,8 @@ in
       "/var/lib/private/ntfy-sh"
       "/var/lib/private/media-fixer"
     ];
+    prepareCommand = "systemctl stop media-fixer.service ntfy-sh.service";
+    cleanupCommand = "systemctl start media-fixer.service ntfy-sh.service";
     timerConfig = {
       OnCalendar = "*-*-* 05:00:00";
       RandomizedDelaySec = "30m";
