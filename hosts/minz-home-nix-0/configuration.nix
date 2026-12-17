@@ -82,6 +82,12 @@ in
   # Without AppArmor, Incus confinement profiles are generated but not enforced.
   security.apparmor.enable = true;
 
+  services.resolved.settings.Resolve.DNS = [
+    "9.9.9.9"
+    "149.112.112.112"
+    "1.1.1.1"
+  ];
+
   networking.nftables.enable = true;
   networking.nftables.tables.wg-dev-isolation = {
     family = "inet";
