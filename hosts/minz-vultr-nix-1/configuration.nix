@@ -67,7 +67,6 @@ let
   };
   media = endpoints.media-caddy;
   servicesCaddy = endpoints.services-caddy;
-  devCaddy = endpoints.dev-caddy;
 
   arrApps = [
     "sonarr"
@@ -403,32 +402,6 @@ in
       ${hosts.books} = mkProxyVhost { endpoint = media; };
 
       ${hosts.bindery} = mkProxyVhost { endpoint = media; };
-
-      ${hosts.robloxpreview} = {
-        extraConfig = ''
-          import security_headers
-          crowdsec
-
-          handle /outpost.goauthentik.io/* {
-            reverse_proxy https://${authentik.ip}:${toString authentik.port} {
-              ${clientAuthTransport}
-            }
-          }
-
-          handle /robloxpreview* {
-            import forward_auth_authentik
-            reverse_proxy https://${devCaddy.ip}:${toString devCaddy.port} {
-              header_up Host {http.request.host}
-              flush_interval -1
-              ${clientAuthTransport}
-            }
-          }
-
-          handle {
-            redir /robloxpreview/ 302
-          }
-        '';
-      };
 
       # routed by Host header to the ntfy route on services-0's shared Caddy instance
       ${hosts.ntfy} = mkProxyVhost {

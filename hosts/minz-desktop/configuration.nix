@@ -9,7 +9,6 @@
 let
   atticHost = topology.services.attic.host;
   atticIp = topology.nodes.${atticHost}.networks.incus_bridge.ip;
-  devIp = topology.nodes.minz-dev-0.networks.incus_bridge.ip;
   win-browser = pkgs.writeShellScriptBin "win-browser" ''
     exec /mnt/c/Windows/System32/rundll32.exe url.dll,FileProtocolHandler "$@"
   '';
@@ -142,12 +141,6 @@ in
       router = {
         header = "Host 192.168.0.1 router.minz1.com";
         User = "root";
-        IdentityFile = "~/.ssh/id_ed25519";
-        IdentitiesOnly = true;
-      };
-      minz-dev-0 = {
-        HostName = devIp;
-        User = "dev";
         IdentityFile = "~/.ssh/id_ed25519";
         IdentitiesOnly = true;
       };

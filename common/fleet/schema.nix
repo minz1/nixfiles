@@ -136,7 +136,6 @@ let
             types.enum [
               "admin-client"
               "ci-runner"
-              "dev-box"
             ]
           );
           default = [ ];

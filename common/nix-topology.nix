@@ -14,7 +14,6 @@ let
 
   nodeIcons = {
     minz-desktop = "devices.laptop";
-    minz-iphone = "devices.laptop";
   };
 
   topoNetworks = lib.mapAttrs (name: net: {

@@ -90,22 +90,6 @@ in
   ];
 
   networking.nftables.enable = true;
-  networking.nftables.tables.wg-dev-isolation = {
-    family = "inet";
-    content = ''
-      chain input {
-        type filter hook input priority filter - 10; policy accept;
-        iifname "${topology.networks.dev.interface}" drop
-      }
-      chain forward {
-        type filter hook forward priority filter - 10; policy accept;
-        iifname "${topology.networks.dev.interface}" oifname "${incusNetwork.interface}" ip saddr ${topology.nodes.minz-iphone.networks.dev.ip} ip daddr ${topology.nodes.minz-dev-0.networks.incus_bridge.ip} tcp dport 22 accept
-        iifname "${topology.networks.dev.interface}" drop
-        oifname "${topology.networks.dev.interface}" iifname "${incusNetwork.interface}" ip saddr ${topology.nodes.minz-dev-0.networks.incus_bridge.ip} ip daddr ${topology.nodes.minz-iphone.networks.dev.ip} ct state established,related accept
-        oifname "${topology.networks.dev.interface}" drop
-      }
-    '';
-  };
   networking.firewall.trustedInterfaces = [ incusNetwork.interface ];
   networking.firewall.interfaces.${topology.networks.mgmt.interface}.allowedTCPPorts = [ 22 ];
   homelab.wireguard.fleetTCPPorts = [ incusApiPort ];

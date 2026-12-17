@@ -20,7 +20,6 @@ let
       r:
       lib.elem r [
         "ci-runner"
-        "dev-box"
       ]
     ) topology.nodes.${hostName}.roles;
 in

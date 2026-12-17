@@ -465,24 +465,13 @@ in
               # SSH is WG/bridge-only plus home-nix-0's LAN break-glass; anything outside these prefixes is anomalous.
               # Public git pushes on minz-git-0 (user git, forced `forgejo serv`) are expected.
               logql = ''
-                (
-                  sum by (host) (
-                    count_over_time(
-                      {unit="sshd.service", host!="minz-dev-0"}
-                        |= "Accepted"
-                        !~ " from (10\\.8\\.0\\.|10\\.10\\.0\\.|192\\.168\\.)"
-                        !~ "Accepted publickey for git from "
-                      [10m]
-                    )
-                  )
-                ) or (
-                  sum by (host) (
-                    count_over_time(
-                      {unit="sshd.service", host="minz-dev-0"}
-                        |= "Accepted"
-                        !~ " from (10\\.8\\.0\\.|10\\.10\\.0\\.|10\\.11\\.0\\.|192\\.168\\.)"
-                      [10m]
-                    )
+                sum by (host) (
+                  count_over_time(
+                    {unit="sshd.service"}
+                      |= "Accepted"
+                      !~ " from (10\\.8\\.0\\.|10\\.10\\.0\\.|192\\.168\\.)"
+                      !~ "Accepted publickey for git from "
+                    [10m]
                   )
                 )
               '';

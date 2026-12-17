@@ -26,10 +26,6 @@ with config.nodes;
       host = minz-media-0.name;
       port = 443;
     };
-    dev-caddy = {
-      host = minz-dev-0.name;
-      port = 443;
-    };
     services-caddy = {
       host = minz-services-0.name;
       port = 443;

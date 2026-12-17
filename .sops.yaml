@@ -25,8 +25,6 @@ keys:
 
   - &minz-unifi-0 age1w52k7qzynjng8c63ewyp5x352rjhlfnpatg0rc83uax5xsfvw45qhrj3c8
 
-  - &minz-dev-0 age1vy83vnn3lv878ref3z4w9df744h526hrvq7rwhx7k5lz0ccny5eqdl40r0
-
   - &minz-desktop age1hex008rutasr2s8hfdzx7akqul50x8nxzs0h75xppeu5lxq77ywsg8v2gv
 
 creation_rules:
@@ -40,12 +38,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-unifi-0
-          - *minz-desktop
-
-  - path_regex: secrets/minz-dev-0\.yaml$
-    key_groups:
-      - age:
-          - *minz-dev-0
           - *minz-desktop
 
   - path_regex: secrets/shared/providers\.yaml$

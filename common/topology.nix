@@ -12,14 +12,6 @@
       interface = "wg1";
       listenPort = 51820;
     };
-    dev = {
-      type = "wireguard";
-      subnet = "10.11.0.0/24";
-      interface = "wg2";
-      listenPort = 51821;
-      isolated = true;
-      routeTable = 11;
-    };
     incus_bridge = {
       type = "incus";
       subnet = "10.10.0.0/24";
@@ -68,12 +60,6 @@
           publicKey = "R42VqreOxYnlgs6SoaX+uOHrzComhJcOMshgjjXHcBc=";
           endpoint = "144.202.58.162:51820";
         };
-        dev = {
-          ip = "10.11.0.1";
-          role = "server";
-          publicKey = "OFuIKfg3PiGDvsBoqNi1Ay4htKBRrSzZIWmdUlWfhhI=";
-          endpoint = "144.202.58.162:51821";
-        };
       };
     };
 
@@ -84,15 +70,6 @@
         ip = "10.8.0.4";
         role = "client";
         publicKey = "2TsSYIS2fQMNCI1cXfRHGYF6F7B8DAw5eMtdbJfQoDA=";
-      };
-    };
-
-    minz-iphone = {
-      kind = "device";
-      networks.dev = {
-        ip = "10.11.0.3";
-        role = "client";
-        publicKey = "90uUshcO1WFCliQruDyUHKYKf5Tn8cj4mCRQbMNKFR8=";
       };
     };
 
@@ -222,20 +199,6 @@
       };
     };
 
-    minz-dev-0 = {
-      kind = "incus-vm";
-      roles = [ "dev-box" ];
-      incus = {
-        nix_gib = 60;
-        total_gib = 110;
-        swap_gib = 8;
-        cpus = 8;
-        memory_gib = 18;
-        gpu = "0000:00:02.0";
-      };
-      networks.incus_bridge.ip = "10.10.0.16";
-    };
-
     minz-home-nix-0 = {
       kind = "incus-host";
       storage = {
@@ -263,12 +226,6 @@
           role = "client";
           publicKey = "5jZQ6SJ/TvsXkFhTV3U1MsNtTpeii0AsKSOM80KGiSE=";
           extraAllowedIPs = [ "10.10.0.0/24" ];
-        };
-        dev = {
-          ip = "10.11.0.2";
-          role = "client";
-          publicKey = "OOqesLchuXbvtazfZXcgpQJICv9tAWwAEAHx4qzZrnw=";
-          extraAllowedIPs = [ "10.10.0.16/32" ];
         };
         incus_bridge = {
           ip = "10.10.0.1";
