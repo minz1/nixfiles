@@ -64,7 +64,7 @@ in
         daily = 7;
         monthly = 0;
       }
-    ) (lib.filterAttrs (_: n: n.kind == "incus-vm") topology.nodes);
+    ) (lib.filterAttrs (name: n: n.kind == "incus-vm" && name != "minz-runner-0") topology.nodes);
   };
   systemd.services.sanoid.serviceConfig = {
     Type = "oneshot";
