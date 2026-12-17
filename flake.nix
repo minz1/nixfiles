@@ -41,7 +41,7 @@
     };
     quadlet-nix.url = "github:SEIAROTg/quadlet-nix";
     decypharr.url = "github:minz1/decypharr/main";
-    mediafixer = {
+    mendarr = {
       url = "github:minz1/media-fixer";
       inputs.nixpkgs.follows = "nixpkgs";
     };
@@ -85,7 +85,7 @@
       lanzaboote,
       quadlet-nix,
       decypharr,
-      mediafixer,
+      mendarr,
       whitelist-sync,
       robloxassetpreviewer,
       nix-topology,
@@ -300,14 +300,14 @@
             sops-nix.nixosModules.sops
             quadlet-nix.nixosModules.quadlet
             decypharr.nixosModules.default
-            mediafixer.nixosModules.media-fixer
-            mediafixer.nixosModules.media-agent
+            mendarr.nixosModules.mendarr
+            mendarr.nixosModules.mendarr-agent
             whitelist-sync.nixosModules.default
             robloxassetpreviewer.nixosModules.default
             {
               networking.hostName = name;
-              services.media-fixer.package = mediafixer.packages.${system}.media-fixer;
-              services.media-agent.package = mediafixer.packages.${system}.media-agent;
+              services.mendarr.package = mendarr.packages.${system}.mendarr;
+              services.mendarr-agent.package = mendarr.packages.${system}.mendarr-agent;
               services.minecraft-whitelist-sync.package =
                 whitelist-sync.packages.${system}.minecraft-whitelist-sync;
               services.robloxassetpreviewer.package = robloxassetpreviewer.packages.${system}.default;

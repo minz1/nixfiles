@@ -100,8 +100,8 @@ resource "radarr_notification_webhook" "decypharr_import" {
   password = data.sops_file.decypharr.data["decypharr_api_token"]
 }
 
-resource "sonarr_notification_webhook" "media_fixer" {
-  name   = "media-fixer"
+resource "sonarr_notification_webhook" "mendarr" {
+  name   = "mendarr"
   url    = "https://${var.fleet.services["services-caddy"].host}.internal${local.contracts.sonarrIngestPath}"
   method = 1
 

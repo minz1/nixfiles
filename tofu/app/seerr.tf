@@ -123,7 +123,7 @@ resource "seerr_notification_discord" "main" {
   }
 }
 
-resource "seerr_notification_webhook" "media_fixer" {
+resource "seerr_notification_webhook" "mendarr" {
   enabled      = true
   embed_poster = false
   notification_types = [

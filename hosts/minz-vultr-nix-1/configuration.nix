@@ -421,7 +421,7 @@ in
             }
           }
 
-          handle ${contracts.mediaFixerPath}* {
+          handle ${contracts.mendarrPath}* {
             import forward_auth_authentik
             reverse_proxy https://${servicesCaddy.ip}:${toString servicesCaddy.port} {
               header_up Host {http.request.host}

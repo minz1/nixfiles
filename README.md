@@ -9,8 +9,8 @@
 | `minz-home-nix-0` | Bare metal, Incus host | `10.8.0.5` / `10.10.0.1` |
 | `minz-obs-0` | VictoriaMetrics, Loki, Grafana; Alloy fleet-wide log/metric shipping | `10.10.0.2` |
 | `minz-authentik-0` | Authentik SSO + LDAP outpost | `10.10.0.3` |
-| `minz-media-0` | Jellyfin, Seerr, Sonarr, Radarr, Prowlarr, Bazarr, Decypharr, media-agent | `10.10.0.7` |
-| `minz-services-0` | ntfy, media-fixer | `10.10.0.6` |
+| `minz-media-0` | Jellyfin, Seerr, Sonarr, Radarr, Prowlarr, Bazarr, Decypharr, mendarr-agent | `10.10.0.7` |
+| `minz-services-0` | ntfy, mendarr | `10.10.0.6` |
 | `minz-pki-0` | step-ca internal CA (ACME + mTLS client cert issuance) | `10.10.0.8` |
 | `minz-game-0` | Minecraft server: Fabric 26.3, vanilla-compatible (rootless Podman, oci user) | `10.10.0.9` |
 | `minz-attic-0` | Attic binary cache (CI push target, fleet substituter) | `10.10.0.12` |

@@ -38,7 +38,7 @@ let
     "https://${ph.ntfy}"
     "https://${ph.books}"
     "https://${ph.bindery}"
-    "https://${ph.admin}${topology.contracts.mediaFixerPath}"
+    "https://${ph.admin}${topology.contracts.mendarrPath}"
     "https://${ph.arr}${topology.contracts.localPorts.minz-media-0.sonarr.urlBase}"
     "https://git.minz1.com"
   ];

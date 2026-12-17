@@ -185,10 +185,10 @@ resource "incus_network_acl" "pki" {
   ])
 }
 
-# services-0: serves ntfy HTTPS; media-fixer needs HTTPS egress to Discord and LLM APIs.
+# services-0: serves ntfy HTTPS; mendarr needs HTTPS egress to Discord and LLM APIs.
 resource "incus_network_acl" "services" {
   name        = "services"
-  description = "minz-services-0: bridge-internal egress + HTTPS for media-fixer"
+  description = "minz-services-0: bridge-internal egress + HTTPS for mendarr"
 
   ingress = concat(local.common_ingress, [
     {
@@ -206,7 +206,7 @@ resource "incus_network_acl" "services" {
       destination      = "0.0.0.0/0"
       destination_port = "443"
       protocol         = "tcp"
-      description      = "HTTPS egress for Discord and LLM APIs (media-fixer)"
+      description      = "HTTPS egress for Discord and LLM APIs (mendarr)"
       state            = "enabled"
     },
     {
@@ -560,9 +560,9 @@ resource "incus_network_acl" "media" {
     {
       action           = "allow"
       source           = local.services_ip
-      destination_port = join(",", [local.ports["decypharr-ui"], local.ports["jellyfin-api"], local.ports["media-agent"]])
+      destination_port = join(",", [local.ports["decypharr-ui"], local.ports["jellyfin-api"], local.ports["mendarr-agent"]])
       protocol         = "tcp"
-      description      = "media-fixer on services-0 via Caddy: decypharr, jellyfin, media-agent"
+      description      = "mendarr on services-0 via Caddy: decypharr, jellyfin, mendarr-agent"
       state            = "enabled"
     },
     {

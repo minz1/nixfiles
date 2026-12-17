@@ -35,7 +35,7 @@ in
       clientId = "bindery";
       redirectUris = [ "https://${hosts.bindery}/api/v1/auth/oidc/authentik/callback" ];
     };
-    mediaFixerPath = "/media";
+    mendarrPath = "/media";
     seerrIngestPath = "/ingest/seerr";
     sonarrIngestPath = "/ingest/sonarr";
     bazarrIngestPath = "/ingest/bazarr";
@@ -54,7 +54,7 @@ in
       };
       jellyfin.port = 8096;
       decypharr.port = 8282;
-      media-agent.port = 9191;
+      mendarr-agent.port = 9191;
       seadexerr.port = 6868;
       zilean.port = 8181;
       comet.port = 8000;

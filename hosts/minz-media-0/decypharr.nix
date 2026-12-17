@@ -8,12 +8,12 @@
 
 let
   lp = topology.contracts.localPorts.minz-media-0;
-  mediaAgentPort = lp.media-agent.port;
+  mendarrAgentPort = lp.mendarr-agent.port;
   decypharrPort = lp.decypharr.port;
 in
 {
-  sops.secrets."media-agent-env".restartUnits = [
-    "media-agent.service"
+  sops.secrets."mendarr-agent-env".restartUnits = [
+    "mendarr-agent.service"
   ];
   sops.secrets.decypharr_rd_api_key = { };
   sops.secrets.decypharr_rd_download_key = { };
@@ -271,10 +271,10 @@ in
     };
   };
 
-  services.media-agent = {
+  services.mendarr-agent = {
     enable = true;
-    addr = "127.0.0.1:${toString mediaAgentPort}";
-    environmentFile = config.sops.secrets."media-agent-env".path;
+    addr = "127.0.0.1:${toString mendarrAgentPort}";
+    environmentFile = config.sops.secrets."mendarr-agent-env".path;
     diskMounts = [
       "/mnt/decypharr"
       "/var/cache/decypharr"
@@ -282,7 +282,7 @@ in
     ];
   };
 
-  systemd.services.media-agent.path = [ pkgs.jellyfin-ffmpeg ];
+  systemd.services.mendarr-agent.path = [ pkgs.jellyfin-ffmpeg ];
 
   systemd.services.decypharr.stopIfChanged = false;
 

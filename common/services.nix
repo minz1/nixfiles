@@ -58,7 +58,7 @@ with config.nodes;
       host = minz-media-0.name;
       port = 8920;
     };
-    media-agent = {
+    mendarr-agent = {
       host = minz-media-0.name;
       port = 9443;
     };

@@ -197,7 +197,7 @@ let
         type = types.attrsOf oidcClient;
         default = { };
       };
-      mediaFixerPath = mkOption { type = types.str; };
+      mendarrPath = mkOption { type = types.str; };
       seerrIngestPath = mkOption { type = types.str; };
       sonarrIngestPath = mkOption { type = types.str; };
       bazarrIngestPath = mkOption { type = types.str; };

@@ -9,7 +9,7 @@
 
 let
   caddyHttpsPort = topology.services.services-caddy.port;
-  mediaFixerPort = 8081;
+  mendarrPort = 8081;
   ntfyPort = 2586; # module default listen-http = "127.0.0.1:2586"
 
   contracts = topology.contracts;
@@ -21,34 +21,34 @@ in
   system.stateVersion = "25.11";
 
   # Go caches the TLS cert pool at startup; try-reload-or-restart triggers a full restart for services without ExecReload, which is what we need after cert renewal.
-  security.acme.certs."${hostName}.internal".reloadServices = [ "media-fixer.service" ];
+  security.acme.certs."${hostName}.internal".reloadServices = [ "mendarr.service" ];
 
-  sops.secrets."media-fixer-env".restartUnits = [
-    "media-fixer.service"
+  sops.secrets."mendarr-env".restartUnits = [
+    "mendarr.service"
   ];
   sops.secrets.seerr_webhook_secret.sopsFile = ../../secrets/shared/seerr.yaml;
   sops.secrets.seerr_api_key.sopsFile = ../../secrets/shared/seerr-api.yaml;
   sops.secrets.sonarr_webhook_secret.sopsFile = ../../secrets/shared/sonarr-webhook.yaml;
   sops.secrets.bazarr_api_key.sopsFile = ../../secrets/shared/bazarr-api.yaml;
   sops.secrets.bazarr_webhook_secret.sopsFile = ../../secrets/shared/bazarr-webhook.yaml;
-  sops.templates."media-fixer-seerr-env" = {
-    restartUnits = [ "media-fixer.service" ];
+  sops.templates."mendarr-seerr-env" = {
+    restartUnits = [ "mendarr.service" ];
     content = ''
-      MEDIA_FIXER_SEERR_WEBHOOK_SECRET=${config.sops.placeholder.seerr_webhook_secret}
-      MEDIA_FIXER_SEERR_API_KEY=${config.sops.placeholder.seerr_api_key}
-      MEDIA_FIXER_SONARR_WEBHOOK_SECRET=${config.sops.placeholder.sonarr_webhook_secret}
-      MEDIA_FIXER_BAZARR_API_KEY=${config.sops.placeholder.bazarr_api_key}
-      MEDIA_FIXER_BAZARR_WEBHOOK_SECRET=${config.sops.placeholder.bazarr_webhook_secret}
+      MENDARR_SEERR_WEBHOOK_SECRET=${config.sops.placeholder.seerr_webhook_secret}
+      MENDARR_SEERR_API_KEY=${config.sops.placeholder.seerr_api_key}
+      MENDARR_SONARR_WEBHOOK_SECRET=${config.sops.placeholder.sonarr_webhook_secret}
+      MENDARR_BAZARR_API_KEY=${config.sops.placeholder.bazarr_api_key}
+      MENDARR_BAZARR_WEBHOOK_SECRET=${config.sops.placeholder.bazarr_webhook_secret}
     '';
   };
 
-  services.media-fixer = {
+  services.mendarr = {
     enable = true;
     # loopback only: reachable solely through Caddy's mTLS-gated admin.minz1.com route below
-    addr = "127.0.0.1:${toString mediaFixerPort}";
-    baseURL = contracts.mediaFixerPath;
-    publicURL = "https://${contracts.publicHosts.admin}${contracts.mediaFixerPath}";
-    environmentFile = config.sops.secrets."media-fixer-env".path;
+    addr = "127.0.0.1:${toString mendarrPort}";
+    baseURL = contracts.mendarrPath;
+    publicURL = "https://${contracts.publicHosts.admin}${contracts.mendarrPath}";
+    environmentFile = config.sops.secrets."mendarr-env".path;
 
     discord = {
       guildID = "915483669219655711";
@@ -66,7 +66,7 @@ in
       tlsCert = "/var/lib/acme/minz-services-0.internal/cert.pem";
       tlsKey = "/var/lib/acme/minz-services-0.internal/key.pem";
     };
-    mediaAgent.url = "https://${endpoints.media-agent.ip}:${toString endpoints.media-agent.port}";
+    agent.url = "https://${endpoints.mendarr-agent.ip}:${toString endpoints.mendarr-agent.port}";
     seerr.url = "https://${mediaIp}";
     bazarr.url = "https://${mediaIp}/bazarr";
   };
@@ -107,7 +107,7 @@ in
     clientAuth = "verify_if_given";
     routes = [
       {
-        # media-fixer has no auth of its own (its approval endpoint gates destructive agent
+        # mendarr has no auth of its own (its approval endpoint gates destructive agent
         # actions), so only the edge — which enforces Authentik forward_auth — gets through
         match = [ { host = [ contracts.publicHosts.admin ]; } ];
         handle = [
@@ -119,7 +119,7 @@ in
                 handle = [
                   {
                     handler = "reverse_proxy";
-                    upstreams = [ { dial = "127.0.0.1:${toString mediaFixerPort}"; } ];
+                    upstreams = [ { dial = "127.0.0.1:${toString mendarrPort}"; } ];
                     headers.request.set."Host" = [ "{http.request.host}" ];
                   }
                 ];
@@ -143,7 +143,7 @@ in
         handle = [
           {
             handler = "reverse_proxy";
-            upstreams = [ { dial = "127.0.0.1:${toString mediaFixerPort}"; } ];
+            upstreams = [ { dial = "127.0.0.1:${toString mendarrPort}"; } ];
             headers.request.set."Host" = [ "{http.request.host}" ];
           }
         ];
@@ -173,14 +173,14 @@ in
     caddyHttpsPort
   ];
 
-  systemd.services.media-fixer.serviceConfig.SupplementaryGroups = [ "caddy" ];
-  systemd.services.media-fixer.serviceConfig.EnvironmentFile = [
-    config.sops.templates."media-fixer-seerr-env".path
+  systemd.services.mendarr.serviceConfig.SupplementaryGroups = [ "caddy" ];
+  systemd.services.mendarr.serviceConfig.EnvironmentFile = [
+    config.sops.templates."mendarr-seerr-env".path
   ];
 
   environment.persistence."/persist".directories = [
     {
-      directory = "/var/lib/private/media-fixer";
+      directory = "/var/lib/private/mendarr";
       mode = "0700";
     }
     # DynamicUser: persist /var/lib/private/ntfy-sh, not the /var/lib/ntfy-sh symlink.
@@ -193,10 +193,10 @@ in
   homelab.backups.targets.services-state = {
     paths = [
       "/var/lib/private/ntfy-sh"
-      "/var/lib/private/media-fixer"
+      "/var/lib/private/mendarr"
     ];
-    prepareCommand = "systemctl stop media-fixer.service ntfy-sh.service";
-    cleanupCommand = "systemctl start media-fixer.service ntfy-sh.service";
+    prepareCommand = "systemctl stop mendarr.service ntfy-sh.service";
+    cleanupCommand = "systemctl start mendarr.service ntfy-sh.service";
     timerConfig = {
       OnCalendar = "*-*-* 05:00:00";
       RandomizedDelaySec = "30m";

@@ -12,7 +12,7 @@ let
   lp = topology.contracts.localPorts.minz-media-0;
   hosts = topology.contracts.publicHosts;
   jellyfinPort = lp.jellyfin.port;
-  mediaAgentPort = lp.media-agent.port;
+  mendarrAgentPort = lp.mendarr-agent.port;
   seerrPort = 5055;
   sonarrPort = lp.sonarr.port;
   radarrPort = lp.radarr.port;
@@ -26,7 +26,7 @@ let
     upstreams = [ { dial = "127.0.0.1:${toString jellyfinPort}"; } ];
     flush_interval = -1;
   };
-  mediaAgentHttpsPort = topology.services.media-agent.port;
+  mendarrAgentHttpsPort = topology.services.mendarr-agent.port;
   adminIps = map (n: topology.nodes.${n}.networks.mgmt.ip) (fleet.withRole "admin-client");
   servicesIp = topology.nodes.${topology.services.services-caddy.host}.networks.incus_bridge.ip;
   booksApps = [
@@ -138,9 +138,9 @@ in
           port = jellyfinApiPort;
           upstream = jellyfinPort;
         };
-        media-agent = {
-          port = mediaAgentHttpsPort;
-          upstream = mediaAgentPort;
+        mendarr-agent = {
+          port = mendarrAgentHttpsPort;
+          upstream = mendarrAgentPort;
         };
       }
     // {
@@ -249,6 +249,6 @@ in
     + ''
       iptables -A nixos-fw -s ${servicesIp} -p tcp --dport ${toString decypharrUiPort} -j nixos-fw-accept
       iptables -A nixos-fw -s ${servicesIp} -p tcp --dport ${toString jellyfinApiPort} -j nixos-fw-accept
-      iptables -A nixos-fw -s ${servicesIp} -p tcp --dport ${toString mediaAgentHttpsPort} -j nixos-fw-accept
+      iptables -A nixos-fw -s ${servicesIp} -p tcp --dport ${toString mendarrAgentHttpsPort} -j nixos-fw-accept
     '';
 }

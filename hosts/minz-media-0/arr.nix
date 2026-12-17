@@ -12,8 +12,8 @@ let
   mediaIp = node.networks.incus_bridge.ip;
   lp = topology.contracts.localPorts.minz-media-0;
   arrHost = topology.contracts.publicHosts.arr;
-  mediaFixerIngest = "https://${topology.services.services-caddy.host}.internal${topology.contracts.bazarrIngestPath}";
-  bazarrNotifyMediaFixer = pkgs.writeShellScript "bazarr-notify-media-fixer" ''
+  mendarrIngest = "https://${topology.services.services-caddy.host}.internal${topology.contracts.bazarrIngestPath}";
+  bazarrNotifyMendarr = pkgs.writeShellScript "bazarr-notify-mendarr" ''
     case "$#:''${1-}" in
       2:None) q="movie=$2" ;;
       2:*) q="ep=$2" ;;
@@ -21,8 +21,8 @@ let
       *) exit 0 ;;
     esac
     exec ${lib.getExe pkgs.curl} -fsS --connect-timeout 3 --max-time 10 -o /dev/null -X POST \
-      -K ${config.sops.templates.bazarr-media-fixer-auth.path} \
-      "${mediaFixerIngest}?$q"
+      -K ${config.sops.templates.bazarr-mendarr-auth.path} \
+      "${mendarrIngest}?$q"
   '';
 in
 {
@@ -131,7 +131,7 @@ in
       '';
   };
   sops.secrets.bazarr_webhook_secret.sopsFile = ../../secrets/shared/bazarr-webhook.yaml;
-  sops.templates.bazarr-media-fixer-auth = {
+  sops.templates.bazarr-mendarr-auth = {
     owner = "bazarr";
     restartUnits = [ "bazarr.service" ];
     content = ''user = "bazarr:${config.sops.placeholder.bazarr_webhook_secret}"'';
@@ -190,7 +190,7 @@ in
         minimum_score = 85;
         minimum_score_movie = 75;
         use_postprocessing = true;
-        postprocessing_cmd = "${bazarrNotifyMediaFixer} {{series_id}} {{episode_id}}";
+        postprocessing_cmd = "${bazarrNotifyMendarr} {{series_id}} {{episode_id}}";
       };
       sonarr = {
         ip = "127.0.0.1";

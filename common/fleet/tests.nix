@@ -114,7 +114,7 @@ let
         };
       };
     contracts.contracts = {
-      mediaFixerPath = "/m";
+      mendarrPath = "/m";
       seerrIngestPath = "/i";
       sonarrIngestPath = "/s";
       bazarrIngestPath = "/b";
