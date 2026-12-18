@@ -394,7 +394,12 @@ in
             Referrer-Policy "strict-origin-when-cross-origin"
             -Server
           }'';
-        extra = "flush_interval -1";
+        extra = ''
+          flush_interval -1
+            transport http {
+              tls
+              versions 1.1
+            }'';
       };
 
       ${hosts.seerr} = mkProxyVhost { endpoint = media; };
