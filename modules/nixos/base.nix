@@ -64,7 +64,9 @@ in
     "net.ipv4.conf.default.accept_redirects" = 0;
     "net.ipv4.conf.all.secure_redirects" = 0;
     "net.ipv4.conf.default.secure_redirects" = 0;
+    "net.ipv4.tcp_congestion_control" = "bbr";
   };
+  boot.kernelModules = lib.mkIf (!config.boot.isContainer) [ "tcp_bbr" ];
 
   security.protectKernelImage = true;
   security.forcePageTableIsolation = true;

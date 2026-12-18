@@ -87,6 +87,7 @@ in
       backupPrepareCommand = target.prepareCommand;
       backupCleanupCommand = target.cleanupCommand;
       initialize = true;
+      extraBackupArgs = [ "--limit-upload=4096" ];
       runCheck = true;
       checkOpts = [ "--read-data-subset=5%" ];
       pruneOpts = [

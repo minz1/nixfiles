@@ -90,13 +90,27 @@ let
 
   # transport block presenting this host's own internal cert as a client cert; needed for
   # every callee that now requires mTLS (Authentik, Grafana behind obs-0's Caddy).
-  clientAuthTransport = ''
-    transport http {
-      tls
-      tls_client_auth /var/lib/acme/${hostName}.internal/cert.pem /var/lib/acme/${hostName}.internal/key.pem
-      tls_trust_pool file /etc/ssl/internal-ca.crt
-    }
-  '';
+  mkTransport =
+    { clientAuth, http1 }:
+    lib.optionalString (clientAuth || http1) (
+      lib.concatStringsSep "\n" (
+        [
+          "transport http {"
+          "  tls"
+        ]
+        ++ lib.optionals clientAuth [
+          "  tls_client_auth /var/lib/acme/${hostName}.internal/cert.pem /var/lib/acme/${hostName}.internal/key.pem"
+          "  tls_trust_pool file /etc/ssl/internal-ca.crt"
+        ]
+        ++ lib.optional http1 "  versions 1.1"
+        ++ [ "}" ]
+      )
+      + "\n"
+    );
+  clientAuthTransport = mkTransport {
+    clientAuth = true;
+    http1 = false;
+  };
 
   mkProxyVhost =
     {
@@ -104,6 +118,7 @@ let
       headers ? "import security_headers",
       extra ? null,
       clientAuth ? false,
+      http1 ? false,
     }:
     {
       extraConfig = ''
@@ -111,7 +126,7 @@ let
         crowdsec
         reverse_proxy https://${endpoint.ip}:${toString endpoint.port} {
           header_up Host {http.request.host}${lib.optionalString (extra != null) "\n  ${extra}"}
-          ${lib.optionalString clientAuth clientAuthTransport}
+          ${mkTransport { inherit clientAuth http1; }}
         }
       '';
     };
@@ -382,6 +397,7 @@ in
       "git.minz1.com" = mkProxyVhost {
         endpoint = forgejo;
         clientAuth = true;
+        http1 = true;
       };
 
       # X-Frame-Options omitted: Jellyfin uses iframes for some player views.
@@ -394,17 +410,16 @@ in
             Referrer-Policy "strict-origin-when-cross-origin"
             -Server
           }'';
-        extra = ''
-          flush_interval -1
-            transport http {
-              tls
-              versions 1.1
-            }'';
+        extra = "flush_interval -1";
+        http1 = true;
       };
 
       ${hosts.seerr} = mkProxyVhost { endpoint = media; };
 
-      ${hosts.books} = mkProxyVhost { endpoint = media; };
+      ${hosts.books} = mkProxyVhost {
+        endpoint = media;
+        http1 = true;
+      };
 
       ${hosts.bindery} = mkProxyVhost { endpoint = media; };
 
