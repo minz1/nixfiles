@@ -24,6 +24,10 @@ let
   jellyfinProxy = {
     handler = "reverse_proxy";
     upstreams = [ { dial = "127.0.0.1:${toString jellyfinPort}"; } ];
+    headers.request.set = {
+      Host = [ "{http.request.host}" ];
+      X-Forwarded-For = [ "{http.vars.client_ip}" ];
+    };
     flush_interval = -1;
   };
   mendarrAgentHttpsPort = topology.services.mendarr-agent.port;
@@ -155,7 +159,9 @@ in
                 path = [ "/web/*" ];
               }
             ];
-            handle = [ (jellyfinProxy // { headers.response.set."Cache-Control" = [ "no-cache" ]; }) ];
+            handle = [
+              (lib.recursiveUpdate jellyfinProxy { headers.response.set."Cache-Control" = [ "no-cache" ]; })
+            ];
           }
           {
             match = [ { host = [ hosts.jellyfin ]; } ];
@@ -237,6 +243,11 @@ in
         ];
       };
     };
+
+  services.caddy.settings.apps.http.servers.main.trusted_proxies = {
+    source = "static";
+    ranges = [ "${topology.nodes.minz-vultr-nix-1.networks.edge.ip}/32" ];
+  };
 
   networking.firewall.allowedTCPPorts = [
     caddyHttpsPort
