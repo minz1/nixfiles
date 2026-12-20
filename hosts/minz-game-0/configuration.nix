@@ -28,12 +28,20 @@ let
 
   forwardproxyVersion = "v0.0.0-20260321230143-0aab84dad4fc";
 
+  atm10 = import ../../common/atm10.nix;
+  dataDir = "/persist/atm10ultimate";
+  packDir = "/persist/atm10ultimate-pack";
+
   proxyAllowedHosts = [
+    "api.curseforge.com"
+    "*.forgecdn.net"
+    "maven.neoforged.net"
     "api.modrinth.com"
     "cdn.modrinth.com"
     "raw.githubusercontent.com"
-    "meta.fabricmc.net"
-    "maven.fabricmc.net"
+    "v.kubejs.com"
+    "code.redspace.io"
+    "adastra.terrarium.earth"
     "discord.com"
     "*.discord.gg"
     "*.discordapp.com"
@@ -46,28 +54,93 @@ let
   ];
 
   # Modrinth version IDs, pinned: bumps are deliberate (world backup + join test).
-  modrinthProjects = [
-    "fabric-api:LEklt8GT"
-    "fabricproxy-lite:CsEpiziv"
-    "lithium:xS0Q8LSi"
-    "ferrite-core:d5ddUdiB"
-    "krypton:UugdIYJw"
-    "c2me-fabric:gKKkuSYc"
-    "scalablelux:g4eqNSKd"
-    "zfastnoise:cCGI5KLE"
-    "zconfig:tsgt79sG"
-    "structure-layout-optimizer:crWm7jXS"
-    "resourceful-config:t3odHyFJ"
-    "spark:e3hsPc1o"
-    "chunky:4Eotm6ov"
-    "distanthorizons:TGgEbP9A"
-    "ledger:pxv5cN0d"
-    "fabric-language-kotlin:SKW1BTL3"
-    "discord-mc-chat:49RyYYsL"
-    "datapack:terralith:fqnsIp6d"
-    "datapack:terratonic:RUBbKGx8"
-    "datapack:matcha-flavoured:IlPSTNOv"
+  serverExtras = [
+    "vDyrHl8l:qiZ49HIW"
+    "fALzjamp:LuFhm4eU"
+    "OnlVIpq5:9vSFkDAr"
+    "SvXrP8rT:bgOuoTrA"
+    "wdZidyDu:otBu1NwO"
   ];
+
+  manualDownloads = [
+    {
+      name = "create-aeronautics-bundled-1.21.1-1.3.2.jar";
+      url = "https://cdn.modrinth.com/data/oWaK0Q19/versions/44pLdPGg/create-aeronautics-bundled-1.21.1-1.3.2.jar";
+      sha256 = "a3f330d4757640f8715d991a43eedb826e4d0e51558d859c843ae6693bd35f1e";
+    }
+    {
+      name = "cobblenav-neoforge-2.4.2.jar";
+      url = "https://cdn.modrinth.com/data/bI8Nt3uA/versions/uDp2V5cU/cobblenav-neoforge-2.4.2.jar";
+      sha256 = "7ba8ad4ff7f0dd30dd353f5179dec103491906fbdb6555ca1b3d84eaa92d2126";
+    }
+    {
+      name = "imfast-NEOFORGE-1.21.1-1.0.3.jar";
+      url = "https://cdn.modrinth.com/data/PaUMOeP0/versions/FWI4gJ6y/imfast-NEOFORGE-1.21.1-1.0.3.jar";
+      sha256 = "59bef0451a2045cc357b601fb1ff88da60e761867b1fd6eeaff63fa215b51c8b";
+    }
+    {
+      name = "simulatedcoasters-0.1.5.jar";
+      url = "https://cdn.modrinth.com/data/W1ZUfWdr/versions/PGhQoSBq/simulatedcoasters-0.1.5.jar";
+      sha256 = "f80b4c3cdf9fa6188804967147761b0373e150a6eadbdc53626e5ac9700b2049";
+    }
+    {
+      name = "Structory_26.2_v1.3.7.jar";
+      url = "https://cdn.modrinth.com/data/aKCwCJlY/versions/TUbwu7eG/Structory_26.2_v1.3.7.jar";
+      sha256 = "e9079b2bb9bc2efb9b0f1244376488e41f8b50f25415094d8f03dc753cdfb131";
+    }
+    {
+      name = "Structory_Towers_26.1_v1.0.16.jar";
+      url = "https://cdn.modrinth.com/data/j3FONRYr/versions/ioKwCTuD/Structory_Towers_26.1_v1.0.16.jar";
+      sha256 = "a9c1715219642c87d105bd944a0316c9a22cd3caf83836e21bcaaee3fd4f04e2";
+    }
+    {
+      name = "zamega-neoforge-1.8.2+1.8.2.jar";
+      url = "https://cdn.modrinth.com/data/2V1Y86sc/versions/vqbkMrnN/zamega-neoforge-1.8.2%2B1.8.2.jar";
+      sha256 = "f3a572ca4057dbacc1933fdc9e0cdce40543d5b9b299613891cd3d4bebd2ff88";
+    }
+    {
+      name = "SSRD-2.1.1-beta-1.21.1.jar";
+      url = "https://cdn.modrinth.com/data/fJ183v3D/versions/1yrCelAs/SSRD-2.1.1-beta-1.21.1.jar";
+      sha256 = "18fb76315fa068075086ff529ca59a20fba5ef7d4c151ad724e7c8c0c6b4cdef";
+    }
+  ];
+
+  downloadsRepo = pkgs.runCommand "atm10ultimate-cf-downloads" { } (
+    ''
+      mkdir -p $out/mods
+    ''
+    + lib.concatMapStrings (d: ''
+      cp ${
+        pkgs.fetchurl {
+          inherit (d) url sha256;
+          name = lib.replaceStrings [ "+" ] [ "-" ] d.name;
+        }
+      } "$out/mods/${d.name}"
+    '') manualDownloads
+  );
+
+  packFetch = pkgs.writeShellApplication {
+    name = "atm10ultimate-pack-fetch";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.findutils
+    ];
+    text = ''
+      dest=${packDir}/${atm10.clientZip}
+      if [ -f "$dest" ] && echo "${atm10.clientZipSha256}  $dest" | sha256sum -c --status; then
+        exit 0
+      fi
+      tmp=$(mktemp -p ${packDir} .download.XXXXXX)
+      trap 'rm -f "$tmp"' EXIT
+      curl -fsSL --retry 5 --retry-all-errors -H @"$CREDENTIALS_DIRECTORY/header" -o "$tmp" \
+        "https://git.minz1.com/${atm10.repo}/releases/download/${atm10.tag}/${atm10.clientZip}"
+      echo "${atm10.clientZipSha256}  $tmp" | sha256sum -c --status
+      chmod 0644 "$tmp"
+      mv "$tmp" "$dest"
+      find ${packDir} -maxdepth 1 -name '*.zip' ! -name '${atm10.clientZip}' -delete
+    '';
+  };
 in
 {
   imports = [
@@ -148,32 +221,48 @@ in
   };
 
   sops.secrets.rcon_password = { };
-  sops.secrets.discord_bot_token = { };
   sops.secrets.velocity_forwarding_secret = { };
+  sops.secrets.discord_bot_token = { };
   sops.secrets.minecraft_authentik_token = { };
   sops.secrets.minecraft_webhook_token.sopsFile = ../../secrets/shared/minecraft.yaml;
+  sops.secrets.atm10_download_token.sopsFile = ../../secrets/shared/atm10.yaml;
 
   sops.templates.mc-env = {
     restartUnits = [
-      "vanilla.service"
+      "atm10ultimate.service"
     ];
     content = ''
       RCON_PASSWORD=${config.sops.placeholder.rcon_password}
-      FABRIC_PROXY_SECRET=${config.sops.placeholder.velocity_forwarding_secret}
     '';
     owner = "oci";
   };
 
+  sops.templates.mc-proxyforge-config = {
+    restartUnits = [
+      "atm10ultimate.service"
+    ];
+    content = ''
+      [forwarding]
+      enabled = true
+      mode = "MODERN"
+      secret = "${config.sops.placeholder.velocity_forwarding_secret}"
+    '';
+  };
+
   sops.templates.mc-discord-config = {
     restartUnits = [
-      "vanilla.service"
+      "atm10ultimate.service"
     ];
-    content = builtins.toJSON {
-      generic = {
-        botToken = config.sops.placeholder.discord_bot_token;
-        channelId = "1516412559727792218";
-      };
-    };
+    content =
+      lib.replaceStrings [ "INSERT BOT TOKEN HERE" ] [ config.sops.placeholder.discord_bot_token ]
+        (builtins.readFile ./discordintegration-server.toml);
+  };
+
+  sops.templates.atm10-download-header = {
+    restartUnits = [
+      "atm10ultimate-pack.service"
+    ];
+    content = "Authorization: token ${config.sops.placeholder.atm10_download_token}";
   };
 
   sops.templates.whitelist-sync-env = {
@@ -188,64 +277,89 @@ in
       AUTHENTIK_TOKEN=${config.sops.placeholder.minecraft_authentik_token}
       AUTHENTIK_CLIENT_CERT=/var/lib/acme/${hostName}.internal/cert.pem
       AUTHENTIK_CLIENT_KEY=/var/lib/acme/${hostName}.internal/key.pem
-      WHITELIST_FILE=/persist/vanilla/whitelist.json
+      WHITELIST_FILE=${dataDir}/whitelist.json
       WEBHOOK_TOKEN=${config.sops.placeholder.minecraft_webhook_token}
     '';
     owner = "oci";
   };
 
-  virtualisation.quadlet.containers.vanilla = {
+  systemd.services.atm10ultimate-pack = {
+    description = "Fetch the pinned ATM10 Ultimate pack zip from Forgejo";
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = mkHardened { } // {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = lib.getExe packFetch;
+      LoadCredential = [ "header:${config.sops.templates.atm10-download-header.path}" ];
+      ProtectSystem = "strict";
+      ReadWritePaths = [ packDir ];
+    };
+  };
+
+  virtualisation.quadlet.containers.atm10ultimate = {
     rootlessConfig.uid = 902;
     containerConfig = {
       # Digest is pinned; image updates require a deliberate change here (world backup + join test).
-      image = "docker.io/itzg/minecraft-server:java25@sha256:3168dfa30c35fa1f99b8edde120f934a03ee780fcf905f450a1dbd9551d719f5";
-      volumes = [ "/persist/vanilla:/data" ];
+      image = "docker.io/itzg/minecraft-server:java21@sha256:91a15127cc8c92f0cbd0464377c04f1224bf1c96e46c9a1c1fb1dc92842f4aea";
+      volumes = [
+        "${dataDir}:/data"
+        "${packDir}:/pack:ro"
+        "${downloadsRepo}:/downloads:ro"
+        "${./atm10ultimate-cf-exclude-include.json}:/extras/cf-exclude-include.json:ro"
+      ];
       publishPorts = [
         "${toString gamePort}:${toString gamePort}"
         "${toString rconPort}:${toString rconPort}"
       ];
       environments = {
         EULA = "TRUE";
-        TYPE = "FABRIC";
-        VERSION = "26.3";
-        FABRIC_LOADER_VERSION = "0.19.5";
-        MODRINTH_PROJECTS = lib.concatStringsSep "," modrinthProjects;
-        # Matcha's datapack needs its resource pack; clients fetch it from Modrinth on join.
-        RESOURCE_PACK = "https://cdn.modrinth.com/data/QI0EmgZ1/versions/leNTHiGm/MFRP_1_12_7_26_3.zip";
-        RESOURCE_PACK_SHA1 = "6982ab0a3659e27759d55fc389f7817ee1080f99";
-        RESOURCE_PACK_ENFORCE = "TRUE";
-        # Velocity handles Mojang auth; FabricProxy-Lite rejects logins without the forwarding secret.
+        MODPACK_PLATFORM = "AUTO_CURSEFORGE";
+        CF_SLUG = "atm10-ultimate";
+        CF_MODPACK_ZIP = "/pack/${atm10.clientZip}";
+        CF_EXCLUDE_INCLUDE_FILE = "/extras/cf-exclude-include.json";
+        CF_DOWNLOADS_REPO = "/downloads";
+        MODRINTH_PROJECTS = lib.concatStringsSep "," serverExtras;
+        # Velocity handles Mojang auth; proxy-compatible-forge rejects logins without the forwarding secret.
         ONLINE_MODE = "FALSE";
         ENABLE_WHITELIST = "TRUE";
         OPS = "minz1";
         ENABLE_RCON = "TRUE";
         RCON_PORT = toString rconPort;
-        MOTD = "minz1's Minecraft Server";
+        MOTD = atm10.name;
         DIFFICULTY = "normal";
-        MEMORY = "8G";
+        MEMORY = "10G";
         MAX_PLAYERS = "10";
+        ALLOW_FLIGHT = "TRUE";
         SIMULATION_DISTANCE = "6";
         MAX_TICK_TIME = "-1";
         PROXY = "host.containers.internal:${toString proxyPort}";
         PROXY_NON_PROXY_HOSTS = "localhost|127.*|10.*|169.254.*";
         MC_IMAGE_HELPER_OPTS = "-Dhttps.proxyHost=host.containers.internal -Dhttps.proxyPort=${toString proxyPort}";
-        JVM_OPTS = "-XX:+UseZGC -XX:+UseCompactObjectHeaders -XX:SoftMaxHeapSize=7G -XX:ConcGCThreads=2 -Dhttp.proxyHost=host.containers.internal -Dhttp.proxyPort=${toString proxyPort} -Dhttps.proxyHost=host.containers.internal -Dhttps.proxyPort=${toString proxyPort}";
+        JVM_XX_OPTS = "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M";
+        JVM_OPTS = "-Dhttp.proxyHost=host.containers.internal -Dhttp.proxyPort=${toString proxyPort} -Dhttps.proxyHost=host.containers.internal -Dhttps.proxyPort=${toString proxyPort}";
       };
       environmentFiles = [ config.sops.templates.mc-env.path ];
-      # itzg healthcheck fires during mod download causing false failures.
+      # itzg healthcheck fires during modpack download causing false failures.
       podmanArgs = [ "--no-healthcheck" ];
     };
     serviceConfig = {
       # + runs as root; the JVM's UID must own config/ or mods can't write their configs.
       ExecStartPre = [
-        "+${pkgs.coreutils}/bin/install -d -o ${toString minecraftJvmUid} -g ${toString minecraftJvmUid} -m 750 /persist/vanilla/config"
-        "+${pkgs.coreutils}/bin/install -o ${toString minecraftJvmUid} -g ${toString minecraftJvmUid} -m 600 ${config.sops.templates.mc-discord-config.path} /persist/vanilla/config/discord-mc-chat.json"
+        "+${pkgs.coreutils}/bin/install -d -o ${toString minecraftJvmUid} -g ${toString minecraftJvmUid} -m 750 ${dataDir}/config"
+        "+${pkgs.coreutils}/bin/install -o ${toString minecraftJvmUid} -g ${toString minecraftJvmUid} -m 600 ${config.sops.templates.mc-proxyforge-config.path} ${dataDir}/config/proxy-compatible-forge.toml"
+        "+${pkgs.coreutils}/bin/install -o ${toString minecraftJvmUid} -g ${toString minecraftJvmUid} -m 600 ${config.sops.templates.mc-discord-config.path} ${dataDir}/config/discordintegration-server.toml"
       ];
       RestartSec = "30s";
+      TimeoutStartSec = "15min";
     };
     unitConfig = {
-      After = [ "caddy.service" ];
+      After = [
+        "caddy.service"
+        "atm10ultimate-pack.service"
+      ];
       Wants = [ "caddy.service" ];
+      Requires = [ "atm10ultimate-pack.service" ];
     };
   };
 
@@ -268,23 +382,25 @@ in
   security.acme.certs."${hostName}.internal".reloadServices = [ "minecraft-whitelist-sync.service" ];
 
   systemd.tmpfiles.rules = [
+    "d ${packDir} 0755 root root -"
     # ACLs, not chown: itzg's entrypoint reclaims /data's ownership on every container start
-    "d /persist/vanilla 0750 oci oci -"
-    "a+ /persist/vanilla - - - - user:oci:rwx,user:${toString minecraftJvmUid}:rx,mask::rwx,default:user:oci:rw-,default:mask::rw-"
+    "d ${dataDir} 0750 oci oci -"
+    "a+ ${dataDir} - - - - user:oci:rwx,user:${toString minecraftJvmUid}:rx,mask::rwx,default:user:oci:rw-,default:mask::rw-"
     # owned by the writer (oci): a root-owned file under an oci-owned dir is an "unsafe path transition" tmpfiles refuses
-    "f /persist/vanilla/whitelist.json 0640 oci oci - []"
+    "f ${dataDir}/whitelist.json 0640 oci oci - []"
     # named oci entry: itzg chowns the file to the JVM on start, so ownership alone doesn't keep the sync's write access
-    "a+ /persist/vanilla/whitelist.json - - - - user:oci:rw-,user:${toString minecraftJvmUid}:r--,mask::rw-"
+    "a+ ${dataDir}/whitelist.json - - - - user:oci:rw-,user:${toString minecraftJvmUid}:r--,mask::rw-"
   ];
 
-  # Excludes are re-downloadable on start (Modrinth, Fabric, Mojang).
-  homelab.backups.targets.vanilla-world = {
-    paths = [ "/persist/vanilla" ];
+  # Excludes are re-downloadable on start (CurseForge, Modrinth, NeoForge, the pinned pack zip).
+  homelab.backups.targets.atm10ultimate-world = {
+    paths = [ dataDir ];
     exclude = [
-      "/persist/vanilla/mods"
-      "/persist/vanilla/libraries"
-      "/persist/vanilla/versions"
-      "/persist/vanilla/.fabric"
+      "${dataDir}/mods"
+      "${dataDir}/libraries"
+      "${dataDir}/kubejs"
+      "${dataDir}/simplebackups"
+      "${dataDir}/.cache"
     ];
     # Pause autosave and flush so restic reads a consistent world; a stopped server isn't writing, so
     # an unreachable RCON just means back up as-is. Cleanup runs even if the backup fails.

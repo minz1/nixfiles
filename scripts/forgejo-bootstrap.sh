@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Applies the authentik OIDC source, its client secret and the user-scoped runner on every Forgejo start.
+# Applies the authentik OIDC source, its client secret, the user-scoped runner and the restricted download user on every Forgejo start.
 # No secret in argv (the svc-exec audit rule ships argv to Loki) and no failure that stops Forgejo.
 
 src=(--name authentik --provider openidConnect --key forgejo
@@ -25,4 +25,11 @@ if forgejo admin user list | awk -v u="$RUNNER_SCOPE" '$2 == u { f = 1 } END { e
         --keep-labels --secret-file "$RUNNER_SECRET_FILE" || echo "forgejo-bootstrap: runner registration failed"
 else
     echo "forgejo-bootstrap: user $RUNNER_SCOPE missing, runner registration skipped"
+fi
+
+if ! forgejo admin user list | awk -v u="$DOWNLOAD_USER" '$2 == u { f = 1 } END { exit !f }'; then
+    forgejo admin user create --username "$DOWNLOAD_USER" --email "$DOWNLOAD_USER@noreply.minz1.com" \
+        --fullname "$DOWNLOAD_USER" --random-password --random-password-length 48 \
+        --must-change-password=false --restricted > /dev/null \
+        || echo "forgejo-bootstrap: user $DOWNLOAD_USER not created"
 fi

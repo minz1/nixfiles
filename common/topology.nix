@@ -79,7 +79,7 @@
         nix_gib = 30;
         total_gib = 100;
         cpus = 2;
-        memory_gib = 4;
+        memory_gib = 3;
       };
       networks.incus_bridge = {
         ip = "10.10.0.2";
@@ -131,7 +131,6 @@
         total_gib = 100;
         cpus = 4;
         memory_gib = 14;
-        running = false;
       };
       networks.incus_bridge = {
         ip = "10.10.0.9";
@@ -169,7 +168,7 @@
         nix_gib = 60;
         total_gib = 100;
         cpus = 4;
-        memory_gib = 6;
+        memory_gib = 4;
       };
       networks.incus_bridge.ip = "10.10.0.13";
     };
@@ -191,7 +190,7 @@
         nix_gib = 15;
         total_gib = 35;
         cpus = 2;
-        memory_gib = 4;
+        memory_gib = 3;
       };
       networks = {
         incus_bridge.ip = "10.10.0.15";

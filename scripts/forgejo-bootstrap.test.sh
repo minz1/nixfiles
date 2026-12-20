@@ -58,7 +58,7 @@ stub_down() {
 
 export FORGEJO_DB=forgejo OIDC_DISCOVERY_URL="$base/.well-known/openid-configuration"
 export OIDC_SECRET_FILE="$work/oidc" RUNNER_SECRET_FILE="$work/runner"
-export RUNNER_SCOPE=minz1 RUNNER_NAME=minz-runner-0
+export RUNNER_SCOPE=minz1 RUNNER_NAME=minz-runner-0 DOWNLOAD_USER=atm10-download
 printf '%s' 5a69464e270e0821aaaaaaaaaaaaaaaaaaaaaaaa > "$RUNNER_SECRET_FILE"
 run() { bash -euo pipefail "$script" > "$work/out" 2>&1 || fail "$1: exit $? $(cat "$work/out")"; }
 
@@ -71,11 +71,17 @@ run "1"
 [ "$(cfg GroupClaimName)" = groups ] || fail "1: group claim"
 [ "$(q "select count(*) from action_runner")" = 0 ] || fail "1: runner registered without minz1"
 grep -q "runner registration skipped" "$work/out" || fail "1: no skip line"
+dl() { q "select $1::int from \"user\" where lower_name = 'atm10-download'"; }
+[ "$(dl is_restricted)" = 1 ] || fail "1: download user not restricted"
+[ "$(dl is_admin)" = 0 ] || fail "1: download user is admin"
+[ "$(dl must_change_password)" = 0 ] || fail "1: download user must change password"
+if grep -qiE 'password|[A-Za-z0-9]{48}' "$work/out"; then fail "1: script output leaks the generated password"; fi
 
 printf '%s' s3cret-2 > "$OIDC_SECRET_FILE"
 run "2"
 [ "$(q "select count(*) from login_source where name = 'authentik'")" = 1 ] || fail "2: source count"
 [ "$(cfg ClientSecret)" = s3cret-2 ] || fail "2: rotated secret"
+[ "$(q "select count(*) from \"user\" where lower_name = 'atm10-download'")" = 1 ] || fail "2: download user count"
 
 stub_down
 printf '%s' s3cret-3 > "$OIDC_SECRET_FILE"

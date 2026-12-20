@@ -32,6 +32,7 @@ let
       RUNNER_SECRET_FILE = config.sops.templates.forgejo_runner_secret.path;
       RUNNER_SCOPE = "minz1";
       RUNNER_NAME = "minz-runner-0";
+      DOWNLOAD_USER = "atm10-download";
     };
     text = builtins.readFile ../../scripts/forgejo-bootstrap.sh;
   };

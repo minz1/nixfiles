@@ -68,6 +68,36 @@ let
   media = endpoints.media-caddy;
   servicesCaddy = endpoints.services-caddy;
 
+  atm10 = import ../../common/atm10.nix;
+  atm10Page = pkgs.writeTextDir "index.html" ''
+    <!doctype html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ATM10 Ultimate download</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; background: #fafafa; color: #1a1a1a; }
+      code { word-break: break-all; }
+      a.button { display: inline-block; padding: .6rem 1rem; background: #2d6cdf; color: #fff; border-radius: .4rem; text-decoration: none; }
+      @media (prefers-color-scheme: dark) { body { background: #161616; color: #e8e8e8; } }
+    </style>
+    </head>
+    <body>
+    <h1>${atm10.name}</h1>
+    <p><a class="button" href="${atm10.clientZip}">Download ATM10 Ultimate ${atm10.version}</a></p>
+    <p>SHA-256: <code>${atm10.clientZipSha256}</code></p>
+    <h2>Install</h2>
+    <ul>
+      <li>Prism Launcher: Add Instance, Import, pick the zip.</li>
+      <li>CurseForge app: Create Custom Profile, Import, pick the zip.</li>
+      <li>Give the instance at least 10 GB of memory.</li>
+    </ul>
+    <p>Server address: <code>minecraft.minz1.com</code></p>
+    </body>
+    </html>
+  '';
+
   arrApps = [
     "sonarr"
     "radarr"
@@ -191,9 +221,14 @@ in
     restartUnits = [
       "caddy.service"
     ];
-    content = "CROWDSEC_API_KEY=${config.sops.placeholder.crowdsec_caddy_api_key}";
+    content = ''
+      CROWDSEC_API_KEY=${config.sops.placeholder.crowdsec_caddy_api_key}
+      ATM10_DOWNLOAD_TOKEN=${config.sops.placeholder.atm10_download_token}
+    '';
     owner = "caddy";
   };
+
+  sops.secrets.atm10_download_token.sopsFile = ../../secrets/shared/atm10.yaml;
 
   services.crowdsec = {
     enable = true;
@@ -474,6 +509,49 @@ in
               }
             }
           '') arrApps}
+
+          handle {
+            respond "Not found" 404
+          }
+        '';
+      };
+
+      ${hosts.download} = {
+        extraConfig = ''
+          import security_headers
+          crowdsec
+
+          handle /outpost.goauthentik.io/* {
+            reverse_proxy https://${authentik.ip}:${toString authentik.port} {
+              ${clientAuthTransport}
+            }
+          }
+
+          redir /atm10ultimate /atm10ultimate/ 308
+
+          handle /atm10ultimate/ {
+            import forward_auth_authentik
+            root * ${atm10Page}
+            rewrite * /index.html
+            file_server
+          }
+
+          @atm10zip path_regexp atm10zip ^/atm10ultimate/(atm10-ultimate-([0-9]+\.[0-9]+\.[0-9]+)-cf\.zip)$
+          handle @atm10zip {
+            import forward_auth_authentik
+            rewrite * /${atm10.repo}/releases/download/v{re.atm10zip.2}/{re.atm10zip.1}
+            reverse_proxy https://${forgejo.ip}:${toString forgejo.port} {
+              header_up Host git.minz1.com
+              header_up -Cookie
+              header_up -X-Authentik-*
+              header_up Authorization "token {env.ATM10_DOWNLOAD_TOKEN}"
+              header_down -Set-Cookie
+              ${mkTransport {
+                clientAuth = true;
+                http1 = true;
+              }}
+            }
+          }
 
           handle {
             respond "Not found" 404

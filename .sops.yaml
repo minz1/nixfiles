@@ -169,6 +169,13 @@ creation_rules:
           - *minz-game-0
           - *minz-desktop
 
+  - path_regex: secrets/shared/atm10\.yaml$
+    key_groups:
+      - age:
+          - *minz-game-0
+          - *minz-vultr-nix-1
+          - *minz-desktop
+
   - path_regex: secrets/shared/restic\.yaml$
     key_groups:
       - age:

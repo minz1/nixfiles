@@ -47,7 +47,7 @@ in
     "vfio_iommu_type1"
   ];
   boot.extraModprobeConfig = ''
-    options zfs zfs_arc_max=4294967296
+    options zfs zfs_arc_max=2147483648
     softdep i915 pre: vfio-pci
     softdep xe pre: vfio-pci
   '';
