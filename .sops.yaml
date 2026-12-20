@@ -9,7 +9,8 @@ keys:
 
   - &minz-authentik-0 age1qandfvydke5wttuy0e3n2652v5y5gtalegjkcrr6uy2lzdc5efuqaxve20
 
-  - &minz-media-0 age1ehkwt0l6c22glvv9tc35ktece9rzxqelgxvklwk9klkkhd38gy4smqwtpu
+  - &minz-media-0 age17ms04qwgmezh02xq35p2e0ymg2eh0gjpnzea3qmy5fwnyvcvl5cqdr7fqf
+  - &minz-media-0-old age1ehkwt0l6c22glvv9tc35ktece9rzxqelgxvklwk9klkkhd38gy4smqwtpu
 
   - &minz-services-0 age1zmyenxmtw4f9jrkww4qrlut7en96ge2deh3kuu9egs9dxmkk44zshra54z
 
@@ -86,6 +87,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-services-0\.yaml$
@@ -137,6 +139,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/seerr\.yaml$
@@ -149,18 +152,21 @@ creation_rules:
     key_groups:
       - age:
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/bindery\.yaml$
     key_groups:
       - age:
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/audiobookshelf\.yaml$
     key_groups:
       - age:
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/minecraft\.yaml$
@@ -183,6 +189,7 @@ creation_rules:
           - *minz-git-0
           - *minz-game-0
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-pki-0
           - *minz-services-0
           - *minz-unifi-0
@@ -193,6 +200,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/sonarr-webhook\.yaml$
@@ -205,6 +213,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-services-0
           - *minz-desktop
 
@@ -218,6 +227,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-services-0
           - *minz-desktop
 
@@ -225,4 +235,5 @@ creation_rules:
     key_groups:
       - age:
           - *minz-media-0
+          - *minz-media-0-old
           - *minz-desktop
