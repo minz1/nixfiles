@@ -16,7 +16,6 @@ keys:
   - &minz-pki-0 age1ptclgxmuyy2zehw4waul3lvgur2k0y673lrur8hfa567hey9sdcskug6w3
 
   - &minz-game-0 age1avgk8hjznwgjkt63q34afsw32hde22ragua2nr5y67ty7zjz8fwsn4k8d6
-  - &minz-game-0-old age174430t8a74da6tgptns64argsf7jyxsep3x5wckcgetlvm6pr5cq7d0cwr
 
   - &minz-attic-0 age19q5cjlj6l0rh5ezmujy238pm4cyf99nnnl928xw74cs0zgl9rdfsja475q
 
@@ -105,7 +104,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-game-0
-          - *minz-game-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-attic-0\.yaml$
@@ -169,14 +167,12 @@ creation_rules:
     key_groups:
       - age:
           - *minz-game-0
-          - *minz-game-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/atm10\.yaml$
     key_groups:
       - age:
           - *minz-game-0
-          - *minz-game-0-old
           - *minz-vultr-nix-1
           - *minz-desktop
 
@@ -186,7 +182,6 @@ creation_rules:
           - *minz-authentik-0
           - *minz-git-0
           - *minz-game-0
-          - *minz-game-0-old
           - *minz-media-0
           - *minz-pki-0
           - *minz-services-0
