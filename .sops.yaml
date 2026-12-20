@@ -8,7 +8,6 @@ keys:
   - &minz-obs-0 age1d24umdyn0v8gfdvrtxug02ddjfv38u5n5strm846mfu2q4fktgaq6ptlqd
 
   - &minz-authentik-0 age1qandfvydke5wttuy0e3n2652v5y5gtalegjkcrr6uy2lzdc5efuqaxve20
-  - &minz-authentik-0-old age1tk2thlt86mrl47d44u3f47v90mpp2w6f7ccmhzyjy9ycxtr7ne4qu3a73u
 
   - &minz-media-0 age1ehkwt0l6c22glvv9tc35ktece9rzxqelgxvklwk9klkkhd38gy4smqwtpu
 
@@ -81,7 +80,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-authentik-0
-          - *minz-authentik-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-media-0\.yaml$
@@ -182,7 +180,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-authentik-0
-          - *minz-authentik-0-old
           - *minz-git-0
           - *minz-game-0
           - *minz-media-0
