@@ -26,8 +26,13 @@ resource "authentik_application" "download" {
   meta_launch_url   = "https://${local.contracts.publicHosts.download}/atm10ultimate/"
 }
 
-resource "authentik_policy_binding" "download_minecraft_players" {
+resource "authentik_policy_expression" "minecraft_linked" {
+  name       = "minecraft-account-linked"
+  expression = "return bool(request.user.attributes.get(\"minecraft_uuid\"))"
+}
+
+resource "authentik_policy_binding" "download_minecraft_linked" {
   target = authentik_application.download.uuid
-  group  = authentik_group.minecraft_players.id
+  policy = authentik_policy_expression.minecraft_linked.id
   order  = 0
 }
