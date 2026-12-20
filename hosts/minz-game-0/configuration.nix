@@ -51,6 +51,7 @@ let
     "api.minecraftservices.com"
     "playerdb.co"
     "repo1.maven.org"
+    "bytebin.lucko.me"
   ];
 
   # Modrinth version IDs, pinned: bumps are deliberate (world backup + join test).
