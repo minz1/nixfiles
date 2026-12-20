@@ -12,7 +12,6 @@ keys:
   - &minz-media-0 age1ehkwt0l6c22glvv9tc35ktece9rzxqelgxvklwk9klkkhd38gy4smqwtpu
 
   - &minz-services-0 age1zmyenxmtw4f9jrkww4qrlut7en96ge2deh3kuu9egs9dxmkk44zshra54z
-  - &minz-services-0-old age1j0z95pw98qdhwnah9kcn3f8tkae299u7jsxd72gp329jfql425xswyvq8m
 
   - &minz-pki-0 age1ptclgxmuyy2zehw4waul3lvgur2k0y673lrur8hfa567hey9sdcskug6w3
 
@@ -93,7 +92,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-services-0
-          - *minz-services-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-pki-0\.yaml$
@@ -145,7 +143,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-services-0
-          - *minz-services-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/decypharr\.yaml$
@@ -188,7 +185,6 @@ creation_rules:
           - *minz-media-0
           - *minz-pki-0
           - *minz-services-0
-          - *minz-services-0-old
           - *minz-unifi-0
           - *minz-vultr-nix-0
           - *minz-desktop
@@ -203,7 +199,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-services-0
-          - *minz-services-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/bazarr-webhook\.yaml$
@@ -211,14 +206,12 @@ creation_rules:
       - age:
           - *minz-media-0
           - *minz-services-0
-          - *minz-services-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/seerr-api\.yaml$
     key_groups:
       - age:
           - *minz-services-0
-          - *minz-services-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/bazarr-api\.yaml$
@@ -226,7 +219,6 @@ creation_rules:
       - age:
           - *minz-media-0
           - *minz-services-0
-          - *minz-services-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/bazarr\.yaml$
