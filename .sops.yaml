@@ -1,5 +1,6 @@
 keys:
-  - &minz-vultr-nix-0 age1zfx0aepvzs6sz7fp4ajvv9ktl2qa4vxeqz8tk67ypvclks9paqts52e0d2
+  - &minz-vultr-nix-0 age1kc4g8mgaksgl4vxlj9nw3fnwynxvjjq5hxhyvnk0l7xexwwyrgcqn4tw43
+  - &minz-vultr-nix-0-old age1zfx0aepvzs6sz7fp4ajvv9ktl2qa4vxeqz8tk67ypvclks9paqts52e0d2
 
   - &minz-vultr-nix-1 age1y50jdycujl38fgvmsj3gqqtpreuuh9k8caxu3m4tef44nm2tyqss5glvlg
 
@@ -56,6 +57,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-vultr-nix-0
+          - *minz-vultr-nix-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-home-nix-0\.yaml$
@@ -187,6 +189,7 @@ creation_rules:
           - *minz-services-0
           - *minz-unifi-0
           - *minz-vultr-nix-0
+          - *minz-vultr-nix-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/prowlarr\.yaml$
