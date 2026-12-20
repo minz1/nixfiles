@@ -1,7 +1,8 @@
 keys:
   - &minz-vultr-nix-0 age1kc4g8mgaksgl4vxlj9nw3fnwynxvjjq5hxhyvnk0l7xexwwyrgcqn4tw43
 
-  - &minz-vultr-nix-1 age1y50jdycujl38fgvmsj3gqqtpreuuh9k8caxu3m4tef44nm2tyqss5glvlg
+  - &minz-vultr-nix-1 age13e6taxtuvckrgkkjgr9frv8gx45grquhl6chscc9zqhkcwvs2gts9680a3
+  - &minz-vultr-nix-1-old age1y50jdycujl38fgvmsj3gqqtpreuuh9k8caxu3m4tef44nm2tyqss5glvlg
 
   - &minz-home-nix-0 age129u59rl8hmj9ahvh62lglucu8lag65jasdd7yc2z5hfg8yletajs3n5psa
 
@@ -68,6 +69,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-vultr-nix-1
+          - *minz-vultr-nix-1-old
           - *minz-desktop
 
   - path_regex: secrets/minz-obs-0\.yaml$
@@ -174,6 +176,7 @@ creation_rules:
       - age:
           - *minz-game-0
           - *minz-vultr-nix-1
+          - *minz-vultr-nix-1-old
           - *minz-desktop
 
   - path_regex: secrets/shared/restic\.yaml$
