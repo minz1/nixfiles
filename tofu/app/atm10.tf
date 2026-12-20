@@ -28,7 +28,7 @@ resource "authentik_application" "download" {
 
 resource "authentik_policy_expression" "minecraft_linked" {
   name       = "minecraft-account-linked"
-  expression = "return bool(request.user.attributes.get(\"minecraft_uuid\"))"
+  expression = file("${path.module}/policies/minecraft-linked.py")
 }
 
 resource "authentik_policy_binding" "download_minecraft_linked" {
