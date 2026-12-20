@@ -13,7 +13,8 @@ keys:
 
   - &minz-services-0 age1j0z95pw98qdhwnah9kcn3f8tkae299u7jsxd72gp329jfql425xswyvq8m
 
-  - &minz-pki-0 age1ngn0ednmg3kspm6css3xhr23m95s8surqadmvrs3wkarkqukmdksvsaa06
+  - &minz-pki-0 age1ptclgxmuyy2zehw4waul3lvgur2k0y673lrur8hfa567hey9sdcskug6w3
+  - &minz-pki-0-old age1ngn0ednmg3kspm6css3xhr23m95s8surqadmvrs3wkarkqukmdksvsaa06
 
   - &minz-game-0 age174430t8a74da6tgptns64argsf7jyxsep3x5wckcgetlvm6pr5cq7d0cwr
 
@@ -98,6 +99,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-pki-0
+          - *minz-pki-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-game-0\.yaml$
@@ -184,6 +186,7 @@ creation_rules:
           - *minz-game-0
           - *minz-media-0
           - *minz-pki-0
+          - *minz-pki-0-old
           - *minz-services-0
           - *minz-unifi-0
           - *minz-vultr-nix-0
