@@ -14,6 +14,13 @@ in
 
   system.stateVersion = "25.11";
 
+  swapDevices = [
+    {
+      device = "/persist/swapfile";
+      size = 6144;
+    }
+  ];
+
   sops.secrets.runner_token.sopsFile = ../../secrets/shared/forgejo.yaml;
   # the runner's token is the whole registration secret (id + runner_token), same as minz-git-0 registers
   sops.templates.forgejo_runner_secret = {
