@@ -4,7 +4,6 @@ keys:
   - &minz-vultr-nix-1 age13e6taxtuvckrgkkjgr9frv8gx45grquhl6chscc9zqhkcwvs2gts9680a3
 
   - &minz-home-nix-0 age1rkdmqpd92z6n33jhxnla4fpuqy2k7jkecyxd4ufndlpwg5qsl40slrycv9
-  - &minz-home-nix-0-old age129u59rl8hmj9ahvh62lglucu8lag65jasdd7yc2z5hfg8yletajs3n5psa
 
   - &minz-obs-0 age1p8ns33mf0wkxyl5e3rwlurc8dscmcrlxaqxtcd8h5ljf34xsvgwq84dy3d
 
@@ -63,7 +62,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-home-nix-0
-          - *minz-home-nix-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-vultr-nix-1\.yaml$
