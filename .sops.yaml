@@ -5,7 +5,8 @@ keys:
 
   - &minz-home-nix-0 age129u59rl8hmj9ahvh62lglucu8lag65jasdd7yc2z5hfg8yletajs3n5psa
 
-  - &minz-obs-0 age1d24umdyn0v8gfdvrtxug02ddjfv38u5n5strm846mfu2q4fktgaq6ptlqd
+  - &minz-obs-0 age1p8ns33mf0wkxyl5e3rwlurc8dscmcrlxaqxtcd8h5ljf34xsvgwq84dy3d
+  - &minz-obs-0-old age1d24umdyn0v8gfdvrtxug02ddjfv38u5n5strm846mfu2q4fktgaq6ptlqd
 
   - &minz-authentik-0 age1qandfvydke5wttuy0e3n2652v5y5gtalegjkcrr6uy2lzdc5efuqaxve20
 
@@ -74,6 +75,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-obs-0
+          - *minz-obs-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-authentik-0\.yaml$
