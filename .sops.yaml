@@ -22,7 +22,6 @@ keys:
   - &minz-runner-0 age1t4sezkewmf7vxt2yv2jssdsmqkmrku78atm2cvp86pd0qg9964dshl83g4
 
   - &minz-git-0 age18z34u3jx75v9ae9kuuulweu744sjr3tkqa0ygfrau5qxhhp7t3psqgalha
-  - &minz-git-0-old age1le933x7ueml6jh23ukduptafh6tmct6zc4e4e87ka9gz2zy7ceyq4zw9f7
 
   - &minz-unifi-0 age1vwqfs04ufdltr6gx648wz52l0892cppqekvrhvp78zwl8kfsn9pst433yr
 
@@ -33,7 +32,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-git-0
-          - *minz-git-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-unifi-0\.yaml$
@@ -51,7 +49,6 @@ creation_rules:
     key_groups:
       - age:
           - *minz-git-0
-          - *minz-git-0-old
           - *minz-runner-0
           - *minz-desktop
 
@@ -184,7 +181,6 @@ creation_rules:
       - age:
           - *minz-authentik-0
           - *minz-git-0
-          - *minz-git-0-old
           - *minz-game-0
           - *minz-media-0
           - *minz-pki-0
