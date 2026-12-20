@@ -145,7 +145,7 @@ let
         for _ in $(seq 1 60); do
           if mcrcon -H 127.0.0.1 -P ${toString rconPort} "list" > /dev/null 2>&1; then
             sleep 30
-            mcrcon -H 127.0.0.1 -P ${toString rconPort} "${pregenCommand}"
+            mcrcon -H 127.0.0.1 -P ${toString rconPort} "dh config generation.plan SURFACE_THEN_CHUNKS" "${pregenCommand}"
             exit 0
           fi
           sleep 15
@@ -363,6 +363,7 @@ in
         "${packDir}:/pack:ro"
         "${downloadsRepo}:/downloads:ro"
         "${./atm10ultimate-cf-exclude-include.json}:/extras/cf-exclude-include.json:ro"
+        "${./gg-timed-fix-1.0.0.jar}:/extras/gg-timed-fix-1.0.0.jar:ro"
       ];
       publishPorts = [
         "${toString gamePort}:${toString gamePort}"
@@ -377,6 +378,7 @@ in
         CF_FORCE_SYNCHRONIZE = "TRUE";
         CF_DOWNLOADS_REPO = "/downloads";
         MODRINTH_PROJECTS = lib.concatStringsSep "," serverExtras;
+        MODS = "/extras/gg-timed-fix-1.0.0.jar";
         # Velocity handles Mojang auth; proxy-compatible-forge rejects logins without the forwarding secret.
         ONLINE_MODE = "FALSE";
         ENABLE_WHITELIST = "TRUE";
