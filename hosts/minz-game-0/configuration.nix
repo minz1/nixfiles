@@ -386,7 +386,7 @@ in
         RCON_PORT = toString rconPort;
         MOTD = atm10.name;
         DIFFICULTY = "normal";
-        MEMORY = "10G";
+        MEMORY = "12G";
         MAX_PLAYERS = "10";
         ALLOW_FLIGHT = "TRUE";
         SIMULATION_DISTANCE = "6";

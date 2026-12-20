@@ -79,7 +79,7 @@
         nix_gib = 30;
         total_gib = 100;
         cpus = 2;
-        memory_gib = 3;
+        memory_gib = 2;
       };
       networks.incus_bridge = {
         ip = "10.10.0.2";
@@ -119,7 +119,7 @@
         nix_gib = 10;
         total_gib = 15;
         cpus = 1;
-        memory_gib = 2;
+        memory_gib = 1;
       };
       networks.incus_bridge.ip = "10.10.0.8";
     };
@@ -130,7 +130,7 @@
         nix_gib = 20;
         total_gib = 100;
         cpus = 4;
-        memory_gib = 14;
+        memory_gib = 20;
       };
       networks.incus_bridge = {
         ip = "10.10.0.9";
@@ -143,7 +143,7 @@
         nix_gib = 18;
         total_gib = 40;
         cpus = 2;
-        memory_gib = 2;
+        memory_gib = 1;
       };
       networks.incus_bridge = {
         ip = "10.10.0.6";
@@ -156,7 +156,7 @@
         nix_gib = 20;
         total_gib = 100;
         cpus = 2;
-        memory_gib = 2;
+        memory_gib = 1;
       };
       networks.incus_bridge.ip = "10.10.0.12";
     };
@@ -168,7 +168,7 @@
         nix_gib = 60;
         total_gib = 100;
         cpus = 4;
-        memory_gib = 4;
+        memory_gib = 2;
       };
       networks.incus_bridge.ip = "10.10.0.13";
     };
@@ -179,7 +179,7 @@
         nix_gib = 20;
         total_gib = 40;
         cpus = 2;
-        memory_gib = 2;
+        memory_gib = 1;
       };
       networks.incus_bridge.ip = "10.10.0.14";
     };
