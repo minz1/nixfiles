@@ -121,6 +121,41 @@ let
     '') manualDownloads
   );
 
+  pregenCommand = "dh pregen start minecraft:overworld 0 0 384";
+
+  crashWatchdog = pkgs.writeShellApplication {
+    name = "atm10ultimate-crash-watchdog";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.findutils
+      pkgs.systemd
+      pkgs.mcrcon
+    ];
+    text = ''
+      unit=atm10ultimate.service
+      [ "$(systemctl is-active "$unit")" = active ] || exit 0
+      started=$(date -d "$(systemctl show "$unit" -p ActiveEnterTimestamp --value)" +%s)
+      crash=$(find ${dataDir}/crash-reports -maxdepth 1 -name 'crash-*-server.txt' -newermt "@$started" -print -quit 2>/dev/null || true)
+      [ -n "$crash" ] || exit 0
+      echo "crash report $crash is newer than the server start; restarting $unit"
+      systemctl restart "$unit"
+      ${lib.optionalString (pregenCommand != null) ''
+        MCRCON_PASS=$(cat ${config.sops.secrets.rcon_password.path})
+        export MCRCON_PASS
+        for _ in $(seq 1 60); do
+          if mcrcon -H 127.0.0.1 -P ${toString rconPort} "list" > /dev/null 2>&1; then
+            sleep 30
+            mcrcon -H 127.0.0.1 -P ${toString rconPort} "${pregenCommand}"
+            exit 0
+          fi
+          sleep 15
+        done
+        echo "RCON did not come up after the restart; pregen not resumed"
+        exit 1
+      ''}
+    '';
+  };
+
   packFetch = pkgs.writeShellApplication {
     name = "atm10ultimate-pack-fetch";
     runtimeInputs = [
@@ -283,6 +318,25 @@ in
       WEBHOOK_TOKEN=${config.sops.placeholder.minecraft_webhook_token}
     '';
     owner = "oci";
+  };
+
+  systemd.services.atm10ultimate-crash-watchdog = {
+    description = "Restart ATM10 Ultimate when a crash leaves the JVM hung";
+    after = [ "atm10ultimate.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = lib.getExe crashWatchdog;
+      TimeoutStartSec = "30min";
+    };
+  };
+
+  systemd.timers.atm10ultimate-crash-watchdog = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "10min";
+      OnActiveSec = "2min";
+      OnUnitInactiveSec = "2min";
+    };
   };
 
   systemd.services.atm10ultimate-pack = {
