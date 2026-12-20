@@ -17,7 +17,8 @@ keys:
 
   - &minz-game-0 age174430t8a74da6tgptns64argsf7jyxsep3x5wckcgetlvm6pr5cq7d0cwr
 
-  - &minz-attic-0 age194zmkreav6zqskzz90vzjzugmyfsp5vtlhfm4dcqktd4zyfxap9qfjgnkf
+  - &minz-attic-0 age19q5cjlj6l0rh5ezmujy238pm4cyf99nnnl928xw74cs0zgl9rdfsja475q
+  - &minz-attic-0-old age194zmkreav6zqskzz90vzjzugmyfsp5vtlhfm4dcqktd4zyfxap9qfjgnkf
 
   - &minz-runner-0 age1t4sezkewmf7vxt2yv2jssdsmqkmrku78atm2cvp86pd0qg9964dshl83g4
 
@@ -110,6 +111,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-attic-0
+          - *minz-attic-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-runner-0\.yaml$
