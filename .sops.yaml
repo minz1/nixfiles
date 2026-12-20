@@ -19,7 +19,8 @@ keys:
 
   - &minz-attic-0 age19q5cjlj6l0rh5ezmujy238pm4cyf99nnnl928xw74cs0zgl9rdfsja475q
 
-  - &minz-runner-0 age1t4sezkewmf7vxt2yv2jssdsmqkmrku78atm2cvp86pd0qg9964dshl83g4
+  - &minz-runner-0 age1cq5gpa8mjmraduyfz2mr7nne4udmsv0cz5w2yzmp8gkaxzruc9kqxy3pwa
+  - &minz-runner-0-old age1t4sezkewmf7vxt2yv2jssdsmqkmrku78atm2cvp86pd0qg9964dshl83g4
 
   - &minz-git-0 age18z34u3jx75v9ae9kuuulweu744sjr3tkqa0ygfrau5qxhhp7t3psqgalha
 
@@ -50,6 +51,7 @@ creation_rules:
       - age:
           - *minz-git-0
           - *minz-runner-0
+          - *minz-runner-0-old
           - *minz-desktop
 
   - path_regex: secrets/minz-vultr-nix-0\.yaml$
@@ -116,6 +118,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-runner-0
+          - *minz-runner-0-old
           - *minz-desktop
 
   - path_regex: secrets/tofu\.env$
