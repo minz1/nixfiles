@@ -334,6 +334,7 @@ in
         ALLOW_FLIGHT = "TRUE";
         SIMULATION_DISTANCE = "6";
         MAX_TICK_TIME = "-1";
+        NETWORK_COMPRESSION_THRESHOLD = "-1";
         PROXY = "host.containers.internal:${toString proxyPort}";
         PROXY_NON_PROXY_HOSTS = "localhost|127.*|10.*|169.254.*";
         MC_IMAGE_HELPER_OPTS = "-Dhttps.proxyHost=host.containers.internal -Dhttps.proxyPort=${toString proxyPort}";
