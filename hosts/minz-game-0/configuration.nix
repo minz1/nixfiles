@@ -362,7 +362,6 @@ in
         "${packDir}:/pack:ro"
         "${downloadsRepo}:/downloads:ro"
         "${./atm10ultimate-cf-exclude-include.json}:/extras/cf-exclude-include.json:ro"
-        "${./gg-timed-fix-1.0.0.jar}:/extras/gg-timed-fix-1.0.0.jar:ro"
       ];
       publishPorts = [
         "${toString gamePort}:${toString gamePort}"
@@ -377,7 +376,6 @@ in
         CF_FORCE_SYNCHRONIZE = "TRUE";
         CF_DOWNLOADS_REPO = "/downloads";
         MODRINTH_PROJECTS = lib.concatStringsSep "," serverExtras;
-        MODS = "/extras/gg-timed-fix-1.0.0.jar";
         # Velocity handles Mojang auth; proxy-compatible-forge rejects logins without the forwarding secret.
         ONLINE_MODE = "FALSE";
         ENABLE_WHITELIST = "TRUE";
