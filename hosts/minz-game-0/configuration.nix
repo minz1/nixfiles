@@ -318,6 +318,7 @@ in
         CF_SLUG = "atm10-ultimate";
         CF_MODPACK_ZIP = "/pack/${atm10.clientZip}";
         CF_EXCLUDE_INCLUDE_FILE = "/extras/cf-exclude-include.json";
+        CF_FORCE_SYNCHRONIZE = "TRUE";
         CF_DOWNLOADS_REPO = "/downloads";
         MODRINTH_PROJECTS = lib.concatStringsSep "," serverExtras;
         # Velocity handles Mojang auth; proxy-compatible-forge rejects logins without the forwarding secret.
