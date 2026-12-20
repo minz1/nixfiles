@@ -60,6 +60,8 @@ let
     "OnlVIpq5:9vSFkDAr"
     "SvXrP8rT:bgOuoTrA"
     "wdZidyDu:otBu1NwO"
+    "COlSi5iR:VACgDPOc"
+    "4WWQxlQP:6N9hXiRa"
   ];
 
   manualDownloads = [
