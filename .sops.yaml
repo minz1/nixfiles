@@ -23,7 +23,8 @@ keys:
 
   - &minz-git-0 age1le933x7ueml6jh23ukduptafh6tmct6zc4e4e87ka9gz2zy7ceyq4zw9f7
 
-  - &minz-unifi-0 age1w52k7qzynjng8c63ewyp5x352rjhlfnpatg0rc83uax5xsfvw45qhrj3c8
+  - &minz-unifi-0 age1vwqfs04ufdltr6gx648wz52l0892cppqekvrhvp78zwl8kfsn9pst433yr
+  - &minz-unifi-0-old age1w52k7qzynjng8c63ewyp5x352rjhlfnpatg0rc83uax5xsfvw45qhrj3c8
 
   - &minz-desktop age1hex008rutasr2s8hfdzx7akqul50x8nxzs0h75xppeu5lxq77ywsg8v2gv
 
@@ -38,6 +39,7 @@ creation_rules:
     key_groups:
       - age:
           - *minz-unifi-0
+          - *minz-unifi-0-old
           - *minz-desktop
 
   - path_regex: secrets/shared/providers\.yaml$
@@ -186,6 +188,7 @@ creation_rules:
           - *minz-pki-0
           - *minz-services-0
           - *minz-unifi-0
+          - *minz-unifi-0-old
           - *minz-vultr-nix-0
           - *minz-desktop
 
