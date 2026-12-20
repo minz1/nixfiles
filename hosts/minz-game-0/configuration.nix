@@ -60,7 +60,6 @@ let
     "OnlVIpq5:9vSFkDAr"
     "SvXrP8rT:bgOuoTrA"
     "wdZidyDu:otBu1NwO"
-    "COlSi5iR:VACgDPOc"
     "4WWQxlQP:6N9hXiRa"
   ];
 
@@ -121,7 +120,7 @@ let
     '') manualDownloads
   );
 
-  pregenCommand = "dh pregen start minecraft:overworld 0 0 384";
+  pregenCommand = null;
 
   crashWatchdog = pkgs.writeShellApplication {
     name = "atm10ultimate-crash-watchdog";
