@@ -64,6 +64,19 @@ let
     "4WWQxlQP:6N9hXiRa"
   ];
 
+  # Fixes pasta low_rtt_dst window-clamping silent-drop bug (5e7a154) and fast-retransmit storm (2ac075a62864).
+  passtLatest = pkgs.passt.overrideAttrs (_: rec {
+    version = "2026_12_04.a39d958";
+    src = pkgs.fetchurl {
+      url = "https://passt.top/passt/snapshot/passt-${version}.tar.gz";
+      hash = "sha256-Pf0lI0TXGVvZJOsClZ3wAvbmQ0xLIQpvQ7kzDL7Bh8c=";
+    };
+    makeFlags = [
+      "prefix=${placeholder "out"}"
+      "VERSION=${version}"
+    ];
+  });
+
   manualDownloads = [
     {
       name = "create-aeronautics-bundled-1.21.1-1.3.2.jar";
@@ -352,6 +365,11 @@ in
       ReadWritePaths = [ packDir ];
     };
   };
+
+  virtualisation.containers.containersConf.settings.engine.helper_binaries_dir = [
+    "${passtLatest}/bin"
+    "${config.virtualisation.podman.package}/libexec/podman"
+  ];
 
   virtualisation.quadlet.containers.atm10ultimate = {
     rootlessConfig.uid = 902;
