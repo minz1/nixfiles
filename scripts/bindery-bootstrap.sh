@@ -273,7 +273,10 @@ reconcile_clients() {
 reconcile_settings() {
     local kv k v
     for kv in import.mode=copy import.audiobook.mode=copy \
-        requests.auto_approve_default=true requests.max_pending_per_user=25; do
+        requests.auto_approve_default=true requests.max_pending_per_user=25 \
+        author.monitor_on_book_add=true search.interval=12h \
+        import.ebook.content_check=block import.audiobook.content_check=block \
+        requests.removal_self_service=false requests.removal_self_service_delete_files=false; do
         k=${kv%%=*}
         v=${kv#*=}
         api GET "/api/v1/setting/$k"
@@ -285,6 +288,9 @@ reconcile_settings() {
         drift "setting $k"
         jq -n --arg v "$v" '{value: $v}' > "$tmp/body"
         req PUT "/api/v1/setting/$k" "$tmp/body"
+        if [ "$k" = search.interval ]; then
+            echo "bindery-bootstrap: setting $k changed; restart bindery.service for the new interval to take effect"
+        fi
     done
 }
 

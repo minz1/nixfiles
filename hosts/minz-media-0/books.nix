@@ -74,7 +74,7 @@ let
     };
   };
 
-  binderyImage = "ghcr.io/vavallee/bindery:sha-b418ece@sha256:98ef99daff131ffb7f3ad961928d61692a3171ca7faa2c47b776de7f0fe90648";
+  binderyImage = "ghcr.io/vavallee/bindery:v1.57.0@sha256:6f07142bec247e27bcbfb764e3f10068f13ba80a879791e3119550e062fd247a";
 in
 {
   users.users.oci.extraGroups = [ "media" ];

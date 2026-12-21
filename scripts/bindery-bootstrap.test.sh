@@ -235,7 +235,10 @@ ok "1 fresh"
     "qbittorrent 127.0.0.1 8282 $token1 bindery true true" ] || fail "1: qbit client"
 [ "$(st downloadclient '.[] | select(.name == "decypharr-sab") | [.type, .host, .port, .apiKey, .urlBase, .category, .enabled, .removeOnImport] | join(" ")')" = \
     "sabnzbd 127.0.0.1 8282 $token1 /sabnzbd bindery true true" ] || fail "1: sab client"
-for kv in import.mode=copy import.audiobook.mode=copy requests.auto_approve_default=true requests.max_pending_per_user=25; do
+declared=(import.mode=copy import.audiobook.mode=copy requests.auto_approve_default=true requests.max_pending_per_user=25
+    author.monitor_on_book_add=true search.interval=12h import.ebook.content_check=block import.audiobook.content_check=block
+    requests.removal_self_service=false requests.removal_self_service_delete_files=false)
+for kv in "${declared[@]}"; do
     [ "$(cat "$state/settings/${kv%%=*}")" = "${kv#*=}" ] || fail "1: setting $kv"
 done
 [ "$(st rootfolder '[.[].path] | join(",")')" = /data/books/ebooks,/data/books/audiobooks ] || fail "1: root folders"
@@ -458,6 +461,41 @@ for bad in "$inject_lf" "$inject_cr"; do
 done
 printf '%s' "$api_key" > "$API_KEY_FILE"
 ok "17b"
+
+drifted=(author.monitor_on_book_add=false search.interval=6h import.ebook.content_check=warn import.audiobook.content_check=off
+    requests.removal_self_service=true requests.removal_self_service_delete_files=true)
+for kv in "${drifted[@]}"; do
+    k=${kv%%=*}
+    want=""
+    for d in "${declared[@]}"; do
+        if [ "${d%%=*}" = "$k" ]; then want=${d#*=}; fi
+    done
+    printf '%s' "${kv#*=}" > "$state/settings/$k"
+    ok "23 drift $k"
+    expect_writes "23 $k" "POST /api/v1/prowlarr/1/sync;PUT /api/v1/setting/$k;"
+    [ "$(cat "$state/settings/$k")" = "$want" ] || fail "23: $k not read back as $want"
+    [ -f "$marker" ] || fail "23: no marker after $k drift"
+    if [ "$k" = search.interval ]; then
+        grep -q 'setting search.interval changed; restart bindery.service' "$work/out" || fail "23: no restart-required line: $(cat "$work/out")"
+    else
+        grep -q 'restart bindery.service for the new interval' "$work/out" && fail "23: restart-required line for $k"
+    fi
+    restarted && fail "23: bindery.service restarted for $k"
+
+    rm -f "$state/settings/$k"
+    ok "24 unset $k"
+    expect_writes "24 $k" "POST /api/v1/prowlarr/1/sync;PUT /api/v1/setting/$k;"
+    [ "$(cat "$state/settings/$k")" = "$want" ] || fail "24: $k not written after a 404"
+
+    printf '%s' "${kv#*=}" > "$state/settings/$k"
+    echo "PUT /api/v1/setting/$k" > "$state/ignore"
+    if run; then fail "25: exit 0 when $k reads back wrong"; fi
+    [ -f "$marker" ] && fail "25: marker when $k reads back wrong"
+    grep -q "setting $k still differs" "$work/out" || fail "25: no drift line for $k: $(cat "$work/out")"
+    : > "$state/ignore"
+    ok "25b $k"
+    [ "$(cat "$state/settings/$k")" = "$want" ] || fail "25b: $k not restored"
+done
 
 secrets=("$api_key" "$oidc1" "$oidc2" "$oidc3" "$oidc4" "$oidc5" "$oidc6" "$oidc7" "$prowlarr_key" "$prowlarr_key2" "$token1" "$token2"
     "$ntfy_pw" "$ntfy_pw2" "$ntfy_b64" "$ntfy_b64_2" KEYLF-abc KEYCR-abc X-Injected BODY-LEAK-MARKER)
