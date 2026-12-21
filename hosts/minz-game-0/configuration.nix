@@ -127,6 +127,21 @@ let
       url = "https://cdn.modrinth.com/data/fJ183v3D/versions/1yrCelAs/SSRD-2.1.1-beta-1.21.1.jar";
       sha256 = "18fb76315fa068075086ff529ca59a20fba5ef7d4c151ad724e7c8c0c6b4cdef";
     }
+    {
+      name = "cobblemon-expeditions-neoforge-1.8.3.jar";
+      url = "https://cdn.modrinth.com/data/HtRy1shF/versions/bSu8UbvT/cobblemon-expeditions-neoforge-1.8.3.jar";
+      sha256 = "89059dbbd0b596cb90d4331a388a140677d5d8522cb9f36dfb6de26b3544b651";
+    }
+    {
+      name = "cataclysm_spellbooks-1.1.15-1.21.jar";
+      url = "https://cdn.modrinth.com/data/3FEg0A8D/versions/7fmcTGwb/cataclysm_spellbooks-1.1.15-1.21.jar";
+      sha256 = "46e66d47204a5e4d68e146b23920255d6958a22b10371f7365716b427c75d290";
+    }
+    {
+      name = "extrahnn-1.21.1-2.2.5-NeoForge.jar";
+      url = "https://mediafilez.forgecdn.net/files/8531/861/extrahnn-1.21.1-2.2.5-NeoForge.jar";
+      sha256 = "e2c2f31a3a39b9e155cc89f562d768c4b071dd2b5c709ba71ee9ebff92bc44cd";
+    }
   ];
 
   downloadsRepo = pkgs.runCommand "atm10ultimate-cf-downloads" { } (
