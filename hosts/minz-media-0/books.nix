@@ -75,8 +75,43 @@ let
   };
 
   binderyImage = "ghcr.io/vavallee/bindery:v1.57.0@sha256:6f07142bec247e27bcbfb764e3f10068f13ba80a879791e3119550e062fd247a";
+
+  reconcileMode = "dry-run";
+  ownerReview = {
+    "3" = "Legion audiobook does not match the requested book; an unrequested ebook was also imported";
+  };
+
+  reconcileStateDir = "/var/lib/bindery-reconcile";
+  absVerifyStateDir = "/var/lib/bindery-abs-verify";
+
+  pyPackage =
+    name: file:
+    pkgs.writers.writePython3Bin name { flakeIgnore = [ "E501" ]; } (
+      builtins.readFile ../../scripts/${file}
+    );
+  binderyAbsVerify = pyPackage "bindery-abs-verify" "bindery_abs_verify.py";
+  binderyReconcile = pyPackage "bindery-reconcile" "bindery_reconcile.py";
+
+  userTemplate = owner: placeholder: {
+    inherit owner;
+    group = owner;
+    mode = "0400";
+    content = config.sops.placeholder.${placeholder};
+  };
 in
 {
+  users.users.bindery-abs-verify = {
+    isSystemUser = true;
+    group = "bindery-abs-verify";
+  };
+  users.groups.bindery-abs-verify = { };
+  users.users.bindery-reconcile = {
+    isSystemUser = true;
+    group = "bindery-reconcile";
+    extraGroups = [ "bindery-abs-verify" ];
+  };
+  users.groups.bindery-reconcile = { };
+
   users.users.oci.extraGroups = [ "media" ];
   users.users.audiobookshelf.extraGroups = [ "media" ];
 
@@ -84,6 +119,8 @@ in
     "d /data/downloads/bindery 2770 decypharr media 14d"
     "d ${readyDir} 0755 root root -"
     "d /var/lib/bindery 0700 oci oci -"
+    "d ${reconcileStateDir} 0700 bindery-reconcile bindery-reconcile -"
+    "d ${absVerifyStateDir} 0750 bindery-abs-verify bindery-abs-verify -"
   ];
 
   systemd.services.books-volume-ready = {
@@ -122,10 +159,16 @@ in
     prowlarr_api_key.restartUnits = [ "bindery-bootstrap.service" ];
   };
 
-  sops.templates.bindery-env = {
-    restartUnits = [ "bindery.service" ];
-    content = "BINDERY_API_KEY=${config.sops.placeholder.bindery_api_key}";
-    owner = "oci";
+  sops.templates = {
+    bindery-env = {
+      restartUnits = [ "bindery.service" ];
+      content = "BINDERY_API_KEY=${config.sops.placeholder.bindery_api_key}";
+      owner = "oci";
+    };
+    bindery-reconcile-api-key = userTemplate "bindery-reconcile" "bindery_api_key";
+    bindery-reconcile-ntfy = userTemplate "bindery-reconcile" "bindery_ntfy_password";
+    bindery-reconcile-decypharr = userTemplate "bindery-reconcile" "decypharr_api_token";
+    bindery-abs-verify-password = userTemplate "bindery-abs-verify" "audiobookshelf_root_password";
   };
 
   services.audiobookshelf = {
@@ -228,5 +271,86 @@ in
     NTFY_TOPIC = "books-requests";
     NTFY_USER = "bindery";
     NTFY_PASSWORD_FILE = secret "bindery_ntfy_password";
+  };
+
+  systemd.services.bindery-abs-verify = {
+    description = "Check Audiobookshelf has indexed every book on disk";
+    after = [ "audiobookshelf.service" ];
+    restartIfChanged = false;
+    unitConfig.RequiresMountsFor = "/data/books";
+    environment = {
+      MODE = reconcileMode;
+      ABS_URL = "http://127.0.0.1:${toString lp.audiobookshelf.port}";
+      PASSWORD_FILE = config.sops.templates.bindery-abs-verify-password.path;
+      READY_FILE = "${readyDir}/audiobookshelf";
+      STATE_DIR = absVerifyStateDir;
+      BOOKS_ROOT = "/data/books";
+    };
+    serviceConfig =
+      mkHardened { umask = "0027"; }
+      // {
+        Type = "oneshot";
+        User = "bindery-abs-verify";
+        Group = "bindery-abs-verify";
+        ExecStart = "${binderyAbsVerify}/bin/bindery-abs-verify";
+        ProtectSystem = "strict";
+        ReadWritePaths = [ absVerifyStateDir ];
+        ReadOnlyPaths = [ "/data/books" ];
+        TimeoutStartSec = "10min";
+        TimeoutStopSec = "2min";
+      };
+  };
+
+  systemd.services.bindery-reconcile = {
+    description = "Drive approved Bindery book requests to a verified import";
+    wants = [ "bindery-abs-verify.service" ];
+    after = [
+      "bindery-abs-verify.service"
+      "bindery.service"
+    ];
+    restartIfChanged = false;
+    environment = {
+      MODE = reconcileMode;
+      BINDERY_URL = "http://127.0.0.1:${toString lp.bindery.port}";
+      API_KEY_FILE = config.sops.templates.bindery-reconcile-api-key.path;
+      DECYPHARR_URL = "http://127.0.0.1:${toString lp.decypharr.port}";
+      DECYPHARR_TOKEN_FILE = config.sops.templates.bindery-reconcile-decypharr.path;
+      NTFY_URL = "https://${hosts.ntfy}";
+      NTFY_TOPIC = "books-requests";
+      NTFY_USER = "bindery";
+      NTFY_PASSWORD_FILE = config.sops.templates.bindery-reconcile-ntfy.path;
+      READY_FILE = "${readyDir}/bindery";
+      STATE_DIR = reconcileStateDir;
+      VERIFY_DIR = absVerifyStateDir;
+      BOOKS_ROOT = "/data/books";
+      OWNER_REVIEW = builtins.toJSON ownerReview;
+    };
+    serviceConfig =
+      mkHardened {
+        umask = "0077";
+        privateUsers = false;
+      }
+      // {
+        Type = "oneshot";
+        User = "bindery-reconcile";
+        Group = "bindery-reconcile";
+        ExecStart = "${binderyReconcile}/bin/bindery-reconcile";
+        ProtectSystem = "strict";
+        ReadWritePaths = [ reconcileStateDir ];
+        ReadOnlyPaths = [
+          "/data/books"
+          absVerifyStateDir
+        ];
+        TimeoutStartSec = "20min";
+        TimeoutStopSec = "3min";
+      };
+  };
+
+  systemd.timers.bindery-reconcile = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*:0/30";
+      Persistent = true;
+    };
   };
 }

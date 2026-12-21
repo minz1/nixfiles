@@ -299,6 +299,20 @@ in
           touch $out
         '';
 
+    bindery-reconcile-test =
+      pkgs.runCommand "bindery-reconcile-test"
+        {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.flake8 ])) ];
+        }
+        ''
+          cp -r ${./.} scripts
+          chmod -R u+w scripts
+          cd scripts
+          flake8 --extend-ignore E501 bindery_abs_verify.py bindery_reconcile.py bindery_abs_verify_test.py bindery_reconcile_test.py
+          python3 -W error::ResourceWarning -m unittest bindery_abs_verify_test bindery_reconcile_test
+          touch $out
+        '';
+
     shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
       cd ${./.}
       shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh

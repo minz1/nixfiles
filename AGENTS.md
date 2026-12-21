@@ -57,6 +57,7 @@ Each section applies when working on the paths in its heading.
 #### sops-nix
 - Every secret or template a running service consumes gets `restartUnits` on the `sops.secrets.<x>` / `sops.templates.<x>`. `restartTriggers` on template `content` can't see a rotated value (the text only holds a placeholder).
 - A deploy doesn't restart a service whose secret didn't change; after a manual rotation, restart the consumer or compare `ExecMainStartTimestamp` with the secret's mtime.
+- Timer-driven oneshots that read their secret file fresh on every run take no `restartUnits`: sops-nix activation starts listed units synchronously, so it would run the oneshot during the switch.
 
 #### systemd hardening (`modules/lib/hardening.nix` mkHardened)
 - Never apply mkHardened or a custom `SystemCallFilter` to `caddy.service`; it SIGSYS-crashes on `fchownat` ~40s after start. The upstream unit is hardened already.

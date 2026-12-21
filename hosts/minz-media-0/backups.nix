@@ -22,10 +22,17 @@ in
       "/var/lib/jellyfin"
       "/var/lib/audiobookshelf"
       "/var/lib/bindery"
+      "/var/lib/bindery-reconcile"
       "/var/lib/decypharr/db"
     ];
-    prepareCommand = "systemctl stop ${mediaBackupUnits}";
-    cleanupCommand = "systemctl start ${mediaBackupUnits}";
+    prepareCommand = ''
+      systemctl stop bindery-reconcile.timer bindery-reconcile.service bindery-abs-verify.service
+      systemctl stop ${mediaBackupUnits}
+    '';
+    cleanupCommand = ''
+      systemctl start ${mediaBackupUnits}
+      systemctl start bindery-reconcile.timer
+    '';
     timerConfig = {
       OnCalendar = "*-*-* 06:00:00 America/New_York";
       RandomizedDelaySec = "30m";
