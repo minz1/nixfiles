@@ -110,6 +110,7 @@ in
               type = "filesystem";
               format = "ext4";
               mountpoint = "/persist";
+              mountOptions = [ "noatime" ];
             };
           };
         };
