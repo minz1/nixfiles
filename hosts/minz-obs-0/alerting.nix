@@ -635,6 +635,26 @@ in
               for = "0s";
               summary = "{{ $labels.host }} rootless containers opened a connection outside the Discord and Microsoft ranges — see docs/ops.md known bypasses; journalctl -k | grep oci-egress-bypass on game-0";
             })
+            (mkLogCountRule {
+              uid = "bindery-request-stuck";
+              title = "Bindery request pipeline stuck";
+              logql = ''sum by (host) (count_over_time({host="minz-media-0", unit="bindery-reconcile.service"} |= "bindery-reconcile: stuck request" [2h]))'';
+              threshold = 0;
+              from = 7200;
+              for = "10m";
+              summary = "An approved book request has made no forward progress for 24h, is over 14 days old, or its records have been unreadable for 24h; see bindery-reconcile stuck request lines on media-0";
+            })
+            (mkLogCountRule {
+              uid = "bindery-reconcile-silent";
+              title = "Bindery reconciler silent";
+              logql = ''sum(count_over_time({host="minz-media-0", unit="bindery-reconcile.service"} |= "bindery-reconcile: pass complete" [3h]))'';
+              threshold = 1;
+              evaluatorType = "lt";
+              noDataState = "Alerting";
+              from = 10800;
+              for = "15m";
+              summary = "bindery-reconcile has not finished a full pass in 3h (Bindery not ready, inventory failing, or the timer stopped)";
+            })
           ];
         }
       ];
