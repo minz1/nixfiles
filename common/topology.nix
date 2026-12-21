@@ -129,7 +129,7 @@
       incus = {
         nix_gib = 20;
         total_gib = 100;
-        cpus = 4;
+        cpus = 8;
         memory_gib = 20;
       };
       networks.incus_bridge = {

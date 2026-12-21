@@ -51,7 +51,7 @@ let
     "api.minecraftservices.com"
     "playerdb.co"
     "repo1.maven.org"
-    "bytebin.lucko.me"
+    "*.lucko.me"
   ];
 
   # Modrinth version IDs, pinned: bumps are deliberate (world backup + join test).
@@ -61,8 +61,17 @@ let
     "OnlVIpq5:9vSFkDAr"
     "SvXrP8rT:bgOuoTrA"
     "wdZidyDu:otBu1NwO"
+    "COlSi5iR:VACgDPOc"
+    "gvQqBUqZ:DDUrRVCA"
+    "JkxWVYwU:SUeOFygw"
     "4WWQxlQP:6N9hXiRa"
   ];
+
+  sableLagFixJar = pkgs.fetchurl {
+    name = "sablelagfix-1.0.1.jar";
+    url = "https://mediafilez.forgecdn.net/files/10360/851/sablelagfix-1.0.1.jar";
+    sha256 = "57e93caf44755bf18d1238346d353edfb6be1759c1b3ec66618a7b080bec8377";
+  };
 
   # Fixes pasta low_rtt_dst window-clamping silent-drop bug (5e7a154) and fast-retransmit storm (2ac075a62864).
   passtLatest = pkgs.passt.overrideAttrs (_: rec {
@@ -198,6 +207,10 @@ in
   ];
 
   system.stateVersion = "25.11";
+
+  # Prevent JVM heap swapping into zram under I/O or page-cache pressure; 12G ZGC heap leaves ~6G headroom in 20G VM.
+  zramSwap.enable = lib.mkForce false;
+  boot.kernelParams = [ "transparent_hugepage_shmem=advise" ];
 
   networking.firewall.allowedTCPPorts = [
     gamePort
@@ -381,6 +394,7 @@ in
         "${packDir}:/pack:ro"
         "${downloadsRepo}:/downloads:ro"
         "${./atm10ultimate-cf-exclude-include.json}:/extras/cf-exclude-include.json:ro"
+        "${sableLagFixJar}:/extras/sablelagfix-1.0.1.jar:ro"
       ];
       publishPorts = [
         "${toString gamePort}:${toString gamePort}"
@@ -395,6 +409,7 @@ in
         CF_FORCE_SYNCHRONIZE = "TRUE";
         CF_DOWNLOADS_REPO = "/downloads";
         MODRINTH_PROJECTS = lib.concatStringsSep "," serverExtras;
+        MODS = "/extras/sablelagfix-1.0.1.jar";
         # Velocity handles Mojang auth; proxy-compatible-forge rejects logins without the forwarding secret.
         ONLINE_MODE = "FALSE";
         ENABLE_WHITELIST = "TRUE";
@@ -407,12 +422,15 @@ in
         MAX_PLAYERS = "10";
         ALLOW_FLIGHT = "TRUE";
         SIMULATION_DISTANCE = "6";
+        SYNC_CHUNK_WRITES = "FALSE";
+        ENTITY_BROADCAST_RANGE_PERCENTAGE = "80";
         MAX_TICK_TIME = "-1";
+        # Velocity requires -1 on backend servers (handles client-side compression itself; modded config packets exceed compressed frame limits).
         NETWORK_COMPRESSION_THRESHOLD = "-1";
         PROXY = "host.containers.internal:${toString proxyPort}";
         PROXY_NON_PROXY_HOSTS = "localhost|127.*|10.*|169.254.*";
         MC_IMAGE_HELPER_OPTS = "-Dhttps.proxyHost=host.containers.internal -Dhttps.proxyPort=${toString proxyPort}";
-        JVM_XX_OPTS = "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M";
+        JVM_XX_OPTS = "-XX:+UseZGC -XX:+ZGenerational -XX:SoftMaxHeapSize=10G -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+PerfDisableSharedMem -XX:+UseTransparentHugePages";
         JVM_OPTS = "-Dhttp.proxyHost=host.containers.internal -Dhttp.proxyPort=${toString proxyPort} -Dhttps.proxyHost=host.containers.internal -Dhttps.proxyPort=${toString proxyPort}";
       };
       environmentFiles = [ config.sops.templates.mc-env.path ];
@@ -466,6 +484,8 @@ in
     "f ${dataDir}/whitelist.json 0640 oci oci - []"
     # named oci entry: itzg chowns the file to the JVM on start, so ownership alone doesn't keep the sync's write access
     "a+ ${dataDir}/whitelist.json - - - - user:oci:rw-,user:${toString minecraftJvmUid}:r--,mask::rw-"
+    # ZGC allocates heap via memfd/shmem; shmem_enabled=advise lets -XX:+UseTransparentHugePages allocate 2MB hugepages
+    "w /sys/kernel/mm/transparent_hugepage/shmem_enabled - - - - advise"
   ];
 
   # Excludes are re-downloadable on start (CurseForge, Modrinth, NeoForge, the pinned pack zip).
