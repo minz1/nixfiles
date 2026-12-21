@@ -55,12 +55,19 @@ resource "vultr_instance" "hub" {
   }
 }
 
+resource "vultr_ssh_key" "desktop" {
+  name    = "minz-desktop"
+  ssh_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIADAHnr7vDTFOTcVsv66xtu7qBuGZJIdPo7uGsMiZXsZ emerytang@gmail.com minz-desktop 2026-11"
+}
+
 resource "vultr_instance" "edge" {
   label             = "minz-vultr-nix-1"
   hostname          = "minz-vultr-0"
-  region            = "ord"
+  region            = "sjc"
   plan              = "vhp-1c-2gb-amd"
   os_id             = 2284
+  enable_ipv6       = true
+  ssh_key_ids       = [vultr_ssh_key.desktop.id]
   backups           = "disabled"
   firewall_group_id = vultr_firewall_group.host["edge"].id
 

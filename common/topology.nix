@@ -41,7 +41,7 @@
           ip = "10.9.0.1";
           role = "server";
           publicKey = "qgN5hkR3bAH3Ae+oTLgGjtOOTzkm1yFbMpir7m9beFs=";
-          endpoint = "144.202.63.186:51820";
+          endpoint = "45.32.132.192:51820";
         };
       };
     };
