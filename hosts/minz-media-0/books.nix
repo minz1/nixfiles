@@ -76,7 +76,7 @@ let
 
   binderyImage = "ghcr.io/vavallee/bindery:v1.57.0@sha256:6f07142bec247e27bcbfb764e3f10068f13ba80a879791e3119550e062fd247a";
 
-  reconcileMode = "dry-run";
+  reconcileMode = "enforce";
   ownerReview = {
     "3" = "Legion audiobook does not match the requested book; an unrequested ebook was also imported";
   };
