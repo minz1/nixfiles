@@ -379,10 +379,17 @@ in
     };
   };
 
-  virtualisation.containers.containersConf.settings.engine.helper_binaries_dir = [
-    "${passtLatest}/bin"
-    "${config.virtualisation.podman.package}/libexec/podman"
-  ];
+  virtualisation.containers.containersConf.settings = {
+    engine.helper_binaries_dir = [
+      "${passtLatest}/bin"
+      "${config.virtualisation.podman.package}/libexec/podman"
+    ];
+    # Default 65520 jumbo MTU triggers ~15% container-side TCP retransmits on WAN bursts; 1500 aligns with host NIC.
+    network.pasta_options = [
+      "--mtu"
+      "1500"
+    ];
+  };
 
   virtualisation.quadlet.containers.atm10ultimate = {
     rootlessConfig.uid = 902;
