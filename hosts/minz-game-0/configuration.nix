@@ -437,7 +437,7 @@ in
         PROXY = "host.containers.internal:${toString proxyPort}";
         PROXY_NON_PROXY_HOSTS = "localhost|127.*|10.*|169.254.*";
         MC_IMAGE_HELPER_OPTS = "-Dhttps.proxyHost=host.containers.internal -Dhttps.proxyPort=${toString proxyPort}";
-        JVM_XX_OPTS = "-XX:+UseZGC -XX:+ZGenerational -XX:SoftMaxHeapSize=10G -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+PerfDisableSharedMem -XX:+UseTransparentHugePages";
+        JVM_XX_OPTS = "-XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+PerfDisableSharedMem -XX:+UseTransparentHugePages";
         JVM_OPTS = "-Dhttp.proxyHost=host.containers.internal -Dhttp.proxyPort=${toString proxyPort} -Dhttps.proxyHost=host.containers.internal -Dhttps.proxyPort=${toString proxyPort}";
       };
       environmentFiles = [ config.sops.templates.mc-env.path ];
