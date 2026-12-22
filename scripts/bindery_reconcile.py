@@ -71,12 +71,13 @@ CONFIG_UNSAFE = (
     "collision",
     "naming",
 )
+ARCHIVE_ONLY = "this download holds only an archive"
 RECOVERABLE = (
     ("import retry limit reached", "import_exhausted", 2),
     ("download source no longer available", "source_gone", 1),
     ("audiobook source unavailable", "source_gone", 1),
     ("the download client still reports this download as complete", "source_absent", 1),
-    ("this download holds only an archive", "archive_only", 1),
+    (ARCHIVE_ONLY, "archive_only", 1),
 )
 
 AUDIO_TOKENS = ("m4b", "mp3", "audiobook", "flac", "aac", "unabridged", "narrated")
@@ -1318,9 +1319,13 @@ class Reconciler:
             return "live"
         if status == "importFailed":
             ks["phase"], ks["reason"] = "importing", status
+            if ARCHIVE_ONLY in (row.get("errorMessage") or ""):
+                gm["recoverReason"] = "archive_only"
+                gm["budget"] = 1
+                return self.recover(key, ks, row, gs, gm)
             if now - since >= 2 * H:
-                gm.setdefault("recoverReason", "import_exhausted")
-                gm.setdefault("budget", 2)
+                gm["recoverReason"] = "import_exhausted"
+                gm["budget"] = 2
                 return self.recover(key, ks, row, gs, gm)
             return "live"
         if status == "importBlocked":

@@ -1000,9 +1000,9 @@ class QueueTests(Base):
         self.assertEqual(self.key("1:ebook")["exclusions"], [])
         self.assertEqual(self.searches(), [])
 
-    def run_recoverable(self, message, retries):
+    def run_recoverable(self, message, retries, status="importBlocked"):
         self.setup_key()
-        self.row(95, "importBlocked", err=message)
+        self.row(95, status, err=message)
         self.world.search[1] = {"results": [res("g-alt", "Rel B")], "debug": HEALTHY}
         out_all = ""
         for _ in range(6):
@@ -1096,6 +1096,55 @@ class QueueTests(Base):
         self.clock.advance(hours=1, minutes=1)
         self.run_pass()
         self.assertEqual(len(self.world.posts("/retry-import")), 1)
+
+    def test_import_failed_archive_only_immediate(self):
+        self.setup_key()
+        self.row(95, "importFailed", err="this download holds only an archive (x.rar), and nothing extracted it in the 120 checks")
+        rc, out = self.run_pass()
+        self.assertEqual(len(self.world.posts("/retry-import")), 1)
+        self.assertIn("class=archive_only", out)
+        meta = self.state()["genMeta"]["1|95@" + iso(T0)]
+        self.assertEqual((meta["recoverReason"], meta["budget"], meta["retryImports"]), ("archive_only", 1, 1))
+
+    def test_import_failed_archive_only_one_retry_then_alternative(self):
+        ks = self.run_recoverable("this download holds only an archive (x.rar), and nothing extracted it in the 120 checks", 1, status="importFailed")
+        self.assertEqual(ks["exclusions"][0]["reason"], "archive_only")
+
+    def test_import_failed_archive_only_then_other_message_same_generation(self):
+        self.setup_key()
+        row = self.row(95, "importFailed", err="this download holds only an archive (x.rar), and nothing extracted it in the 120 checks")
+        self.world.search[1] = {"results": [res("g-alt", "Rel B")], "debug": HEALTHY}
+        self.run_pass()
+        self.assertEqual(len(self.world.posts("/retry-import")), 1)
+        row["errorMessage"] = "permission denied"
+        self.clock.advance(hours=2, minutes=1)
+        _, out = self.run_pass()
+        self.assertIn("class=import_exhausted attempt=2", out)
+        meta = self.state()["genMeta"]["1|95@" + iso(T0)]
+        self.assertEqual((meta["recoverReason"], meta["budget"], meta["retryImports"]), ("import_exhausted", 2, 2))
+        self.assertEqual(self.key("1:ebook")["exclusions"], [])
+        self.clock.advance(hours=1, minutes=1)
+        self.run_pass()
+        self.assertEqual(len(self.world.posts("/retry-import")), 2)
+        self.assertEqual(self.key("1:ebook")["exclusions"][0]["reason"], "import_exhausted")
+
+    def test_import_failed_other_message_waits_with_budget_two(self):
+        self.setup_key()
+        self.row(95, "importFailed", err="permission denied")
+        self.world.search[1] = {"results": [res("g-alt", "Rel B")], "debug": HEALTHY}
+        self.run_pass()
+        self.clock.advance(hours=1, minutes=59)
+        self.run_pass()
+        self.assertEqual(self.world.posts("/retry-import"), [])
+        self.clock.advance(minutes=2)
+        self.run_pass()
+        meta = self.state()["genMeta"]["1|95@" + iso(T0)]
+        self.assertEqual((meta["recoverReason"], meta["budget"], meta["retryImports"]), ("import_exhausted", 2, 1))
+        for _ in range(2):
+            self.clock.advance(hours=1, minutes=1)
+            self.run_pass()
+        self.assertEqual(len(self.world.posts("/retry-import")), 2)
+        self.assertEqual(self.key("1:ebook")["exclusions"][0]["reason"], "import_exhausted")
 
     def test_import_stalled_owner(self):
         self.setup_key()
