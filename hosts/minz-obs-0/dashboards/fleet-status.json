@@ -682,6 +682,157 @@
         "displayMode": "basic",
         "showUnfilled": true
       }
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "Deploys",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 15,
+      "title": "Last deploy per host",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 8,
+        "h": 14
+      },
+      "description": "Last switch in the past 30 days, and the number of switches in the dashboard time range",
+      "targets": [
+        {
+          "expr": "max by (host) (max_over_time({syslog_identifier=\"nixos\"} |= \"finished switching to system configuration\" | label_format ts=`{{ __timestamp__ | unixEpoch }}` | unwrap ts [30d])) * 1000",
+          "queryType": "instant",
+          "legendFormat": "{{host}}",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        },
+        {
+          "expr": "sum by (host) (count_over_time({syslog_identifier=\"nixos\"} |= \"finished switching to system configuration\" [$__range]))",
+          "queryType": "instant",
+          "legendFormat": "{{host}}",
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last deploy"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Deploys in range"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Last deploy",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "pattern": "^(host|Value.*)$"
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "host": "Host",
+              "Value #A": "Last deploy",
+              "Value #B": "Deploys in range"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Deployed store paths",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 42,
+        "w": 16,
+        "h": 14
+      },
+      "description": "Each switch in the past 30 days with its system store path, newest first",
+      "timeFrom": "30d",
+      "targets": [
+        {
+          "expr": "{syslog_identifier=\"nixos\"} |= \"finished switching to system configuration\" | regexp `system configuration (?P<path>/nix/store/\\S+)` | line_format `{{.host}} {{.path}}`",
+          "queryType": "range",
+          "maxLines": 500,
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
     }
   ]
 }
