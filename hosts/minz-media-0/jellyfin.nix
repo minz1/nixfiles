@@ -54,8 +54,6 @@
         exit 0
       fi
 
-      password=$(cat "${config.sops.secrets.jellyfin_admin_password.path}")
-
       echo "jellyfin-init: setting initial configuration..."
       curl -sf -X POST "$url/Startup/Configuration" \
         -H "Content-Type: application/json" \
@@ -67,12 +65,12 @@
       curl -sf -X GET "$url/Startup/User" > /dev/null
 
       echo "jellyfin-init: creating admin user..."
-      curl -sf -X POST "$url/Startup/User" \
-        -H "Content-Type: application/json" \
-        -d "$(jq -n \
-              --arg name "admin" \
-              --arg pass "$password" \
-              '{Name: $name, Password: $pass, ConfirmPassword: $pass}')"
+      jq -Rs --arg name "admin" \
+        'sub("[\r\n]+$"; "") | {Name: $name, Password: ., ConfirmPassword: .}' \
+        < "${config.sops.secrets.jellyfin_admin_password.path}" \
+        | curl -sf -X POST "$url/Startup/User" \
+          -H "Content-Type: application/json" \
+          --data-binary @-
 
       echo "jellyfin-init: configuring remote access..."
       curl -sf -X POST "$url/Startup/RemoteAccess" \
@@ -92,13 +90,16 @@
 
   systemd.services.jellyfin = {
     after = [ "seerr.service" ];
-    serviceConfig.ExecStartPre = [
-      "+${
-        pkgs.writers.writePython3 "jellyfin-enhanced-keys" { } (
-          builtins.readFile ./jellyfin-enhanced-keys.py
-        )
-      }"
-    ];
+    serviceConfig = {
+      LimitCORE = 0;
+      ExecStartPre = [
+        "+${
+          pkgs.writers.writePython3 "jellyfin-enhanced-keys" { } (
+            builtins.readFile ./jellyfin-enhanced-keys.py
+          )
+        }"
+      ];
+    };
   };
 
   users.users.jellyfin.extraGroups = [
@@ -136,10 +137,11 @@
 
   users.groups.jellyfin-logs = { };
 
-  systemd.tmpfiles.rules = [
-    "a+ ${config.services.jellyfin.dataDir} - - - - group:jellyfin-logs:--x"
-    "a+ ${config.services.jellyfin.logDir} - - - - group:jellyfin-logs:r-x,default:group:jellyfin-logs:r--"
-  ];
+  systemd.tmpfiles.settings."zz-jellyfin-logs" = {
+    ${config.services.jellyfin.dataDir}."a+".argument = "group:jellyfin-logs:--x,mask::--x";
+    ${config.services.jellyfin.logDir}."a+".argument =
+      "group:jellyfin-logs:r-x,mask::r-x,default:group:jellyfin-logs:r--,default:mask::r--";
+  };
 
   systemd.services.alloy.serviceConfig.SupplementaryGroups = [ "jellyfin-logs" ];
 

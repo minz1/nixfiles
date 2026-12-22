@@ -25,6 +25,7 @@ in
       "/var/lib/bindery-reconcile"
       "/var/lib/decypharr/db"
     ];
+    exclude = [ "/var/lib/jellyfin/core.*" ];
     prepareCommand = ''
       systemctl stop bindery-reconcile.timer bindery-reconcile.service bindery-abs-verify.service
       systemctl stop ${mediaBackupUnits}
