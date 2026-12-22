@@ -43,6 +43,8 @@ let
   };
 in
 {
+  imports = [ ./crowdsec.nix ];
+
   system.stateVersion = "25.11";
 
   sops.secrets = {

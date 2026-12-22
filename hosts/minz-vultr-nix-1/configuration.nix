@@ -20,7 +20,12 @@ let
   forgejoSsh = endpoints.git-ssh;
   publicIp = lib.head (lib.splitString ":" node.networks.edge.endpoint);
   hubPublicIp = lib.head (lib.splitString ":" topology.nodes.minz-vultr-nix-0.networks.mgmt.endpoint);
+  lapiPort = endpoints.crowdsec-lapi.port;
+  guestNatIp = topology.nodes.minz-home-nix-0.networks.edge.ip;
   crowdsecConfigDir = config.services.crowdsec.settings.config.config_paths.config_dir;
+  crowdsecRegisterMachine = pkgs.writers.writePython3Bin "crowdsec-register-machine" {
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ../../scripts/crowdsec_register_machine.py);
   jellyfinApiFamilies = [
     "Items"
     "items"
@@ -221,6 +226,12 @@ in
     restartUnits = [ "crowdsec.service" ];
   };
 
+  sops.secrets.crowdsec_git_agent_password = {
+    sopsFile = ../../secrets/shared/crowdsec-git-agent.yaml;
+    owner = "crowdsec";
+    restartUnits = [ "crowdsec-register-git-agent.service" ];
+  };
+
   sops.secrets.minecraft_velocity_forwarding_secret.restartUnits = [ "velocity.service" ];
 
   sops.templates.crowdsec-caddy-env = {
@@ -239,6 +250,7 @@ in
 
   services.crowdsec = {
     enable = true;
+    settings.config.api.server.listen_uri = "0.0.0.0:${toString lapiPort}";
     settings.config.api.server.online_client.credentials_path =
       "/var/lib/crowdsec/data/online_api_credentials.yaml";
     hub.collections = [
@@ -292,6 +304,28 @@ in
         --key "$($tr -d '[:space:]' < ${config.sops.secrets.crowdsec_caddy_api_key.path})"
     ''}"
   ];
+
+  systemd.services.crowdsec-register-git-agent = {
+    description = "Register the minz-git-0 log processor with the CrowdSec LAPI";
+    after = [ "crowdsec.service" ];
+    wantedBy = [ "crowdsec.service" ];
+    partOf = [ "crowdsec.service" ];
+    serviceConfig = mkHardened { umask = "0077"; } // {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      User = "crowdsec";
+      Group = "crowdsec";
+      ExecStart = lib.escapeShellArgs [
+        (lib.getExe crowdsecRegisterMachine)
+        topology.nodes.minz-git-0.name
+        config.sops.secrets.crowdsec_git_agent_password.path
+        (lib.getExe' config.services.crowdsec.package "cscli")
+      ];
+      ProtectSystem = "strict";
+      ReadWritePaths = [ "/var/lib/crowdsec/data" ];
+      TimeoutStartSec = "2min";
+    };
+  };
 
   # on a live switch the /var/lib/crowdsec bind mount appears after tmpfiles ran; crowdsec-setup's own namespace needs data/ to exist, so this runs outside it
   systemd.services.crowdsec-data-dirs = {
@@ -386,7 +420,7 @@ in
       auto_https disable_redirects
 
       crowdsec {
-        api_url http://127.0.0.1:8080
+        api_url http://127.0.0.1:${toString lapiPort}
         api_key {$CROWDSEC_API_KEY}
         ticker_interval 15s
       }
@@ -617,6 +651,9 @@ in
     velocityPort
     22
   ];
+  networking.firewall.extraInputRules = lib.mkAfter ''
+    iifname "${topology.networks.edge.interface}" ip saddr ${guestNatIp} tcp dport ${toString lapiPort} accept
+  '';
 
   environment.persistence."/persist".directories = [
     {

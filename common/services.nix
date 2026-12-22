@@ -30,6 +30,10 @@ with config.nodes;
       host = minz-services-0.name;
       port = 443;
     };
+    crowdsec-lapi = {
+      host = minz-vultr-nix-1.name;
+      port = 8080;
+    };
     step-ca = {
       host = minz-pki-0.name;
       port = 9443;

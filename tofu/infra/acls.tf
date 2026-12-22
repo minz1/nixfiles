@@ -526,6 +526,14 @@ resource "incus_network_acl" "forgejo" {
     },
     {
       action           = "allow"
+      destination      = "${local.all_nodes[var.fleet.services["crowdsec-lapi"].host].networks.edge.ip}/32"
+      destination_port = local.ports["crowdsec-lapi"]
+      protocol         = "tcp"
+      description      = "CrowdSec agent to the edge LAPI over wg1"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
       destination      = "0.0.0.0/0,::/0"
       destination_port = "465,587"
       protocol         = "tcp"
