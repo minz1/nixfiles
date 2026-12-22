@@ -72,6 +72,12 @@ in
     ExecStartPost = "${config.services.sanoid.package}/bin/sanoid --monitor-snapshots --configdir /etc/sanoid";
   };
   boot.zfs.forceImportRoot = false; # no ZFS root pool here (tmpfs+ext4)
+
+  boot.kernel.sysctl = {
+    "net.core.default_qdisc" = "fq";
+    "net.ipv4.tcp_slow_start_after_idle" = 0;
+  };
+
   # i915 for stability on Small BAR hardware; enable_guc=3 required for Arc DG2 scheduling.
   boot.kernelParams = [
     "intel_iommu=on"

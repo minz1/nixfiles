@@ -189,6 +189,13 @@ in
 
   system.stateVersion = "25.11";
 
+  boot.kernel.sysctl = {
+    "net.core.default_qdisc" = "fq";
+    "net.ipv4.tcp_slow_start_after_idle" = 0;
+    # Edge-only (no pasta); never set on pasta hosts due to upstream Dec 2026 short-write RTO stall bug.
+    "net.ipv4.tcp_notsent_lowat" = 131072;
+  };
+
   systemd.network.networks."20-enp1s0" = {
     matchConfig.Name = "enp1s0";
     networkConfig.DHCP = "ipv4";

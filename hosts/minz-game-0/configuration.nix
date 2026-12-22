@@ -227,6 +227,11 @@ in
   zramSwap.enable = lib.mkForce false;
   boot.kernelParams = [ "transparent_hugepage_shmem=advise" ];
 
+  boot.kernel.sysctl = {
+    "net.core.default_qdisc" = "fq";
+    "net.ipv4.tcp_slow_start_after_idle" = 0;
+  };
+
   networking.firewall.allowedTCPPorts = [
     gamePort
     webhookPort
