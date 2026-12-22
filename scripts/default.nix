@@ -314,6 +314,20 @@ in
           touch $out
         '';
 
+    crowdsec-sync-home-ip-test =
+      pkgs.runCommand "crowdsec-sync-home-ip-test"
+        {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.flake8 ])) ];
+        }
+        ''
+          cp -r ${./.} scripts
+          chmod -R u+w scripts
+          cd scripts
+          flake8 --extend-ignore E501 crowdsec_sync_home_ip.py crowdsec_sync_home_ip_test.py
+          python3 -W error::ResourceWarning -m unittest crowdsec_sync_home_ip_test
+          touch $out
+        '';
+
     seerr-email-sync-test =
       pkgs.runCommand "seerr-email-sync-test"
         {

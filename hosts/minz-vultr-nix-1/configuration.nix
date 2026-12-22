@@ -187,7 +187,10 @@ let
   '';
 in
 {
-  imports = [ ./hardware-configuration.nix ];
+  imports = [
+    ./hardware-configuration.nix
+    ./crowdsec-home-ip.nix
+  ];
 
   # deprioritize wg0 to ensure edge traffic is isolated
   networking.wireguard.interfaces.wg0.metric = 100;
