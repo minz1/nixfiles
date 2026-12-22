@@ -36,6 +36,15 @@ in
       clientId = "bindery";
       redirectUris = [ "https://${hosts.bindery}/api/v1/auth/oidc/authentik/callback" ];
     };
+    oidc.opkssh = {
+      clientId = "opkssh";
+      redirectUris = [
+        "http://localhost:3000/login-callback"
+        "http://localhost:10001/login-callback"
+        "http://localhost:11110/login-callback"
+      ];
+      adminGroup = "ssh-admins";
+    };
     mendarrPath = "/media";
     seerrIngestPath = "/ingest/seerr";
     sonarrIngestPath = "/ingest/sonarr";

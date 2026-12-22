@@ -144,6 +144,7 @@ in
     extraConfig = ''
       Match User git
         AuthorizedKeysFile %h/.ssh/authorized_keys
+        AuthorizedKeysCommand none
         AuthenticationMethods publickey
         KbdInteractiveAuthentication no
         PermitTTY no

@@ -20,6 +20,7 @@ in
 {
   imports = [
     ./common.nix
+    ./opkssh.nix
     ./observability-agent.nix
     ./agent-heartbeat.nix
     ./backups.nix
