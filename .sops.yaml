@@ -233,3 +233,9 @@ creation_rules:
           - *minz-vultr-nix-1
           - *minz-git-0
           - *minz-desktop
+
+  - path_regex: secrets/shared/jellyfin-ldap\.yaml$
+    key_groups:
+      - age:
+          - *minz-media-0
+          - *minz-desktop

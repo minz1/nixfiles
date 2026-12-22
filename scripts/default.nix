@@ -314,6 +314,25 @@ in
           touch $out
         '';
 
+    seerr-email-sync-test =
+      pkgs.runCommand "seerr-email-sync-test"
+        {
+          nativeBuildInputs = [
+            (pkgs.python3.withPackages (ps: [
+              ps.flake8
+              ps.ldap3
+            ]))
+          ];
+        }
+        ''
+          cp -r ${./.} scripts
+          chmod -R u+w scripts
+          cd scripts
+          flake8 --extend-ignore E501 seerr_email_sync.py seerr_email_sync_test.py
+          python3 -W error::ResourceWarning -m unittest seerr_email_sync_test
+          touch $out
+        '';
+
     shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
       cd ${./.}
       shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh decypharr-metrics.sh

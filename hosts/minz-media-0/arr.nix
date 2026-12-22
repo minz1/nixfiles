@@ -4,6 +4,7 @@
   pkgs,
   node,
   topology,
+  endpoints,
   mkHardened,
   ...
 }:
@@ -24,6 +25,12 @@ let
       -K ${config.sops.templates.bazarr-mendarr-auth.path} \
       "${mendarrIngest}?$q"
   '';
+  seerrEmailSync = pkgs.writers.writePython3Bin "seerr-email-sync" {
+    libraries = [ pkgs.python3Packages.ldap3 ];
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ../../scripts/seerr_email_sync.py);
+  seerrSettings = "/run/seerr-email-sync/settings.json";
+  ldapBase = "dc=ldap,dc=goauthentik,dc=io";
 in
 {
   sops.secrets.sonarr_api_key.sopsFile = ../../secrets/shared/arr.yaml;
@@ -64,6 +71,49 @@ in
   services.seerr.enable = true;
   services.seerr.stateRevision = 1;
   systemd.services.seerr.environment.NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-bundle.crt";
+
+  users.users.seerr-email-sync = {
+    isSystemUser = true;
+    group = "seerr-email-sync";
+  };
+  users.groups.seerr-email-sync = { };
+
+  sops.secrets.ldap_bind_password = {
+    sopsFile = ../../secrets/shared/jellyfin-ldap.yaml;
+    owner = "seerr-email-sync";
+  };
+
+  systemd.services.seerr-email-sync = {
+    description = "Copy Authentik email addresses to Jellyfin-imported Seerr users";
+    after = [ "seerr.service" ];
+    environment = {
+      LDAP_HOST = "${topology.services.authentik-ldaps.host}.internal";
+      LDAP_PORT = toString endpoints.authentik-ldaps.port;
+      LDAP_CA_FILE = "/etc/ssl/internal-ca.crt";
+      LDAP_BIND_DN = "cn=ldap-bind,ou=users,${ldapBase}";
+      LDAP_BASE_DN = "ou=users,${ldapBase}";
+      LDAP_GROUP_DN = "cn=jellyfin-users,ou=groups,${ldapBase}";
+      LDAP_PASSWORD_FILE = config.sops.secrets.ldap_bind_password.path;
+      SEERR_URL = "http://127.0.0.1:${toString config.services.seerr.port}";
+      SEERR_SETTINGS_FILE = seerrSettings;
+    };
+    serviceConfig = mkHardened { } // {
+      Type = "oneshot";
+      User = "seerr-email-sync";
+      Group = "seerr-email-sync";
+      ExecStart = lib.getExe seerrEmailSync;
+      BindReadOnlyPaths = [ "/var/lib/private/seerr/settings.json:${seerrSettings}" ];
+      ProtectSystem = "strict";
+      TimeoutStartSec = "5min";
+    };
+  };
+  systemd.timers.seerr-email-sync = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "hourly";
+      RandomizedDelaySec = "5min";
+    };
+  };
 
   users.users.sonarr.extraGroups = [ "media" ];
   users.users.radarr.extraGroups = [ "media" ];
