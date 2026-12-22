@@ -3,6 +3,7 @@
   lib,
   topology,
   pkgs,
+  mkHardened,
   ...
 }:
 
@@ -10,6 +11,21 @@ let
   lp = topology.contracts.localPorts.minz-media-0;
   mendarrAgentPort = lp.mendarr-agent.port;
   decypharrPort = lp.decypharr.port;
+  textfileDir = "/run/prometheus-node-exporter-textfile";
+  decypharrMetrics = pkgs.writeShellApplication {
+    name = "decypharr-metrics";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+    ];
+    runtimeEnv = {
+      CURL_CONFIG = config.sops.templates.decypharr-metrics-curl.path;
+      DECYPHARR_URL = "http://127.0.0.1:${toString decypharrPort}";
+      TEXTFILE_DIR = textfileDir;
+    };
+    text = builtins.readFile ../../scripts/decypharr-metrics.sh;
+  };
 in
 {
   sops.secrets."mendarr-agent-env".restartUnits = [
@@ -57,6 +73,35 @@ in
     };
     owner = "decypharr";
     mode = "0600";
+  };
+
+  sops.templates.decypharr-metrics-curl = {
+    content = ''header = "Authorization: Bearer ${config.sops.placeholder.decypharr_api_token}"'';
+    owner = "decypharr";
+    mode = "0400";
+  };
+
+  systemd.tmpfiles.rules = [ "d ${textfileDir} 0755 decypharr decypharr -" ];
+  services.prometheus.exporters.node.extraFlags = [
+    "--collector.textfile.directory=${textfileDir}"
+  ];
+
+  systemd.services.decypharr-metrics = {
+    description = "Export decypharr API numbers to the node exporter textfile collector";
+    after = [ "decypharr.service" ];
+    serviceConfig = mkHardened { } // {
+      Type = "oneshot";
+      User = "decypharr";
+      Group = "decypharr";
+      ExecStart = lib.getExe decypharrMetrics;
+      ProtectSystem = "strict";
+      ReadWritePaths = [ textfileDir ];
+      TimeoutStartSec = "2min";
+    };
+  };
+  systemd.timers.decypharr-metrics = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnCalendar = "*:0/5";
   };
 
   services.decypharr = {
