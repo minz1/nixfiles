@@ -1,6 +1,7 @@
 {
   lib,
   config,
+  pkgs,
   hostName,
   endpoints,
   mkHardened,
@@ -85,21 +86,31 @@ in
       environmentFile = config.sops.templates."restic-s3-env".path;
       inherit (target) paths exclude timerConfig;
       backupPrepareCommand = target.prepareCommand;
-      backupCleanupCommand = target.cleanupCommand;
+      backupCleanupCommand =
+        if target.cleanupCommand == null then
+          null
+        else
+          ''
+            if [ ! -f /run/restic-backups-${name}/cleaned ]; then
+              ${target.cleanupCommand}
+            fi
+          '';
       initialize = true;
       extraBackupArgs = [ "--limit-upload=4096" ];
-      runCheck = true;
-      checkOpts = [ "--read-data-subset=5%" ];
-      pruneOpts = [
-        "--keep-daily 3"
-        "--keep-weekly 2"
-        "--keep-monthly 3"
-        "--keep-yearly 100"
-      ];
+      runCheck = false;
+      pruneOpts = [ ];
     }) cfg.targets;
 
     systemd.services = lib.mapAttrs' (
       name: target:
+      let
+        restic = lib.getExe config.services.restic.backups.${name}.package;
+        earlyCleanup = pkgs.writeShellScript "restic-backups-${name}-cleanup-early" ''
+          set -e
+          ${target.cleanupCommand}
+          touch /run/restic-backups-${name}/cleaned
+        '';
+      in
       lib.nameValuePair "restic-backups-${name}" {
         inherit (target) wants;
         after = target.wants;
@@ -123,6 +134,14 @@ in
             }
           )
           // {
+            ExecStart = lib.mkAfter (
+              lib.optional (target.cleanupCommand != null) earlyCleanup
+              ++ [
+                "${restic} unlock"
+                "${restic} forget --prune --keep-daily 3 --keep-weekly 2 --keep-monthly 3 --keep-yearly 100"
+                "${restic} check --read-data-subset=5%"
+              ]
+            );
             Restart = "on-failure";
             RestartSec = "10min";
           };
