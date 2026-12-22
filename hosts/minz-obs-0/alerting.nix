@@ -655,6 +655,33 @@ in
               for = "15m";
               summary = "bindery-reconcile has not finished a full pass in 3h (Bindery not ready, inventory failing, or the timer stopped)";
             })
+            (mkLogCountRule {
+              uid = "jellyfin-edge-5xx-spike";
+              title = "Jellyfin edge 5xx or WebSocket spike";
+              logql = ''sum by (host) (count_over_time({host="minz-vultr-nix-1", job="systemd-journal", unit="caddy.service"} |= "\"host\":\"jellyfin.minz1.com\"" |~ "\"status\":5[0-9]{2}" [2m]))'';
+              threshold = 3;
+              from = 600;
+              for = "5m";
+              summary = "Edge Caddy returned >3 5xx responses in 2m for jellyfin.minz1.com for 5m+ (HTTP or WebSocket /socket failures)";
+            })
+            (mkLogCountRule {
+              uid = "jellyfin-media-probe-fail";
+              title = "Jellyfin recurring ffprobe or encoder failures";
+              logql = ''sum by (host) (count_over_time({host="minz-media-0", job="systemd-journal", unit="jellyfin.service"} |~ "ffprobe failed|FFmpeg exited with code" != "FFmpeg exited with code 0" != "FFmpeg exited with code 137" [1h]))'';
+              threshold = 2;
+              from = 3600;
+              for = "10m";
+              summary = "Jellyfin logged >2 ffprobe or non-zero/non-137 FFmpeg failures in 1h on minz-media-0";
+            })
+            (mkLogCountRule {
+              uid = "jellyfin-transcode-log-silent";
+              title = "Jellyfin transcode logs not reaching Loki";
+              logql = ''sum by (host) (count_over_time({host="minz-media-0", job="systemd-journal", unit="jellyfin.service"} |= "TranscodeManager:" |= "/bin/ffmpeg" |= "-codec:v:0 " != "-codec:v:0 copy" [1h])) unless on (host) (sum by (host) (count_over_time({job="jellyfin-transcode"} [1h])) > 0)'';
+              threshold = 0;
+              from = 3600;
+              for = "10m";
+              summary = "Jellyfin ran transcodes on minz-media-0 in the last 1h but Loki received 0 jellyfin-transcode log lines (check Alloy ACLs/tailing)";
+            })
           ];
         }
       ];
