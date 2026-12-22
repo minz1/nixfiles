@@ -24,7 +24,7 @@ in
         options = {
           paths = lib.mkOption {
             type = lib.types.listOf lib.types.str;
-            description = "Paths to back up for this target.";
+            description = "Paths to back up for this target; /var/lib/nixos (the uid and gid maps) is always added.";
           };
           prepareCommand = lib.mkOption {
             type = lib.types.nullOr lib.types.lines;
@@ -84,7 +84,8 @@ in
       repository = "s3:http://${rustfsAddr}:${toString rustfsPort}/backups/${hostName}/${name}";
       passwordFile = config.sops.secrets."restic-password".path;
       environmentFile = config.sops.templates."restic-s3-env".path;
-      inherit (target) paths exclude timerConfig;
+      inherit (target) exclude timerConfig;
+      paths = lib.unique (target.paths ++ [ "/var/lib/nixos" ]);
       backupPrepareCommand = target.prepareCommand;
       backupCleanupCommand =
         if target.cleanupCommand == null then
@@ -138,7 +139,7 @@ in
               lib.optional (target.cleanupCommand != null) earlyCleanup
               ++ [
                 "${restic} unlock"
-                "${restic} forget --prune --keep-daily 3 --keep-weekly 2 --keep-monthly 3 --keep-yearly 100"
+                "${restic} forget --prune --group-by host --keep-daily 3 --keep-weekly 2 --keep-monthly 3 --keep-yearly 100"
                 "${restic} check --read-data-subset=5%"
               ]
             );
