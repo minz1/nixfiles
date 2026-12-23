@@ -2,23 +2,11 @@
 # create (ignore_changes below), so later edits in the Prowlarr UI stick.
 locals {
   schema_indexers = {
-    leet = {
-      name         = "1337x"
-      priority     = 25
-      flaresolverr = true
-      fields       = [{ name = "definitionFile", text_value = "1337x" }]
-    }
     yts = {
       name         = "YTS"
       priority     = 25
       flaresolverr = false
       fields       = [{ name = "definitionFile", text_value = "yts" }]
-    }
-    eztv = {
-      name         = "EZTV"
-      priority     = 25
-      flaresolverr = true
-      fields       = [{ name = "definitionFile", text_value = "eztv" }]
     }
     nyaa = {
       name         = "Nyaa.si"
@@ -56,17 +44,17 @@ locals {
       flaresolverr = false
       fields       = []
     }
+    torrents_csv = {
+      name         = "TorrentsCSV"
+      priority     = 25
+      flaresolverr = false
+      fields       = [{ name = "baseUrl", text_value = "https://torrents-csv.com" }]
+    }
     tpb = {
       name         = "The Pirate Bay"
       priority     = 25
       flaresolverr = false
       fields       = [{ name = "definitionFile", text_value = "thepiratebay" }]
-    }
-    uindex = {
-      name         = "Uindex"
-      priority     = 25
-      flaresolverr = true
-      fields       = [{ name = "definitionFile", text_value = "uindex" }]
     }
   }
 }
@@ -213,6 +201,28 @@ resource "prowlarr_indexer" "nzbfinder" {
     { name = "baseUrl", text_value = "https://nzbfinder.ws" },
     { name = "apiPath", text_value = "/api" },
     { name = "apiKey", sensitive_value = data.sops_file.prowlarr_indexers.data["nzbfinder_api_key"] },
+  ]
+
+  lifecycle {
+    ignore_changes = [fields]
+  }
+}
+
+resource "prowlarr_indexer" "usenet_crawler" {
+  enable          = true
+  name            = "Usenet-Crawler"
+  implementation  = "Newznab"
+  config_contract = "NewznabSettings"
+  protocol        = "usenet"
+  app_profile_id  = 1
+  priority        = 25
+
+  redirect = true
+
+  fields = [
+    { name = "baseUrl", text_value = "https://www.usenet-crawler.com" },
+    { name = "apiPath", text_value = "/api" },
+    { name = "apiKey", sensitive_value = data.sops_file.prowlarr_indexers.data["usenet_crawler_api_key"] },
   ]
 
   lifecycle {
