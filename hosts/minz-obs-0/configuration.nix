@@ -372,10 +372,10 @@ in
             pkgs.jq
           ];
           text = ''
-            curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:${toString grafanaPort}/api/health"
-            curl -fsS --max-time 5 --get --data-urlencode 'query=vector(1)' "http://127.0.0.1:${toString victoriaPort}/api/v1/query" \
+            curl -fsS --max-time 5 --retry 3 --retry-delay 2 --retry-connrefused -o /dev/null "http://127.0.0.1:${toString grafanaPort}/api/health"
+            curl -fsS --max-time 5 --retry 3 --retry-delay 2 --retry-connrefused --get --data-urlencode 'query=vector(1)' "http://127.0.0.1:${toString victoriaPort}/api/v1/query" \
               | jq -e '.status == "success" and (.data.result | length) == 1' >/dev/null
-            curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:${toString lokiPort}/ready"
+            curl -fsS --max-time 5 --retry 3 --retry-delay 2 --retry-connrefused -o /dev/null "http://127.0.0.1:${toString lokiPort}/ready"
             jq -Rrs 'sub("[\\r\\n]+$"; "") | "url = \(tojson)"' "$CREDENTIALS_DIRECTORY/hc_url" \
               | curl -fs --max-time 10 -o /dev/null \
                   -X POST \
@@ -392,7 +392,7 @@ in
     description = "Run obs-deadman heartbeat every 2 minutes";
     wantedBy = [ "timers.target" ];
     timerConfig = {
-      OnBootSec = "1min";
+      OnActiveSec = "1min";
       OnUnitActiveSec = "2min";
       AccuracySec = "15s";
     };
