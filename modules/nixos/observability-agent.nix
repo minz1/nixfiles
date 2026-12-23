@@ -126,6 +126,14 @@ in
             expression = "(eyJ[A-Za-z0-9_-]+[.]eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+)"
             replace    = "REDACTED_JWT"
           }
+
+          stage.match {
+            selector = `{unit="jellyfin.service"}`
+            stage.replace {
+              expression = `Logging out access token "?([^"[:space:]]+)"?`
+              replace    = "REDACTED"
+            }
+          }
         }
 
         loki.write "default" {

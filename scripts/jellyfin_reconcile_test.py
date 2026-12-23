@@ -9,7 +9,9 @@ import threading
 import unittest
 import unittest.mock
 import urllib.parse
+import xml.etree.ElementTree as ET
 
+import jellyfin_network_xml as nx
 import jellyfin_reconcile as jr
 
 LDAP = "958aad6637844d2ab89aa7b6fab6e25c"
@@ -651,6 +653,154 @@ class InstancesTest(unittest.TestCase):
     def test_name_matches_when_the_url_moved(self):
         raw = json.dumps([{"Name": "Sonarr", "Url": "https://old", "PathMappings": "p"}])
         self.assertEqual(json.loads(jr.merge_instances(raw, [self.ENTRY])), [{**self.ENTRY, "PathMappings": "p"}])
+
+
+class NetworkXmlTest(unittest.TestCase):
+    DECLARED = {"AutoDiscovery": False, "InternalHttpPort": 8096, "LocalNetworkAddresses": ["127.0.0.1"], "LocalNetworkSubnets": ["a", "b"]}
+    LIVE = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<NetworkConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+        "<BaseUrl />"
+        "<InternalHttpPort>8096</InternalHttpPort><AutoDiscovery>true</AutoDiscovery>"
+        "<LocalNetworkSubnets><string>a</string><string>b</string></LocalNetworkSubnets>"
+        "<LocalNetworkAddresses /><KnownProxies><string>127.0.0.1</string></KnownProxies>"
+        "</NetworkConfiguration>"
+    )
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        self.path = os.path.join(tmp.name, "network.xml")
+
+    def apply(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return nx.write_network_xml(self.path, self.DECLARED)
+
+    def read(self):
+        return {e.tag: [c.text for c in e] or e.text for e in ET.parse(self.path).getroot()}
+
+    def test_live_file_gets_the_loopback_bind_and_keeps_the_rest(self):
+        with open(self.path, "w", encoding="utf-8-sig") as fh:
+            fh.write(self.LIVE)
+        self.assertTrue(self.apply())
+        self.assertEqual(self.read(), {
+            "BaseUrl": None, "InternalHttpPort": "8096", "AutoDiscovery": "false",
+            "LocalNetworkSubnets": ["a", "b"], "LocalNetworkAddresses": ["127.0.0.1"], "KnownProxies": ["127.0.0.1"]})
+        inode = os.stat(self.path).st_ino
+        self.assertFalse(self.apply())
+        self.assertEqual(os.stat(self.path).st_ino, inode)
+        self.assertEqual(os.listdir(self.dir), ["network.xml"])
+
+    def test_missing_file_is_created(self):
+        self.assertTrue(self.apply())
+        self.assertEqual(self.read()["LocalNetworkAddresses"], ["127.0.0.1"])
+
+    def put(self, text):
+        with open(self.path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def backups(self):
+        return sorted(f for f in os.listdir(self.dir) if f.startswith("network.xml.corrupt."))
+
+    def test_each_corrupt_file_gets_its_own_backup(self):
+        broken = ["<NetworkConfiguration>", "junk", ""]
+        for text in broken:
+            self.put(text)
+            self.assertTrue(self.apply())
+            self.assertEqual(self.read()["AutoDiscovery"], "false")
+        contents = []
+        for name in self.backups():
+            with open(os.path.join(self.dir, name), encoding="utf-8") as fh:
+                contents.append(fh.read())
+        self.assertEqual(contents, broken)
+
+    def test_wrong_root_or_namespace_is_set_aside(self):
+        for text in ("<EncodingOptions><AutoDiscovery>false</AutoDiscovery></EncodingOptions>", self.LIVE.replace("xmlns:xsi", "xmlns")):
+            with self.subTest(text=text):
+                before = len(self.backups())
+                self.put(text)
+                self.assertTrue(self.apply())
+                self.assertEqual(ET.parse(self.path).getroot().tag, "NetworkConfiguration")
+                self.assertEqual(self.read()["LocalNetworkAddresses"], ["127.0.0.1"])
+                self.assertEqual(len(self.backups()), before + 1)
+
+    def test_list_children_must_be_string_elements(self):
+        self.apply()
+        with open(self.path, encoding="utf-8") as fh:
+            good = fh.read()
+        for bad in (
+            good.replace("<string>127.0.0.1</string>", "<bogus>127.0.0.1</bogus>"),
+            good.replace("<string>127.0.0.1</string>", "<string>127.0.0.1<x/></string>"),
+            good.replace("<string>127.0.0.1</string>", '<string a="1">127.0.0.1</string>'),
+            good.replace("<LocalNetworkAddresses><string>127.0.0.1</string></LocalNetworkAddresses>", "<LocalNetworkAddresses>junk<string>127.0.0.1</string></LocalNetworkAddresses>"),
+        ):
+            with self.subTest(bad=bad):
+                self.put(bad)
+                self.assertTrue(self.apply())
+                elem = ET.parse(self.path).getroot().find("LocalNetworkAddresses")
+                self.assertEqual([(c.tag, len(c), c.attrib, c.text) for c in elem], [("string", 0, {}, "127.0.0.1")])
+
+    def test_write_json_file_atomic_idempotent_and_safe(self):
+        src = os.path.join(self.dir, "src.json")
+        dst = os.path.join(self.dir, "logging.json")
+        with open(src, "w", encoding="utf-8") as fh:
+            fh.write('{"Serilog":{}}\n')
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(nx.write_json_file(src, dst))
+            self.assertEqual(os.stat(dst).st_mode & 0o777, 0o600)
+            inode = os.stat(dst).st_ino
+            self.assertFalse(nx.write_json_file(src, dst))
+            self.assertEqual(os.stat(dst).st_ino, inode)
+            os.chmod(dst, 0o644)
+            self.assertTrue(nx.write_json_file(src, dst))
+            self.assertEqual(os.stat(dst).st_mode & 0o777, 0o600)
+        os.unlink(dst)
+        target = os.path.join(self.dir, "victim.json")
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write("keep")
+        os.symlink(target, dst)
+        with self.assertRaises(nx.UnsafeFile):
+            nx.write_json_file(src, dst)
+        os.unlink(dst)
+        os.mkfifo(dst)
+        with self.assertRaises(nx.UnsafeFile):
+            nx.write_json_file(src, dst)
+        with open(target, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "keep")
+
+    def test_symlink_and_special_files_are_refused(self):
+        target = os.path.join(self.dir, "target.xml")
+
+        def link():
+            with open(target, "w", encoding="utf-8") as fh:
+                fh.write(self.LIVE)
+            os.symlink(target, self.path)
+
+        for make in (link, lambda: os.symlink("missing", self.path), lambda: os.mkfifo(self.path)):
+            make()
+            with self.assertRaises(nx.UnsafeFile):
+                self.apply()
+            os.unlink(self.path)
+        with open(target, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), self.LIVE)
+        self.assertEqual(os.listdir(self.dir), ["target.xml"])
+
+    def test_failed_write_leaves_the_old_file(self):
+        with open(self.path, "w", encoding="utf-8") as fh:
+            fh.write(self.LIVE)
+        replace = nx.os.replace
+        self.addCleanup(setattr, nx.os, "replace", replace)
+
+        def broken(*args):
+            raise OSError("disk full")
+
+        nx.os.replace = broken
+        with self.assertRaises(OSError):
+            self.apply()
+        with open(self.path, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), self.LIVE)
+        self.assertEqual(os.listdir(self.dir), ["network.xml"])
 
 
 class MergeTest(unittest.TestCase):

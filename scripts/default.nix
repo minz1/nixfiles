@@ -337,7 +337,7 @@ in
           cp -r ${./.} scripts
           chmod -R u+w scripts
           cd scripts
-          flake8 --extend-ignore E501 jellyfin_reconcile.py jellyfin_reconcile_test.py
+          flake8 --extend-ignore E501 jellyfin_network_xml.py jellyfin_reconcile.py jellyfin_reconcile_test.py
           python3 -W error::ResourceWarning -m unittest jellyfin_reconcile_test
           touch $out
         '';

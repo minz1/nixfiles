@@ -431,6 +431,9 @@ let
     inherit key sopsFile;
     owner = user;
   };
+
+  logging.Serilog.MinimumLevel.Override."Emby.Server.Implementations.Session.SessionManager" =
+    "Warning";
 in
 {
   users.users.${user} = {
@@ -448,6 +451,11 @@ in
     jellyfin_sonarr_api_key = ownedSecret "sonarr_api_key" ../../secrets/shared/arr.yaml;
     jellyfin_radarr_api_key = ownedSecret "radarr_api_key" ../../secrets/shared/arr.yaml;
   };
+
+  systemd.services.jellyfin.serviceConfig.ExecStartPre = [
+    "${pyScript "jellyfin-network-xml" "jellyfin_network_xml.py"} ${jsonFile "jellyfin-network" spec.network} ${cfg.configDir}/network.xml"
+    "${pyScript "jellyfin-network-xml" "jellyfin_network_xml.py"} --json ${jsonFile "jellyfin-logging" logging} ${cfg.configDir}/logging.json"
+  ];
 
   systemd.services.jellyfin-reconcile = {
     description = "Apply the declared Jellyfin settings and plugins through its API";
