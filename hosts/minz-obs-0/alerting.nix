@@ -569,6 +569,58 @@ in
               threshold = 0;
               summary = "{{ $labels.host }}: write to /etc/passwd, shadow, group, sudoers, or sshd_config outside a deploy";
             })
+            (mkLogCountRule {
+              uid = "ssh-keys-file-write";
+              title = "Write to SSH authorized_keys or opkssh config";
+              logql = ''
+                sum by (host) (
+                  count_over_time(
+                    {syslog_identifier="audisp-syslog"}
+                      |= "type=SYSCALL"
+                      |= "key=\"ssh-keys\""
+                      !~ "comm=\"perl\""
+                    [10m]
+                  )
+                )
+              '';
+              threshold = 0;
+              summary = "{{ $labels.host }}: write to /etc/ssh/authorized_keys.d or /etc/opk outside a deploy";
+            })
+            (mkLogCountRule {
+              uid = "unexpected-systemd-run";
+              title = "Unexpected systemd-run execution";
+              logql = ''
+                sum by (host) (
+                  count_over_time(
+                    {syslog_identifier="audisp-syslog"}
+                      |= "type=SYSCALL"
+                      |= "comm=\"systemd-run\""
+                      |~ "key=\"(privesc|svc-exec)\""
+                      !~ "UID=\"(podman-runner|unifi-oci|oci)\""
+                    [10m]
+                  )
+                )
+              '';
+              threshold = 0;
+              summary = "{{ $labels.host }}: unexpected systemd-run execution outside known container runtimes";
+            })
+            (mkLogCountRule {
+              uid = "unexpected-nix-env";
+              title = "Unexpected nix-env execution";
+              logql = ''
+                sum by (host) (
+                  count_over_time(
+                    {syslog_identifier="audisp-syslog"}
+                      |= "type=EXECVE"
+                      |~ "a0=\"([^\" ]*/)?nix-env\""
+                      != "/nix/var/nix/profiles/system"
+                    [10m]
+                  )
+                )
+              '';
+              threshold = 0;
+              summary = "{{ $labels.host }}: nix-env executed outside the system profile";
+            })
             (mkThresholdRule {
               uid = "adguard-exporter-down";
               title = "AdGuard exporter down";

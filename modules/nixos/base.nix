@@ -86,6 +86,8 @@ in
       "-w /etc/group -p wa -k identity"
       "-w /etc/ssh/sshd_config -p wa -k sshd"
       "-w /etc/sudoers -p wa -k sudoers"
+      "-w /etc/ssh/authorized_keys.d -p wa -k ssh-keys"
+      "-w /etc/opk -p wa -k ssh-keys"
     ];
   };
 
