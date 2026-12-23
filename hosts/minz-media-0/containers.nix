@@ -102,12 +102,13 @@ in
           containerConfig = {
             image = "ghcr.io/ryder-c/seadexerr:v3.2.0@sha256:a4ae04b9eb29120d16a6adaf9520c810cd3d24e2fddcd72209ba24b2971d0483";
             publishPorts = [ "127.0.0.1:${toString lp.seadexerr.port}:2071" ];
+            networks = [ "pasta:-T,${toString sonarrPort},-T,${toString radarrPort}" ];
             volumes = [
               "${pkgs.writeText "seadexerr-scoring.toml" "dual_audio = 150\n"}:/data/scoring.toml:ro"
             ];
             environments = {
-              SONARR_BASE_URL = "http://host.containers.internal:${toString sonarrPort}${lp.sonarr.urlBase}/";
-              RADARR_BASE_URL = "http://host.containers.internal:${toString radarrPort}${lp.radarr.urlBase}/";
+              SONARR_BASE_URL = "http://127.0.0.1:${toString sonarrPort}${lp.sonarr.urlBase}/";
+              RADARR_BASE_URL = "http://127.0.0.1:${toString radarrPort}${lp.radarr.urlBase}/";
               SEADEXERR_PUBLIC_BASE_URL = "http://127.0.0.1:${toString lp.seadexerr.port}";
             };
             environmentFiles = [ config.sops.templates.seadexerr-env.path ];

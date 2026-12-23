@@ -163,6 +163,9 @@ let
         p.fleet-cli
       ];
     };
+    media-api-remote = mkScript "media-api-remote" {
+      runtimeInputs = [ p.fleet-cli ];
+    };
     reboot-fleet = mkScript "reboot-fleet" {
       bashOptions = noErrexit;
       runtimeInputs = [
@@ -237,6 +240,7 @@ in
           bash deploy-phased.test.sh
           bash fleet-health.test.sh
           bash health-check.test.sh
+          bash media-api.test.sh
           bash secrets-copy.test.sh
           bash router/adguard-querylog.test.sh
           bash smart-metrics.test.sh
@@ -384,7 +388,7 @@ in
 
     shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
       cd ${./.}
-      shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh
+      shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh
       cd router
       shellcheck -s sh adguard-querylog
       shellcheck -x ./*.sh

@@ -30,9 +30,35 @@ let
     flakeIgnore = [ "E501" ];
   } (builtins.readFile ../../scripts/seerr_email_sync.py);
   seerrSettings = "/run/seerr-email-sync/settings.json";
+  seerrStateSettings = "/var/lib/private/seerr/settings.json";
   ldapBase = "dc=ldap,dc=goauthentik,dc=io";
+  arrApi =
+    app: version: "http://127.0.0.1:${toString lp.${app}.port}${lp.${app}.urlBase}/api/${version}/";
+  mediaApi = pkgs.writeShellApplication {
+    name = "media-api";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+    ];
+    runtimeEnv = {
+      MEDIA_API_SONARR_URL = arrApi "sonarr" "v3";
+      MEDIA_API_RADARR_URL = arrApi "radarr" "v3";
+      MEDIA_API_PROWLARR_URL = arrApi "prowlarr" "v1";
+      MEDIA_API_SEERR_URL = "http://127.0.0.1:${toString config.services.seerr.port}/api/v1/";
+      MEDIA_API_JELLYFIN_URL = "http://127.0.0.1:${toString lp.jellyfin.port}/";
+      MEDIA_API_SONARR_KEY_FILE = config.sops.secrets.sonarr_api_key.path;
+      MEDIA_API_RADARR_KEY_FILE = config.sops.secrets.radarr_api_key.path;
+      MEDIA_API_PROWLARR_KEY_FILE = config.sops.secrets.prowlarr_api_key.path;
+      MEDIA_API_SEERR_SETTINGS = seerrStateSettings;
+      MEDIA_API_JELLYFIN_PASSWORD_FILE = config.sops.secrets.jellyfin_admin_password.path;
+    };
+    text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ../../scripts/media-api.sh);
+  };
 in
 {
+  environment.systemPackages = [ mediaApi ];
+
   sops.secrets.sonarr_api_key.sopsFile = ../../secrets/shared/arr.yaml;
   sops.secrets.radarr_api_key.sopsFile = ../../secrets/shared/arr.yaml;
   sops.secrets.prowlarr_api_key.sopsFile = ../../secrets/shared/prowlarr.yaml;
@@ -102,7 +128,7 @@ in
       User = "seerr-email-sync";
       Group = "seerr-email-sync";
       ExecStart = lib.getExe seerrEmailSync;
-      BindReadOnlyPaths = [ "/var/lib/private/seerr/settings.json:${seerrSettings}" ];
+      BindReadOnlyPaths = [ "${seerrStateSettings}:${seerrSettings}" ];
       ProtectSystem = "strict";
       TimeoutStartSec = "5min";
     };
@@ -122,8 +148,10 @@ in
   services.sonarr = {
     enable = true;
     settings.server.port = lp.sonarr.port;
+    settings.server.bindAddress = "127.0.0.1";
     settings.server.urlBase = lp.sonarr.urlBase;
-    settings.server.allowedHosts = "${arrHost},${mediaIp},host.containers.internal";
+    settings.server.allowedHosts = "${arrHost},${mediaIp}";
+    settings.auth.method = "External";
     environmentFiles = [ config.sops.templates.sonarr-env.path ];
   };
   systemd.services.sonarr.serviceConfig.UMask = lib.mkForce "0002";
@@ -131,8 +159,10 @@ in
   services.radarr = {
     enable = true;
     settings.server.port = lp.radarr.port;
+    settings.server.bindAddress = "127.0.0.1";
     settings.server.urlBase = lp.radarr.urlBase;
-    settings.server.allowedHosts = "${arrHost},${mediaIp},host.containers.internal";
+    settings.server.allowedHosts = "${arrHost},${mediaIp}";
+    settings.auth.method = "External";
     environmentFiles = [ config.sops.templates.radarr-env.path ];
   };
   systemd.services.radarr.serviceConfig.UMask = lib.mkForce "0002";
@@ -140,7 +170,10 @@ in
   services.prowlarr = {
     enable = true;
     settings.server.port = lp.prowlarr.port;
+    settings.server.bindAddress = "127.0.0.1";
     settings.server.urlBase = lp.prowlarr.urlBase;
+    settings.server.allowedHosts = "${arrHost},${mediaIp}";
+    settings.auth.method = "External";
     environmentFiles = [ config.sops.templates.prowlarr-env.path ];
   };
   systemd.services.prowlarr.serviceConfig =

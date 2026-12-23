@@ -33,6 +33,74 @@ let
   mendarrAgentHttpsPort = topology.services.mendarr-agent.port;
   adminIps = map (n: topology.nodes.${n}.networks.mgmt.ip) (fleet.withRole "admin-client");
   servicesIp = topology.nodes.${topology.services.services-caddy.host}.networks.incus_bridge.ip;
+  edgeIp = topology.nodes.minz-vultr-nix-1.networks.edge.ip;
+  directApiSources = adminIps ++ [ servicesIp ];
+  arrApps = [
+    {
+      name = "sonarr";
+      port = sonarrPort;
+    }
+    {
+      name = "radarr";
+      port = radarrPort;
+    }
+    {
+      name = "prowlarr";
+      port = prowlarrPort;
+    }
+    {
+      name = "bazarr";
+      port = bazarrPort;
+    }
+  ];
+  arrBase = name: lp.${name}.urlBase or "/${name}";
+  arrApiPath = name: "${arrBase name}/api/*";
+  arrGate = {
+    match = [
+      {
+        host = [
+          hosts.arr
+          mediaIp
+        ];
+        path = map (app: "${arrBase app.name}*") arrApps;
+        not = [
+          {
+            host = [ hosts.arr ];
+            remote_ip.ranges = [ edgeIp ];
+          }
+          {
+            host = [ mediaIp ];
+            path = map arrApiPath [
+              "sonarr"
+              "radarr"
+            ];
+            remote_ip.ranges = directApiSources ++ [ mediaIp ];
+          }
+          {
+            host = [ mediaIp ];
+            path = [ (arrApiPath "prowlarr") ];
+            remote_ip.ranges = directApiSources;
+          }
+          {
+            host = [ mediaIp ];
+            path = [ (arrApiPath "bazarr") ];
+            remote_ip.ranges = [ servicesIp ];
+          }
+        ];
+      }
+      {
+        host = [ mediaIp ];
+        path = [ "/api/v3*" ];
+        not = [ { remote_ip.ranges = directApiSources; } ];
+      }
+    ];
+    handle = [
+      {
+        handler = "static_response";
+        status_code = 403;
+      }
+    ];
+  };
   booksApps = [
     {
       name = "audiobookshelf";
@@ -170,43 +238,24 @@ in
           # Path-specific routes before the seerr catch-all; mediaIp allows direct WireGuard access (e.g. from the Tofu runner at https://10.10.0.7/sonarr).
         ]
         ++ booksRoutes
-        ++
-          map
-            (app: {
-              match = [
-                {
-                  host = [
-                    hosts.arr
-                    mediaIp
-                  ];
-                  path = [ "${lp.${app.name}.urlBase or "/${app.name}"}*" ];
-                }
+        ++ [ arrGate ]
+        ++ map (app: {
+          match = [
+            {
+              host = [
+                hosts.arr
+                mediaIp
               ];
-              handle = [
-                {
-                  handler = "reverse_proxy";
-                  upstreams = [ { dial = "127.0.0.1:${toString app.port}"; } ];
-                }
-              ];
-            })
-            [
-              {
-                name = "sonarr";
-                port = sonarrPort;
-              }
-              {
-                name = "radarr";
-                port = radarrPort;
-              }
-              {
-                name = "prowlarr";
-                port = prowlarrPort;
-              }
-              {
-                name = "bazarr";
-                port = bazarrPort;
-              }
-            ]
+              path = [ "${arrBase app.name}*" ];
+            }
+          ];
+          handle = [
+            {
+              handler = "reverse_proxy";
+              upstreams = [ { dial = "127.0.0.1:${toString app.port}"; } ];
+            }
+          ];
+        }) arrApps
         ++ [
           # radarr v2.3.5 strips base path from provider URL, producing bare /api/v3/* requests
           {
@@ -246,7 +295,7 @@ in
 
   services.caddy.settings.apps.http.servers.main.trusted_proxies = {
     source = "static";
-    ranges = [ "${topology.nodes.minz-vultr-nix-1.networks.edge.ip}/32" ];
+    ranges = [ "${edgeIp}/32" ];
   };
 
   networking.firewall.allowedTCPPorts = [
