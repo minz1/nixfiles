@@ -9,9 +9,9 @@ Anything not declared in this repo (Nix, tofu, repo scripts + just recipes) is t
 No code comments, including `shortcut:` markers. Rationale goes in commit messages and `docs/`.
 
 ## Commits
-- One cohesive topic per commit. The subject is `<scope>: <concrete change>` and says what changed.
-- No internal roadmap, wave, cluster or plan identifiers in subjects or bodies.
-- No `Co-Authored-By:` trailers.
+- One cohesive topic per commit. The subject is `<scope>: <concrete change>` (no parenthesized tags or codes in `<scope>`) and says what changed.
+- No internal roadmap (`OPS-n`, `SEC-n`, etc.), wave, batch, phase, round, cluster, section, or plan identifiers in subjects or bodies.
+- No `Co-Authored-By:` trailers. Enforced by `.githooks/commit-msg`.
 
 ## Commands
 - Dev shell: `nix develop` (tofu, aws, etc. only exist inside it).

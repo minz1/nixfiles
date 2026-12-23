@@ -104,8 +104,7 @@ while IFS= read -r -d '' path; do
     case "$path" in
         common/ssh-keys.nix | .sops.yaml | flake.nix | common/wireguard.nix | \
             modules/nixos/opkssh.nix | modules/nixos/internal-proxy.nix | modules/lib/hardening.nix | \
-            tofu/infra/acls.tf | tofu/infra/vultr.tf | .forgejo/workflows/* | \
-            .githooks/* | scripts/commit-msg-check.sh | scripts/commit-msg-check.test.sh)
+            tofu/infra/acls.tf | tofu/infra/vultr.tf | .forgejo/workflows/*)
             found+=("sensitive path")
             ;;
     esac

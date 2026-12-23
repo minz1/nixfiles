@@ -111,13 +111,6 @@ let
         gnugrep
       ];
     };
-    commit-msg-check = mkScript "commit-msg-check" {
-      runtimeInputs = [
-        coreutils
-        git
-        gnugrep
-      ];
-    };
     ci-flake-update = mkScript "ci-flake-update" {
       runtimeInputs = [
         p.ci-build

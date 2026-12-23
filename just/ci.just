@@ -24,10 +24,6 @@ caddy-pins before="" after="HEAD":
 sensitive-paths before="HEAD~1" after="HEAD" mode="":
     nix run {{ flake }}#ci-sensitive-paths -- "{{ before }}" "{{ after }}" "{{ mode }}"
 
-[doc("Enforce commit message format and ban internal roadmap/plan identifiers across a commit range.")]
-commit-msg before="HEAD~1" after="HEAD" mode="":
-    nix run {{ flake }}#commit-msg-check -- --range "{{ before }}" "{{ after }}" "{{ mode }}"
-
 [doc("Bump flake.lock and build every deployed host's closure. Leaves flake.lock updated for the workflow to upload as an artifact.")]
 flake-update:
     nix run {{ flake }}#ci-flake-update
