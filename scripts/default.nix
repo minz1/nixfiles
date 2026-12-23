@@ -87,6 +87,7 @@ let
     };
     ci-affected-hosts = mkScript "ci-affected-hosts" {
       runtimeInputs = [
+        curl
         findutils
         git
         jq

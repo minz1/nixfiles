@@ -1,8 +1,12 @@
 flake := justfile_directory()
 
-# Print the space-separated hosts whose system drvPath differs between `before` and `after`.
+[doc("Print the space-separated hosts whose system drvPath differs between the base commit and `after`.")]
 affected-hosts before after="HEAD":
     nix run {{ flake }}#ci-affected-hosts -- "{{ before }}" "{{ after }}"
+
+[doc("Print the resolved base commit and the affected hosts as base= and hosts= lines.")]
+affected-outputs before after="HEAD":
+    nix run {{ flake }}#ci-affected-hosts -- --outputs "{{ before }}" "{{ after }}"
 
 [doc("Build the given hosts' closures and record which of them failed.")]
 build *hosts:

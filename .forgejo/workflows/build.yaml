@@ -21,9 +21,15 @@ jobs:
 
       - name: Detect affected hosts
         id: affected
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          CI_BRANCH: ${{ github.ref_name }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          hosts=$(nix develop --no-update-lock-file --command just ci affected-hosts "${{ github.event.before }}" "${{ github.sha }}")
-          echo "hosts=$hosts" >> "$GITHUB_OUTPUT"
+          outputs=$(nix develop --no-update-lock-file --command just ci affected-outputs "$BEFORE" "$GITHUB_SHA")
+          echo "$outputs" >> "$GITHUB_OUTPUT"
 
       - name: Build
         if: steps.affected.outputs.hosts != ''
@@ -32,7 +38,7 @@ jobs:
 
       - name: Check caddy plugin pins
         run: |
-          nix develop --no-update-lock-file --command just ci caddy-pins "${{ github.event.before }}" "${{ github.sha }}"
+          nix develop --no-update-lock-file --command just ci caddy-pins "${{ steps.affected.outputs.base }}" "${{ github.sha }}"
 
       - name: Report build failures
         if: steps.affected.outputs.hosts != ''
