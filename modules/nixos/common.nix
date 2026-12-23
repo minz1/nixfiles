@@ -15,6 +15,11 @@ let
     )
   );
   pkiPort = topology.services.step-ca.port;
+  incusHosts = lib.attrNames (lib.filterAttrs (_: n: n.kind == "incus-host") topology.nodes);
+  acmeValidatorIps = map (fleet.addressOf config.networking.hostName) (
+    [ topology.services.step-ca.host ]
+    ++ lib.optionals (!(me.networks or { }) ? incus_bridge) incusHosts
+  );
   allHostIps = lib.mapAttrsToList (_: net: net.ip) (
     lib.filterAttrs (
       name: _:
@@ -60,7 +65,14 @@ in
   users.groups.caddy = { };
 
   # NixOS ACME module doesn't auto-open the listenHTTP port; add it here.
-  networking.firewall.allowedTCPPorts = [ 80 ];
+  networking.firewall.extraInputRules = lib.mkIf (config.networking.firewall.backend == "nftables") ''
+    ip saddr { ${lib.concatStringsSep ", " acmeValidatorIps} } tcp dport 80 accept
+  '';
+  networking.firewall.extraCommands = lib.mkIf (config.networking.firewall.backend == "iptables") (
+    lib.concatMapStrings (ip: ''
+      iptables -A nixos-fw -s ${ip} -p tcp --dport 80 -j nixos-fw-accept
+    '') acmeValidatorIps
+  );
 
   services.openssh = {
     enable = true;

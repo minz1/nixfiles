@@ -4,6 +4,7 @@
   lib,
   hostName,
   topology,
+  fleet,
   node,
   ...
 }:
@@ -55,6 +56,39 @@ let
     };
     minz-game-0.hourly = 6;
   };
+  mgmtIp = name: topology.nodes.${name}.networks.mgmt.ip;
+  guestEndpoint =
+    service:
+    let
+      s = topology.services.${service};
+    in
+    "${topology.nodes.${s.host}.networks.incus_bridge.ip} . ${toString s.port}";
+  vpsNames = lib.attrNames (lib.filterAttrs (_: n: n.kind == "vps") topology.nodes);
+  fleetClientServices = [
+    "step-ca"
+    "loki"
+    "attic"
+    "authentik-oidc"
+  ];
+  edgeProxiedServices = [
+    "authentik"
+    "grafana"
+    "metrics-write"
+    "media-caddy"
+    "services-caddy"
+    "git"
+    "git-ssh"
+    "minecraft"
+  ];
+  vpsForwardAccept =
+    name:
+    let
+      allowed =
+        fleetClientServices ++ lib.optionals (topology.nodes.${name}.networks ? edge) edgeProxiedServices;
+    in
+    "ip saddr ${mgmtIp name} ip daddr . tcp dport { ${
+      lib.concatMapStringsSep ", " guestEndpoint allowed
+    } } accept";
 in
 {
   imports = [
@@ -168,6 +202,21 @@ in
   ];
 
   networking.nftables.enable = true;
+  networking.nftables.tables.wg-incus-audit = {
+    family = "inet";
+    content = ''
+      chain forward {
+        type filter hook forward priority filter - 5; policy accept;
+        iifname "${topology.networks.mgmt.interface}" oifname "${incusNetwork.interface}" ct state new jump new_from_wg
+      }
+      chain new_from_wg {
+        ip saddr { ${lib.concatMapStringsSep ", " mgmtIp (fleet.withRole "admin-client")} } accept
+        ${lib.concatMapStringsSep "\n" vpsForwardAccept vpsNames}
+        counter
+        limit rate 5/second burst 50 packets log prefix "wg0-incus-unlisted "
+      }
+    '';
+  };
   networking.firewall.trustedInterfaces = [ incusNetwork.interface ];
   homelab.wireguard.fleetTCPPorts = [
     22

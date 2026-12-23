@@ -14,6 +14,7 @@ locals {
   edge_subnet         = var.fleet.networks.edge.subnet
   authentik_ip        = local.all_nodes[var.fleet.services.authentik.host].networks.incus_bridge.ip
   services_ip         = local.all_nodes[var.fleet.services["services-caddy"].host].networks.incus_bridge.ip
+  pki_ip              = local.all_nodes[var.fleet.services["step-ca"].host].networks.incus_bridge.ip
   admin_ips           = join(",", [for v in values(local.all_nodes) : v.networks.mgmt.ip if contains(v.roles, "admin-client")])
   ports               = { for k, v in var.fleet.services : k => tostring(v.port) }
   edge_public_ip      = split(":", local.all_nodes["minz-vultr-nix-1"].networks.edge.endpoint)[0]
@@ -29,6 +30,7 @@ locals {
     },
     {
       action           = "allow"
+      source           = "${local.pki_ip}/32"
       destination_port = "80"
       protocol         = "tcp"
       description      = "ACME HTTP-01 challenge"
