@@ -274,7 +274,7 @@ in
         kind = "incus-container";
         incus = {
           cpus = 1;
-          memory_gib = 12;
+          memory_gib = 7;
           root_gib = 10;
         };
         networks.incus_bridge.ip = "10.10.0.9";
@@ -489,12 +489,12 @@ in
     {
       name = "guest memory sum over overcommit";
       args = with' {
-        topology.nodes.guest.incus.memory_gib = 10;
+        topology.nodes.guest.incus.memory_gib = 8;
         topology.nodes.box = {
           kind = "incus-container";
           incus = {
             cpus = 1;
-            memory_gib = 12;
+            memory_gib = 8;
             root_gib = 10;
           };
           networks.incus_bridge.ip = "10.10.0.9";

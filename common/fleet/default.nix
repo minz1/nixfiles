@@ -173,7 +173,7 @@ let
       let
         mem = incusHost.memory;
         sum = lib.foldl' (acc: n: acc + n.incus.memory_gib) 0 guests;
-        cap = mem.total_gib * mem.overcommit;
+        cap = (mem.total_gib - mem.reserve_gib) * mem.overcommit;
       in
       lib.optional (sum > cap)
         "guest memory ${toString sum} GiB exceeds ${incusHost.name}'s overcommit cap ${builtins.toJSON cap} GiB"
