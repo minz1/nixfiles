@@ -17,6 +17,7 @@ let
       ];
   criticalRe = lib.concatStringsSep "|" criticalInstances;
   homeNixInstance = "${fleet.addressOf topology.services.loki.host "minz-home-nix-0"}:${toString topology.hostPorts.node-exporter}";
+  vultrHubInstance = "${fleet.addressOf topology.services.loki.host "minz-vultr-nix-0"}:${toString topology.hostPorts.node-exporter}";
   # internet names only: home.arpa and reverse/local zones are LAN noise (Ruckus AP lookups)
   nxdomainSelector = ''{job="adguard-querylog"} | json | Rcode="3" | QH=~".+\\..+" | QH!~".+\\.(home\\.arpa|in-addr\\.arpa|ip6\\.arpa|local|lan|invalid|internal)"'';
   nodeTargets =
@@ -332,6 +333,26 @@ in
               evaluatorParams = [ 90 ];
               for = "30m";
               summary = "{{ $labels.instance }} books volume above 90% — grow minz-media-0-books or prune the library";
+            })
+            (mkThresholdRule {
+              uid = "disk-rustfs";
+              title = "RustFS volume low on space";
+              expr = ''100 - (node_filesystem_avail_bytes{job="node", instance="${vultrHubInstance}", mountpoint="/var/lib/rustfs"} / node_filesystem_size_bytes{job="node", instance="${vultrHubInstance}", mountpoint="/var/lib/rustfs"} * 100)'';
+              evaluatorType = "gt";
+              evaluatorParams = [ 80 ];
+              for = "15m";
+              severity = "critical";
+              summary = "{{ $labels.instance }} RustFS volume has under 20% free — backups and tofu state writes fail when it fills; grow minz-storage-0 or prune backups";
+            })
+            (mkThresholdRule {
+              uid = "disk-rustfs-missing";
+              title = "RustFS volume not mounted";
+              expr = ''up{job="node", instance="${vultrHubInstance}"} == 1 unless on (instance) (node_filesystem_size_bytes{job="node", instance="${vultrHubInstance}", mountpoint="/var/lib/rustfs"} > 0)'';
+              evaluatorType = "gt";
+              evaluatorParams = [ 0 ];
+              for = "5m";
+              severity = "critical";
+              summary = "{{ $labels.instance }} /var/lib/rustfs is missing from node_exporter while the host is up — RustFS block volume may be unmounted";
             })
             (mkLogCountRule {
               uid = "oom-kill";
