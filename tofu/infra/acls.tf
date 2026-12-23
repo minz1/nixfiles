@@ -75,15 +75,6 @@ locals {
     },
   ]
 
-  auth_egress = {
-    action           = "allow"
-    destination      = "${local.edge_public_ip}/32"
-    destination_port = "443"
-    protocol         = "tcp"
-    description      = "opkssh token checks against auth.minz1.com through the edge"
-    state            = "enabled"
-  }
-
   vm_acl_map = merge({
     "minz-pki-0"       = incus_network_acl.pki.name
     "minz-obs-0"       = incus_network_acl.obs.name
@@ -161,7 +152,7 @@ locals {
 
 resource "incus_network_acl" "pki" {
   name        = "pki"
-  description = "minz-pki-0: bridge-internal egress + HTTP-01 to WG hosts + HTTPS to the edge"
+  description = "minz-pki-0: bridge-internal egress + HTTP-01 to WG hosts"
 
   ingress = concat(local.common_ingress, [
     {
@@ -182,7 +173,6 @@ resource "incus_network_acl" "pki" {
       description      = "HTTP-01 ACME validation to WG hosts"
       state            = "enabled"
     },
-    local.auth_egress,
     {
       action           = "allow"
       destination      = local.mgmt_subnet
@@ -392,7 +382,7 @@ resource "incus_network_acl" "runner" {
 
 resource "incus_network_acl" "attic" {
   name        = "attic"
-  description = "minz-attic-0: HTTPS cache ingress, bridge-internal egress + HTTPS to the edge"
+  description = "minz-attic-0: HTTPS cache ingress, bridge-internal egress"
 
   ingress = concat(local.common_ingress, [
     {
@@ -404,9 +394,7 @@ resource "incus_network_acl" "attic" {
     },
   ])
 
-  egress = concat(local.common_egress, [
-    local.auth_egress,
-  ])
+  egress = local.common_egress
 }
 
 # authentik-0: serves HTTPS (OIDC/forward-auth) and LDAPS; sends SMTP via Resend.
@@ -531,14 +519,6 @@ resource "incus_network_acl" "forgejo" {
       destination_port = local.ports.attic
       protocol         = "tcp"
       description      = "Nix substituter (Attic)"
-      state            = "enabled"
-    },
-    {
-      action           = "allow"
-      destination      = "${local.edge_public_ip}/32"
-      destination_port = "443"
-      protocol         = "tcp"
-      description      = "OIDC to auth.minz1.com through the edge"
       state            = "enabled"
     },
     {
