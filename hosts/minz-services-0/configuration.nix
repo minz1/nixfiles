@@ -101,6 +101,8 @@ in
     environmentFile = config.sops.templates."ntfy-env".path;
   };
 
+  homelab.health.probes.ntfy.url = "http://localhost:${toString ntfyPort}/v1/health";
+
   homelab.internalProxy.servers.services = {
     port = caddyHttpsPort;
     # ntfy clients don't present one; the admin route below requires it

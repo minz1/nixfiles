@@ -243,6 +243,12 @@ in
     };
   };
 
+  homelab.health.probes = {
+    grafana.url = "http://127.0.0.1:${toString grafanaPort}/api/health";
+    victoriametrics.url = "http://127.0.0.1:${toString victoriaPort}/health";
+    loki.url = "http://127.0.0.1:${toString lokiPort}/ready";
+  };
+
   homelab.internalProxy.servers = {
     grafana = {
       port = grafanaHttpsPort;

@@ -14,6 +14,7 @@ let
   lokiUrl = "https://${loki.ip}:${toString loki.port}/loki/api/v1/push";
   certName = "${config.networking.hostName}.internal";
   certDir = "/var/lib/acme/${certName}";
+  textfileDir = "/run/prometheus-node-exporter-textfile";
   scrapedViaMgmt =
     fleet.addressOf topology.services.loki.host config.networking.hostName
     == (node.networks.mgmt.ip or null);
@@ -43,7 +44,16 @@ in
         # scoped to bound cardinality; restic-backups-*.timer carve-out for staleness alerting
         "--collector.systemd"
         "--collector.systemd.unit-include=(.+\\.service|restic-backups-.+\\.timer)"
-      ];
+      ]
+      ++ lib.optional (
+        !config.homelab.agentHeartbeat.enable
+      ) "--collector.textfile.directory=${textfileDir}";
+    };
+
+    systemd.tmpfiles.settings."10-node-exporter-textfile".${textfileDir}.d = {
+      mode = lib.mkDefault "0755";
+      user = lib.mkDefault "root";
+      group = lib.mkDefault "root";
     };
 
     # upstream's default hardening lacks AF_UNIX, silently breaking the systemd collector's dbus dial

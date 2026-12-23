@@ -103,6 +103,8 @@ in
     };
   };
 
+  homelab.health.probes.rustfs.tcpPort = topology.services.rustfs.port;
+
   networking.nftables.enable = true;
   homelab.wireguard.fleetTCPPorts = [
     topology.services.rustfs.port

@@ -225,6 +225,7 @@ in
           bash ci-affected-hosts.test.sh
           bash decypharr-metrics.test.sh
           bash deploy-phased.test.sh
+          bash fleet-health.test.sh
           bash secrets-copy.test.sh
           bash router/adguard-querylog.test.sh
           bash smart-metrics.test.sh
@@ -372,7 +373,7 @@ in
 
     shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
       cd ${./.}
-      shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh decypharr-metrics.sh smart-metrics.sh
+      shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh
       cd router
       shellcheck -s sh adguard-querylog
       shellcheck -x ./*.sh

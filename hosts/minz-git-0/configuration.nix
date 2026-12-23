@@ -119,6 +119,8 @@ in
 
   systemd.services.forgejo.preStart = lib.mkAfter (lib.getExe bootstrap);
 
+  homelab.health.probes.forgejo.url = "http://127.0.0.1:${toString forgejoPort}/api/healthz";
+
   homelab.internalProxy.servers.forgejo = {
     port = endpoints.git.port;
     clientAuth = "require";

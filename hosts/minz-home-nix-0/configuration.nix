@@ -99,10 +99,6 @@ in
   };
   systemd.tmpfiles.rules = [
     "w /sys/module/zfs/parameters/zfs_dirty_data_max - - - - ${zfsDirtyDataMax}"
-    "d ${textfileDir} 0755 root root -"
-  ];
-  services.prometheus.exporters.node.extraFlags = [
-    "--collector.textfile.directory=${textfileDir}"
   ];
   systemd.services.smart-metrics = {
     description = "Export SMART health to the node exporter textfile collector";

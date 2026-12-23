@@ -81,10 +81,10 @@ in
     mode = "0400";
   };
 
-  systemd.tmpfiles.rules = [ "d ${textfileDir} 0755 decypharr decypharr -" ];
-  services.prometheus.exporters.node.extraFlags = [
-    "--collector.textfile.directory=${textfileDir}"
-  ];
+  systemd.tmpfiles.settings."10-node-exporter-textfile".${textfileDir}.d = {
+    mode = "0775";
+    user = "decypharr";
+  };
 
   systemd.services.decypharr-metrics = {
     description = "Export decypharr API numbers to the node exporter textfile collector";

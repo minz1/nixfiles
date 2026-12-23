@@ -24,6 +24,7 @@ in
     ./observability-agent.nix
     ./agent-heartbeat.nix
     ./backups.nix
+    ./health.nix
     ./binary-cache.nix
     ./internal-proxy.nix
     ../../common/wireguard.nix

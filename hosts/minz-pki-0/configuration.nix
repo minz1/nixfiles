@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  node,
   topology,
   ...
 }:
@@ -67,6 +68,11 @@ in
   };
 
   networking.firewall.allowedTCPPorts = [ stepCaPort ];
+
+  homelab.health.probes.step-ca = {
+    url = "https://${node.networks.incus_bridge.ip}:${toString stepCaPort}/health";
+    caFile = "/etc/ssl/internal-ca.crt";
+  };
 
   # badger isn't safe to snapshot hot, so stop/restart step-ca around the backup.
   homelab.backups.targets.step-ca-db = {

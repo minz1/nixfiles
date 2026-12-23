@@ -340,6 +340,15 @@ in
               summary = "{{ $labels.name }} failed on {{ $labels.instance }}";
             })
             (mkThresholdRule {
+              uid = "fleet-health-probe-failed";
+              title = "Local service health probe failed";
+              expr = "homelab_health_probe_ok";
+              evaluatorType = "lt";
+              evaluatorParams = [ 1 ];
+              for = "5m";
+              summary = "{{ $labels.instance }} local health probe {{ $labels.probe }} is failing";
+            })
+            (mkThresholdRule {
               uid = "acme-renewal-failed";
               title = "ACME cert renewal failing";
               # activating: Restart=on-failure parks a failing renewal in auto-restart, never "failed"

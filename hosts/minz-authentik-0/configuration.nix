@@ -92,6 +92,8 @@ in
     environmentFile = config.sops.templates.authentik-ldap-env.path;
   };
 
+  homelab.health.probes.authentik.url = "http://127.0.0.1:${toString authentikPort}/-/health/live/";
+
   homelab.internalProxy.servers.authentik = {
     port = authentikHttpsPort;
     clientAuth = "require";

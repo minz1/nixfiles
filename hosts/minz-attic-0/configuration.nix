@@ -63,6 +63,11 @@ in
     ];
   };
 
+  homelab.health.probes.atticd = {
+    url = "https://${atticIp}/homelab/nix-cache-info";
+    caFile = "/etc/ssl/internal-ca.crt";
+  };
+
   networking.firewall.allowedTCPPorts = [
     caddyHttpsPort
   ];

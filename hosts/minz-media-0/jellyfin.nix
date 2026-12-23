@@ -10,6 +10,9 @@
 
   sops.secrets.jellyfin_admin_password = { };
 
+  homelab.health.probes.jellyfin.url =
+    "http://127.0.0.1:${toString topology.contracts.localPorts.minz-media-0.jellyfin.port}/health";
+
   hardware.graphics.enable = true;
   hardware.graphics.extraPackages = with pkgs; [
     intel-media-driver
