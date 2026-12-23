@@ -10,15 +10,6 @@ resource "incus_storage_volume" "persist" {
   }
 }
 
-resource "incus_storage_volume" "media_cache" {
-  name = "minz-media-0-cache"
-  pool = "default"
-
-  config = {
-    size = "100GiB"
-  }
-}
-
 resource "incus_storage_volume" "media_books" {
   name = "minz-media-0-books"
   pool = "default"
