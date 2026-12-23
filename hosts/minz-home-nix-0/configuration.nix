@@ -23,6 +23,24 @@ let
   routerSyslogPort = 1514; # unprivileged; DynamicUser Alloy lacks CAP_NET_BIND_SERVICE
   certDir = "/var/lib/acme/${hostName}.internal";
   routerIp = "192.168.0.1";
+  zfsDirtyDataMax = "536870912";
+  sanoidOverrides = {
+    minz-attic-0 = {
+      hourly = 0;
+      daily = 0;
+      autosnap = false;
+      autoprune = true;
+    };
+    minz-obs-0 = {
+      hourly = 6;
+      daily = 2;
+    };
+    minz-unifi-0 = {
+      hourly = 12;
+      daily = 3;
+    };
+    minz-game-0.hourly = 6;
+  };
 in
 {
   imports = [
@@ -47,7 +65,7 @@ in
     "vfio_iommu_type1"
   ];
   boot.extraModprobeConfig = ''
-    options zfs zfs_arc_max=2147483648
+    options zfs zfs_arc_max=2147483648 zfs_dirty_data_max=${zfsDirtyDataMax}
     softdep i915 pre: vfio-pci
     softdep xe pre: vfio-pci
   '';
@@ -55,15 +73,25 @@ in
     enable = true;
     interval = "monthly";
   };
+  services.zfs.trim = {
+    enable = true;
+    interval = "weekly";
+  };
+  systemd.tmpfiles.rules = [
+    "w /sys/module/zfs/parameters/zfs_dirty_data_max - - - - ${zfsDirtyDataMax}"
+  ];
   services.sanoid = {
     enable = true;
     datasets = lib.mapAttrs' (
       name: _:
-      lib.nameValuePair "incus/pool/custom/default_${name}-persist" {
-        hourly = 24;
-        daily = 7;
-        monthly = 0;
-      }
+      lib.nameValuePair "incus/pool/custom/default_${name}-persist" (
+        {
+          hourly = 24;
+          daily = 7;
+          monthly = 0;
+        }
+        // (sanoidOverrides.${name} or { })
+      )
     ) (lib.filterAttrs (name: n: n.kind == "incus-vm" && name != "minz-runner-0") topology.nodes);
   };
   systemd.services.sanoid.serviceConfig = {
@@ -176,7 +204,7 @@ in
     type = "zpool";
     options = {
       ashift = "12";
-      autotrim = "on";
+      autotrim = "off";
     };
     rootFsOptions = {
       compression = "lz4";
