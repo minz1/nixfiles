@@ -43,6 +43,15 @@ let
     "https://git.minz1.com"
   ];
 
+  edgePublicIp = lib.head (
+    lib.splitString ":" topology.nodes.minz-vultr-nix-1.networks.edge.endpoint
+  );
+  blackboxHosts = pkgs.writeText "blackbox-hosts" ''
+    127.0.0.1 localhost
+    ::1 localhost
+    ${edgePublicIp} ${ph.auth}
+  '';
+
   blackboxConfig = pkgs.writeText "blackbox.yml" (
     builtins.toJSON {
       modules.http_2xx.prober = "http";
@@ -322,7 +331,13 @@ in
     configFile = blackboxConfig;
   };
   # umask = null: upstream's own module already sets UMask 0077, conflicts if both set it
-  systemd.services.prometheus-blackbox-exporter.serviceConfig = mkHardened { umask = null; };
+  systemd.services.prometheus-blackbox-exporter = {
+    environment.GODEBUG = "netdns=go";
+    restartTriggers = [ config.environment.etc.hosts.source ];
+    serviceConfig = mkHardened { umask = null; } // {
+      BindReadOnlyPaths = [ "${blackboxHosts}:/etc/hosts" ];
+    };
+  };
 
   sops.secrets."adguard_exporter_env".restartUnits = [
     "adguard-exporter.service"

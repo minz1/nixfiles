@@ -424,6 +424,14 @@ resource "incus_network_acl" "authentik" {
     },
     {
       action           = "allow"
+      source           = join(",", [local.incus_bridge_subnet, local.mgmt_subnet, local.edge_subnet])
+      destination_port = local.ports["authentik-oidc"]
+      protocol         = "tcp"
+      description      = "OIDC backchannel for fleet hosts"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
       destination_port = local.ports["authentik-ldaps"]
       protocol         = "tcp"
       description      = "Authentik LDAPS"
@@ -531,6 +539,14 @@ resource "incus_network_acl" "forgejo" {
       destination_port = "443"
       protocol         = "tcp"
       description      = "OIDC to auth.minz1.com through the edge"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "${local.authentik_ip}/32"
+      destination_port = local.ports["authentik-oidc"]
+      protocol         = "tcp"
+      description      = "OIDC and opkssh to minz-authentik-0 over incusbr0"
       state            = "enabled"
     },
     {

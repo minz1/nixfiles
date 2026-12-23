@@ -179,6 +179,8 @@ in
   };
 
   systemd.services.audiobookshelf = {
+    environment.NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-bundle.crt";
+    restartTriggers = [ config.environment.etc."ssl/certs/ca-bundle.crt".source ];
     requires = [ "books-volume-ready.service" ];
     after = [ "books-volume-ready.service" ];
     serviceConfig =
@@ -236,6 +238,7 @@ in
         "/var/lib/bindery:/config"
         "/data/books:/data/books"
         "/data/downloads/bindery:/data/downloads/bindery"
+        "${config.environment.etc."ssl/certs/ca-bundle.crt".source}:/etc/ssl/certs/ca-certificates.crt:ro"
       ];
       environments = {
         BINDERY_OIDC_DEFAULT_ROLE = "requester";

@@ -16,6 +16,23 @@ let
     lib.attrValues topology.nodes
   );
   authentikHttpsPort = topology.services.authentik.port;
+  oidcPort = topology.services.authentik-oidc.port;
+  oidcBackchannelApps =
+    (map (app: topology.contracts.oidc.${app}.clientId) [
+      "opkssh"
+      "audiobookshelf"
+      "bindery"
+    ])
+    ++ [ "forgejo" ];
+  oidcBackchannelPaths =
+    lib.concatMap (slug: [
+      "/application/o/${slug}/.well-known/openid-configuration"
+      "/application/o/${slug}/jwks/"
+    ]) oidcBackchannelApps
+    ++ [
+      "/application/o/token/"
+      "/application/o/userinfo/"
+    ];
   ldapPort = 3389;
   ldapTlsPort = topology.services.authentik-ldaps.port;
   # +1: Caddy owns the external ports; outpost listeners must not conflict
@@ -113,6 +130,47 @@ in
     ];
   };
 
+  security.acme.certs."minz-authentik-0.internal" = {
+    extraDomainNames = [ topology.contracts.publicHosts.auth ];
+    extraLegoFlags = [ "--enable-cn" ];
+  };
+
+  homelab.internalProxy.servers.authentik-oidc = {
+    port = oidcPort;
+    clientAuth = "none";
+    handshakeSources = [
+      topology.networks.incus_bridge.subnet
+      topology.networks.mgmt.subnet
+      topology.networks.edge.subnet
+    ];
+    routes = [
+      {
+        match = [
+          {
+            host = [ topology.contracts.publicHosts.auth ];
+            expression = "{http.request.uri.path} in ${builtins.toJSON oidcBackchannelPaths}";
+          }
+        ];
+        handle = [
+          {
+            handler = "reverse_proxy";
+            upstreams = [ { dial = "localhost:${toString authentikPort}"; } ];
+            headers.request.set."Host" = [ "{http.request.host}" ];
+          }
+        ];
+        terminal = true;
+      }
+      {
+        handle = [
+          {
+            handler = "static_response";
+            status_code = 404;
+          }
+        ];
+      }
+    ];
+  };
+
   services.caddy = {
     enable = true;
     package = pkgs.caddy.withPlugins {
@@ -156,6 +214,7 @@ in
 
   networking.firewall.allowedTCPPorts = [
     authentikHttpsPort
+    oidcPort
     ldapTlsPort
   ];
 

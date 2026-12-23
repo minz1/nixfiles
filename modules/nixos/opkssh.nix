@@ -1,5 +1,6 @@
 {
   config,
+  endpoints,
   lib,
   pkgs,
   topology,
@@ -16,6 +17,8 @@ let
   opksshStamp = "${opksshDir}/.source";
 in
 {
+  networking.extraHosts = "${endpoints.authentik-oidc.ip}  ${publicHosts.auth}\n";
+
   services.opkssh = {
     enable = true;
     providers.authentik = {

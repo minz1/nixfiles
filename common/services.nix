@@ -10,6 +10,10 @@ with config.nodes;
       host = minz-authentik-0.name;
       port = 9443;
     };
+    authentik-oidc = {
+      host = minz-authentik-0.name;
+      port = 443;
+    };
     grafana = {
       host = minz-obs-0.name;
       port = 3443;
