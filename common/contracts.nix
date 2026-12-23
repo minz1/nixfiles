@@ -49,6 +49,10 @@ in
     seerrIngestPath = "/ingest/seerr";
     sonarrIngestPath = "/ingest/sonarr";
     bazarrIngestPath = "/ingest/bazarr";
+    pki = {
+      certLifetimeHours = 168;
+      validMinDays = 6;
+    };
     localPorts.minz-media-0 = {
       sonarr = {
         port = 8989;

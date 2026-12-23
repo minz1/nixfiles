@@ -347,7 +347,7 @@ in
               evaluatorType = "gt";
               evaluatorParams = [ 0 ];
               for = "30m";
-              summary = "{{ $labels.name }} failed on {{ $labels.instance }} — internal certs are 168h, pki-0 may be unreachable";
+              summary = "{{ $labels.name }} failed on {{ $labels.instance }} — internal certs are ${toString topology.contracts.pki.certLifetimeHours}h, pki-0 may be unreachable";
             })
             (mkThresholdRule {
               uid = "agent-loop-stalled";

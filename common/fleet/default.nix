@@ -27,6 +27,7 @@ let
     }).config;
 
   nodeList = attrValues cfg.nodes;
+  inherit (cfg.contracts) pki;
   localPorts = concatMap (
     h:
     mapAttrsToList (n: v: {
@@ -165,6 +166,15 @@ let
     ++ map (pci: "multiple running guests claim GPU ${pci}") (
       dupes (filter (g: g != null) (map (n: n.incus.gpu) guests))
     )
+    ++ lib.optional (
+      pki.certLifetimeHours <= 0
+    ) "contracts.pki: certLifetimeHours ${toString pki.certLifetimeHours} must be positive"
+    ++ lib.optional (
+      pki.validMinDays <= 0
+    ) "contracts.pki: validMinDays ${toString pki.validMinDays} must be positive"
+    ++
+      lib.optional (pki.validMinDays * 24 >= pki.certLifetimeHours)
+        "contracts.pki: validMinDays ${toString pki.validMinDays} is not shorter than certLifetimeHours ${toString pki.certLifetimeHours}, so every check would renew"
     ++ lib.optional (
       filter (n: lib.elem "admin-client" n.roles) nodeList == [ ]
     ) "no node has role admin-client"

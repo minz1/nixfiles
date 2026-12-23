@@ -187,6 +187,19 @@ let
     };
   };
 
+  pki = types.submodule {
+    options = {
+      certLifetimeHours = mkOption {
+        type = types.int;
+        description = "Lifetime in hours of the certificates step-ca issues over ACME.";
+      };
+      validMinDays = mkOption {
+        type = types.int;
+        description = "Hosts renew their internal certificate once fewer than this many days remain.";
+      };
+    };
+  };
+
   contracts = types.submodule {
     options = {
       publicHosts = mkOption {
@@ -201,6 +214,7 @@ let
       seerrIngestPath = mkOption { type = types.str; };
       sonarrIngestPath = mkOption { type = types.str; };
       bazarrIngestPath = mkOption { type = types.str; };
+      pki = mkOption { type = pki; };
       localPorts = mkOption {
         type = types.attrsOf (types.attrsOf localPort);
         default = { };

@@ -7,6 +7,8 @@
 
 let
   stepCaPort = topology.services.step-ca.port;
+  caSettings = builtins.fromJSON (builtins.readFile ./ca.json);
+  certLifetime = "${toString topology.contracts.pki.certLifetimeHours}h";
 in
 {
   system.stateVersion = "25.11";
@@ -36,7 +38,7 @@ in
     enable = true;
     address = "0.0.0.0";
     port = stepCaPort;
-    settings = (builtins.fromJSON (builtins.readFile ./ca.json)) // {
+    settings = caSettings // {
       root = "/etc/step-ca/certs/root_ca.crt";
       crt = "/etc/step-ca/certs/intermediate_ca.crt";
       key = config.sops.secrets.step_ca_intermediate_key.path;
@@ -44,6 +46,21 @@ in
         type = "badgerv2";
         dataSource = "/var/lib/step-ca/db";
         badgerFileLoadingMode = "";
+      };
+      authority = caSettings.authority // {
+        provisioners = map (
+          p:
+          if p.type == "ACME" then
+            p
+            // {
+              claims = {
+                defaultTLSCertDuration = certLifetime;
+                maxTLSCertDuration = certLifetime;
+              };
+            }
+          else
+            p
+        ) caSettings.authority.provisioners;
       };
     };
     intermediatePasswordFile = config.sops.secrets.step_ca_password.path;

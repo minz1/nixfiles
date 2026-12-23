@@ -37,7 +37,7 @@ in
     group = "caddy";
     reloadServices = lib.optional config.services.caddy.enable "caddy.service";
     extraDomainNames = allHostIps;
-    validMinDays = 6;
+    validMinDays = topology.contracts.pki.validMinDays;
   };
 
   # renew ~daily (6 of 7 days left) without upstream's 24h jitter; retry failed orders

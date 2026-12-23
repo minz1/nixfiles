@@ -118,11 +118,16 @@ let
       seerrIngestPath = "/i";
       sonarrIngestPath = "/s";
       bazarrIngestPath = "/b";
+      pki = {
+        certLifetimeHours = 168;
+        validMinDays = 6;
+      };
     };
   };
 
   f = mkFleet base;
   withLocal = local: lib.recursiveUpdate base { contracts.contracts.localPorts = local; };
+  withPki = pki: lib.recursiveUpdate base { contracts.contracts = { inherit pki; }; };
   evaluates = args: (builtins.tryEval (builtins.deepSeq (mkFleet args) true)).success;
   with' = patch: lib.recursiveUpdate base patch;
   withServices = extra: {
@@ -252,6 +257,13 @@ in
         urlBase = null;
       };
     };
+    testPkiContract = {
+      expr = f.contracts.pki;
+      expected = {
+        certLifetimeHours = 168;
+        validMinDays = 6;
+      };
+    };
     testDefaults = {
       expr = {
         inherit (f.nodes.edgevps.networks.mgmt) endpoint extraAllowedIPs;
@@ -265,6 +277,9 @@ in
 
   positive =
     evaluates base
+    && evaluates (withPki {
+      certLifetimeHours = 145;
+    })
     && evaluates (with' {
       topology.nodes.guest.incus.memory_gib = 12;
     })
@@ -527,6 +542,26 @@ in
           y.port = 8080;
         };
       };
+    }
+    {
+      name = "zero certificate lifetime";
+      args = withPki { certLifetimeHours = 0; };
+    }
+    {
+      name = "zero renewal threshold";
+      args = withPki { validMinDays = 0; };
+    }
+    {
+      name = "negative renewal threshold";
+      args = withPki { validMinDays = -1; };
+    }
+    {
+      name = "renewal threshold equal to the certificate lifetime";
+      args = withPki { certLifetimeHours = 144; };
+    }
+    {
+      name = "renewal threshold over the certificate lifetime";
+      args = withPki { validMinDays = 8; };
     }
     {
       name = "non-/24 subnet";
