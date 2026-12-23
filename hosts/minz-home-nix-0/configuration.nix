@@ -95,6 +95,7 @@ in
     ./hardware-configuration.nix
     ../../modules/nixos/secureboot.nix
     ./desktop-link.nix
+    ./decypharr-cache.nix
   ];
 
   system.stateVersion = "25.11";

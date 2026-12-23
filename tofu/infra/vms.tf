@@ -153,8 +153,7 @@ resource "incus_instance" "container" {
       name = "cache"
       type = "disk"
       properties = {
-        source = incus_storage_volume.media_cache.name
-        pool   = "default"
+        source = "/mnt/decypharr-cache/data"
         path   = "/var/cache/decypharr"
       }
     }
