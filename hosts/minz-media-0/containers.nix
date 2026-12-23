@@ -6,6 +6,7 @@
 }:
 
 let
+  pins = import ../../common/pins.nix;
   lp = topology.contracts.localPorts.minz-media-0;
   sonarrPort = lp.sonarr.port;
   radarrPort = lp.radarr.port;
@@ -60,7 +61,7 @@ in
         zilean-postgres = {
           rootlessConfig.uid = 902;
           containerConfig = {
-            image = "docker.io/library/postgres:18-alpine@sha256:1018733457011bf88d81db98cf43aac6d5150afc18787dbe204771fedf80ff95";
+            inherit (pins.images.zileanPostgres) image;
             pod = pods.zilean.ref;
             volumes = [ "${volumes.zilean-pg18.ref}:/var/lib/postgresql" ];
             environments = {
@@ -75,7 +76,7 @@ in
           rootlessConfig.uid = 902;
           containerConfig = {
             # No upstream release since 2025-04-21 (project looks dormant); pinned to what's been running rather than following an inactive :latest tag.
-            image = "ipromknight/zilean:latest@sha256:1b828ac0604235de7adb7757d11c88c1b3bb1a6319071b0c9d99325bc0f9d477";
+            inherit (pins.images.zilean) image;
             pod = pods.zilean.ref;
             volumes = [ "/var/lib/zilean:/app/data" ];
             # DMM moved hashlists to lists/<id>.txt (2026-09); Zilean can't read them, so serve the existing index only.
@@ -91,7 +92,7 @@ in
         flaresolverr = {
           rootlessConfig.uid = 902;
           containerConfig = {
-            image = "ghcr.io/flaresolverr/flaresolverr:latest@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767";
+            inherit (pins.images.flaresolverr) image;
             publishPorts = [ "127.0.0.1:${toString lp.flaresolverr.port}:8191" ];
             environments.LOG_LEVEL = "info";
           };
@@ -100,7 +101,7 @@ in
         seadexerr = {
           rootlessConfig.uid = 902;
           containerConfig = {
-            image = "ghcr.io/ryder-c/seadexerr:v3.2.0@sha256:a4ae04b9eb29120d16a6adaf9520c810cd3d24e2fddcd72209ba24b2971d0483";
+            inherit (pins.images.seadexerr) image;
             publishPorts = [ "127.0.0.1:${toString lp.seadexerr.port}:2071" ];
             networks = [ "pasta:-T,${toString sonarrPort},-T,${toString radarrPort}" ];
             volumes = [
@@ -118,7 +119,7 @@ in
         comet = {
           rootlessConfig.uid = 902;
           containerConfig = {
-            image = "ghcr.io/g0ldyy/comet:latest@sha256:31a41fa64ed2e174fe0bae915a168a0c77ae4bca17b7efb8fa3a31d7c9f164ea";
+            inherit (pins.images.comet) image;
             publishPorts = [ "127.0.0.1:${toString lp.comet.port}:8000" ];
             volumes = [ "/var/lib/comet:/app/data" ];
             environments = {

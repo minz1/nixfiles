@@ -7,8 +7,8 @@ case "$#" in
     2)
         if before=$(git -C "$repo" rev-parse --verify --quiet "$1^{commit}") \
             && after=$(git -C "$repo" rev-parse --verify --quiet "$2^{commit}") \
-            && git -C "$repo" diff --quiet "$before" "$after" -- flake.lock; then
-            echo "flake.lock unchanged between $1 and $2; caddy pins not checked"
+            && git -C "$repo" diff --quiet "$before" "$after" -- flake.lock common/pins.nix; then
+            echo "flake.lock and common/pins.nix unchanged between $1 and $2; caddy pins not checked"
             exit 0
         fi
         ;;

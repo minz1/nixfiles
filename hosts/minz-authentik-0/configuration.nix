@@ -10,6 +10,7 @@
 }:
 
 let
+  pins = import ../../common/pins.nix;
   authentikPort = 9000;
   adminRanges = map (n: "${topology.nodes.${n}.networks.mgmt.ip}/32") (fleet.withRole "admin-client");
   edgeServer = lib.findFirst (n: (n.networks.edge.role or null) == "server") null (
@@ -177,10 +178,7 @@ in
 
   services.caddy = {
     enable = true;
-    package = pkgs.caddy.withPlugins {
-      plugins = [ "github.com/mholt/caddy-l4@v0.1.3" ];
-      hash = "sha256-twZqaTXvLUkywYEut5nYvFM3zoXa8AotXltz+gUZV30=";
-    };
+    package = pkgs.caddy.withPlugins pins.caddyBuilds.authentik;
 
     settings.apps = {
       # the edge Caddy sets X-Forwarded-For from the real peer; without this every public client is the edge's IP

@@ -6,6 +6,7 @@
 }:
 
 let
+  pins = import ../../common/pins.nix;
   runner = import ../../modules/lib/forgejo-runner.nix { inherit lib; };
   forgejoHost = "git.minz1.com";
 in
@@ -34,7 +35,7 @@ in
       enable = false;
       settings = {
         runner.labels = [
-          "nixos-latest:docker://ghcr.io/catthehacker/ubuntu:act-24.04@sha256:19619a010b204f44c5340bff7d39b68551109fe6a56a53f75201ea91e05d4270"
+          "nixos-latest:docker://${pins.images.actRunner.image}"
         ];
         server.connections.default = {
           url = "https://${forgejoHost}";

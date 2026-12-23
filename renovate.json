@@ -1,0 +1,132 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Repository config for a self-hosted Renovate bot on git.minz1.com. platform=forgejo, endpoint and tokens belong in the bot's global config, not here.",
+    "Nothing is ever automerged: Renovate only opens PRs and maintains the Dependency Dashboard.",
+    "Non-flake pins live in common/pins.nix. Renovate cannot compute Nix vendor hashes, so Caddy PRs need a hand-updated hash.",
+    "flake.lock: Renovate updates a single input only when flake.nix pins it by rev. No input does today, so flake.lock moves through lockFileMaintenance, which runs `nix flake update` for every input at once and waits for approval on the dashboard. The per-input rules below apply to rev-pinned inputs.",
+    "lockFileMaintenance stays scoped to nix: for terraform it would ignore allowedVersions and could move authentik past the server version."
+  ],
+  "extends": ["config:recommended"],
+  "enabledManagers": ["nix", "terraform", "custom.regex"],
+  "automerge": false,
+  "platformAutomerge": false,
+  "dependencyDashboard": { "enabled": true },
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "nixfiles:",
+  "nix": {
+    "enabled": true,
+    "lockFileMaintenance": {
+      "enabled": true,
+      "automerge": false,
+      "dependencyDashboardApproval": true,
+      "schedule": ["at any time"]
+    }
+  },
+  "terraform": {
+    "enabled": true,
+    "rangeStrategy": "update-lockfile"
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "OCI image tag@digest pins",
+      "managerFilePatterns": ["/^common/pins\\.nix$/"],
+      "matchStrings": [
+        "image = \"(?<depName>[^\"@]+):(?<currentValue>[\\w][\\w.-]*)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Caddy plugin Go module versions; module overrides the lookup name when the plugin is a package inside a module",
+      "managerFilePatterns": ["/^common/pins\\.nix$/"],
+      "matchStrings": [
+        "name = \"(?<depName>github\\.com/[^\"]+)\";\\s+(?:module = \"(?<packageName>[^\"]+)\";\\s+)?version = \"(?<currentValue>v[^\"]+)\";"
+      ],
+      "datasourceTemplate": "go"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Group flake inputs",
+      "matchManagers": ["nix"],
+      "groupName": "flake inputs"
+    },
+    {
+      "description": "lanzaboote changes the desktop boot chain: its own PR, opened by hand",
+      "matchManagers": ["nix"],
+      "matchDepNames": ["lanzaboote"],
+      "groupName": "lanzaboote",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "authentik-nix moves the authentik server: its own PR, opened by hand",
+      "matchManagers": ["nix"],
+      "matchDepNames": ["authentik-nix"],
+      "groupName": "authentik-nix",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Look up OpenTofu providers in the OpenTofu registry",
+      "matchDatasources": ["terraform-provider", "terraform-module"],
+      "registryUrls": ["https://registry.opentofu.org"]
+    },
+    {
+      "description": "Group minor and patch OpenTofu provider updates",
+      "matchManagers": ["terraform"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "OpenTofu providers"
+    },
+    {
+      "description": "The authentik provider must never be newer than the authentik server; raise this ceiling when the server moves",
+      "matchPackageNames": ["goauthentik/authentik"],
+      "allowedVersions": "<2026.9.0",
+      "groupName": "authentik provider"
+    },
+    {
+      "description": "The seerr provider is pinned exactly and reviewed by hand: its own PR",
+      "matchPackageNames": ["josh-archer/seerr"],
+      "groupName": "seerr provider"
+    },
+    {
+      "description": "required_version is an OpenTofu floor; Renovate would compare it with HashiCorp Terraform releases",
+      "matchManagers": ["terraform"],
+      "matchDepTypes": ["required_version"],
+      "enabled": false
+    },
+    {
+      "description": "Group OCI image updates",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "groupName": "OCI images"
+    },
+    {
+      "description": "A Postgres major upgrade needs a data migration",
+      "matchPackageNames": ["docker.io/library/postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Zilean is dormant upstream; keep the digest that is known to run instead of following :latest",
+      "matchPackageNames": ["ipromknight/zilean"],
+      "enabled": false
+    },
+    {
+      "description": "Minecraft server image: its own PR",
+      "matchPackageNames": ["docker.io/itzg/minecraft-server"],
+      "groupName": "minecraft server image",
+      "prBodyNotes": ["Take a world backup and do a join test before merging."]
+    },
+    {
+      "description": "Caddy plugins share one PR and need hand-updated hashes",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["go"],
+      "groupName": "Caddy plugins",
+      "prBodyNotes": [
+        "Update the affected `caddyBuilds.*.hash` values in `common/pins.nix` before merging: a stale hash can silently reuse the old plugin source. Then run `just admin caddy-pins`."
+      ]
+    }
+  ]
+}

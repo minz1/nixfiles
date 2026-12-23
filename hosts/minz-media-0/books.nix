@@ -9,6 +9,7 @@
 }:
 
 let
+  pins = import ../../common/pins.nix;
   lp = topology.contracts.localPorts.minz-media-0;
   hosts = topology.contracts.publicHosts;
   oidc = topology.contracts.oidc;
@@ -74,7 +75,7 @@ let
     };
   };
 
-  binderyImage = "ghcr.io/vavallee/bindery:v1.57.0@sha256:6f07142bec247e27bcbfb764e3f10068f13ba80a879791e3119550e062fd247a";
+  binderyImage = pins.images.bindery.image;
 
   reconcileMode = "enforce";
   ownerReview = { };
