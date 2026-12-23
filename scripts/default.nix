@@ -255,6 +255,7 @@ in
           bash secrets-copy.test.sh
           bash router/adguard-querylog.test.sh
           bash smart-metrics.test.sh
+          bash velocity-whitelist-pull.test.sh
           bash verify-attic-closure.test.sh
           touch $out
         '';
@@ -399,7 +400,7 @@ in
 
     shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
       cd ${./.}
-      shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh
+      shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh
       cd router
       shellcheck -s sh adguard-querylog
       shellcheck -x ./*.sh

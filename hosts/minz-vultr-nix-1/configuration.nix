@@ -11,6 +11,7 @@
 }:
 
 let
+  pins = import ../../common/pins.nix;
   wgAddr = node.networks.mgmt.ip;
   contracts = topology.contracts;
   hosts = contracts.publicHosts;
@@ -140,6 +141,19 @@ let
     inherit gameIp;
     gamePort = toString gamePort;
     velocityPort = toString velocityPort;
+  };
+
+  velocityAllowlist = pkgs.callPackage ../../pkgs/velocity-allowlist { };
+  velocityAllowlistFile = "/var/lib/velocity-whitelist/whitelist.json";
+  velocityWhitelistPull = pkgs.writeShellApplication {
+    name = "velocity-whitelist-pull";
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+      diffutils
+      jq
+    ];
+    text = builtins.readFile ../../scripts/velocity-whitelist-pull.sh;
   };
 
   # transport block presenting this host's own internal cert as a client cert; needed for
@@ -427,17 +441,9 @@ in
     email = "emerytang@gmail.com";
     openFirewall = true;
 
-    package =
-      (pkgs.caddy.withPlugins {
-        plugins = [
-          "github.com/hslatman/caddy-crowdsec-bouncer/http@v0.15.2"
-          "github.com/mholt/caddy-l4@v0.1.3"
-        ];
-        hash = "sha256-iJDmSt7GIswZnF2ni5kZHBUjPXOCkPM9Q4qeD50+Y44=";
-      }).overrideAttrs
-        (_: {
-          doInstallCheck = false;
-        });
+    package = (pkgs.caddy.withPlugins pins.caddyBuilds.edge).overrideAttrs (_: {
+      doInstallCheck = false;
+    });
 
     globalConfig = ''
       order crowdsec first
@@ -691,6 +697,10 @@ in
     description = "Velocity Minecraft proxy";
     after = [ "network.target" ];
     wantedBy = [ "multi-user.target" ];
+    environment = {
+      VELOCITY_ALLOWLIST_FILE = velocityAllowlistFile;
+      VELOCITY_ALLOWLIST_READY_FILE = "/var/lib/velocity/.allowlist-ready";
+    };
     serviceConfig =
       mkHardened {
         capabilityBoundingSet = [ "CAP_DAC_OVERRIDE" ];
@@ -702,15 +712,74 @@ in
         StateDirectory = "velocity";
         WorkingDirectory = "/var/lib/velocity";
         ExecStartPre = [
+          "${pkgs.coreutils}/bin/rm -f /var/lib/velocity/.allowlist-ready"
+          "${pkgs.coreutils}/bin/install -D -m 644 ${velocityAllowlist}/share/velocity-allowlist/velocity-allowlist.jar /var/lib/velocity/plugins/velocity-allowlist.jar"
           # No +: runs as DynamicUser so velocity.toml is owned by that UID and Velocity can write back for config migrations.
           "${pkgs.coreutils}/bin/install -m 644 ${velocityToml} /var/lib/velocity/velocity.toml"
           # + required: forwarding.secret is a sops path readable only by root.
           "+${pkgs.coreutils}/bin/install -m 644 ${config.sops.secrets.minecraft_velocity_forwarding_secret.path} /var/lib/velocity/forwarding.secret"
         ];
         ExecStart = "${pkgs.velocity}/bin/velocity -Dvelocity.max-known-packs=1024 -Dvelocity.max-plugin-message-payload-size=16777216";
+        ExecStartPost = pkgs.writeShellScript "velocity-allowlist-ready" ''
+          for _ in $(seq 1 50); do
+            [ -f /var/lib/velocity/.allowlist-ready ] && exit 0
+            sleep 0.5
+          done
+          echo "velocity-allowlist plugin failed to initialize within 25s" >&2
+          exit 1
+        '';
         Restart = "on-failure";
         RestartSec = "5s";
       };
+  };
+
+  users.users.velocity-whitelist = {
+    isSystemUser = true;
+    group = "velocity-whitelist";
+  };
+  users.groups.velocity-whitelist = { };
+
+  systemd.services.velocity-whitelist-pull = {
+    description = "Pull the Minecraft allowlist from game-0";
+    after = [
+      "network-online.target"
+      "acme-${hostName}.internal.service"
+    ];
+    wants = [
+      "network-online.target"
+      "acme-${hostName}.internal.service"
+    ];
+    environment = {
+      VELOCITY_ALLOWLIST_URL = "https://${endpoints.game-caddy.ip}:${toString endpoints.game-caddy.port}/whitelist.json";
+      VELOCITY_ALLOWLIST_FILE = velocityAllowlistFile;
+      VELOCITY_ALLOWLIST_CERT = "/var/lib/acme/${hostName}.internal/fullchain.pem";
+      VELOCITY_ALLOWLIST_KEY = "/var/lib/acme/${hostName}.internal/key.pem";
+    };
+    serviceConfig =
+      mkHardened {
+        umask = "0022";
+        privateUsers = false;
+      }
+      // {
+        Type = "oneshot";
+        User = "velocity-whitelist";
+        Group = "velocity-whitelist";
+        SupplementaryGroups = [ "caddy" ];
+        StateDirectory = "velocity-whitelist";
+        StateDirectoryMode = "0755";
+        ProtectSystem = "strict";
+        ExecStart = lib.getExe velocityWhitelistPull;
+        TimeoutStartSec = "1min";
+      };
+  };
+
+  systemd.timers.velocity-whitelist-pull = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnActiveSec = "5s";
+      OnUnitInactiveSec = "1min";
+      AccuracySec = "5s";
+    };
   };
 
   # 22: Forgejo git SSH via caddy-l4 (sshd itself is WG-only; don't rely on openssh.openFirewall)
@@ -739,6 +808,12 @@ in
     {
       directory = "/var/lib/private/velocity";
       mode = "0700";
+    }
+    {
+      directory = "/var/lib/velocity-whitelist";
+      user = "velocity-whitelist";
+      group = "velocity-whitelist";
+      mode = "0755";
     }
   ];
 }

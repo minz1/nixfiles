@@ -326,6 +326,14 @@ resource "incus_network_acl" "game" {
       description      = "whitelist-sync webhook from Authentik"
       state            = "enabled"
     },
+    {
+      action           = "allow"
+      source           = "${local.all_nodes["minz-vultr-nix-1"].networks.edge.ip}/32,${local.all_nodes["minz-vultr-nix-1"].networks.mgmt.ip}/32"
+      destination_port = local.ports["game-caddy"]
+      protocol         = "tcp"
+      description      = "Whitelist pull from the edge (mTLS)"
+      state            = "enabled"
+    },
   ])
 
   egress = concat(local.common_egress, [

@@ -11,6 +11,8 @@
 }:
 
 let
+  pins = import ../../common/pins.nix;
+
   gameIp = node.networks.incus_bridge.ip;
 
   gamePort = topology.services.minecraft.port;
@@ -26,11 +28,74 @@ let
   # subuid-mapped host UID of the JVM's container-internal UID 1000
   minecraftJvmUid = 100000 + 1000 - 1;
 
-  forwardproxyVersion = "v0.0.0-20260321230143-0aab84dad4fc";
-
   atm10 = import ../../common/atm10.nix;
   dataDir = "/persist/atm10ultimate";
   packDir = "/persist/atm10ultimate-pack";
+
+  inherit (import ../../modules/lib/caddy.nix { inherit lib topology; }) denyUnless;
+  exportDir = "/run/whitelist-export";
+  whitelistExport = pkgs.writers.writePython3Bin "whitelist-export" { } ''
+    import json
+    import os
+    import re
+    import stat
+    import sys
+    import tempfile
+
+    src = "${dataDir}/whitelist.json"
+    dst_dir = "${exportDir}"
+    dst = os.path.join(dst_dir, "whitelist.json")
+    uuid_re = re.compile(
+        r"^([0-9a-fA-F]{32}|"
+        r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})$"
+    )
+
+    fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            sys.exit(f"refusing {src}: not a regular file")
+        if st.st_size > 1048576:
+            sys.exit(f"refusing {src}: exceeds 1 MiB")
+        fh = os.fdopen(fd, "rb")
+        fd = -1
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+    with fh:
+        raw = fh.read(1048577)
+    if len(raw) > 1048576:
+        sys.exit(f"refusing {src}: exceeds 1 MiB")
+    data = json.loads(raw.decode("utf-8"))
+    if not isinstance(data, list):
+        sys.exit(f"refusing {src}: top-level value is not an array")
+    cleaned = []
+    for entry in data:
+        if not isinstance(entry, dict):
+            sys.exit(f"refusing {src}: non-object entry")
+        u = entry.get("uuid")
+        n = entry.get("name")
+        if not isinstance(u, str) or not uuid_re.match(u):
+            sys.exit(f"refusing {src}: invalid uuid")
+        if not isinstance(n, str):
+            sys.exit(f"refusing {src}: invalid name")
+        cleaned.append({"uuid": u, "name": n})
+
+    tmp_fd, tmp_path = tempfile.mkstemp(prefix=".whitelist.", dir=dst_dir)
+    try:
+        with os.fdopen(tmp_fd, "w", encoding="utf-8") as out:
+            json.dump(cleaned, out, separators=(",", ":"))
+            out.write("\n")
+        os.chmod(tmp_path, 0o644)
+        os.replace(tmp_path, dst)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+  '';
 
   proxyAllowedHosts = [
     "api.curseforge.com"
@@ -253,16 +318,41 @@ in
   homelab.internalProxy.servers.webhook = {
     address = gameIp;
     port = webhookPort;
-    allowedSources = [ "${authentikIp}/32" ];
+    allowedSources = [
+      "${authentikIp}/32"
+      "${topology.nodes.minz-vultr-nix-1.networks.edge.ip}/32"
+      "${topology.nodes.minz-vultr-nix-1.networks.mgmt.ip}/32"
+    ];
     upstream = whitelistSyncPort;
+    clientAuth = "verify_if_given";
+    allowedClientNodes = [ "minz-vultr-nix-1" ];
+    routes = [
+      {
+        match = [ { path = [ "/whitelist.json" ]; } ];
+        handle = [
+          {
+            handler = "subroute";
+            routes = [
+              (denyUnless { nodes = [ "minz-vultr-nix-1" ]; })
+              {
+                handle = [
+                  {
+                    handler = "file_server";
+                    root = exportDir;
+                  }
+                ];
+              }
+            ];
+          }
+        ];
+        terminal = true;
+      }
+    ];
   };
 
   services.caddy = {
     enable = true;
-    package = pkgs.caddy.withPlugins {
-      plugins = [ "github.com/caddyserver/forwardproxy@${forwardproxyVersion}" ];
-      hash = "sha256-3TJfxpENkUfAkvN3uTDQQHDzs1aeTbINdO3sfLNXQtY=";
-    };
+    package = pkgs.caddy.withPlugins pins.caddyBuilds.game;
     settings = {
       logging.logs.default.level = "INFO";
       apps = {
@@ -415,7 +505,7 @@ in
     rootlessConfig.uid = 902;
     containerConfig = {
       # Digest is pinned; image updates require a deliberate change here (world backup + join test).
-      image = "docker.io/itzg/minecraft-server:java21@sha256:91a15127cc8c92f0cbd0464377c04f1224bf1c96e46c9a1c1fb1dc92842f4aea";
+      inherit (pins.images.minecraftServer) image;
       volumes = [
         "${dataDir}:/data"
         "${packDir}:/pack:ro"
@@ -513,7 +603,32 @@ in
     "a+ ${dataDir}/whitelist.json - - - - user:oci:rw-,user:${toString minecraftJvmUid}:r--,mask::rw-"
     # ZGC allocates heap via memfd/shmem; shmem_enabled=advise lets -XX:+UseTransparentHugePages allocate 2MB hugepages
     "w /sys/kernel/mm/transparent_hugepage/shmem_enabled - - - - advise"
+    "d ${exportDir} 0755 oci oci -"
   ];
+
+  systemd.services.whitelist-export = {
+    description = "Publish the Minecraft whitelist read-only for the edge";
+    wantedBy = [ "multi-user.target" ];
+    unitConfig.StartLimitIntervalSec = 0;
+    serviceConfig =
+      mkHardened {
+        umask = "0022";
+        privateUsers = false;
+      }
+      // {
+        Type = "oneshot";
+        User = "oci";
+        Group = "oci";
+        ProtectSystem = "strict";
+        ReadWritePaths = [ exportDir ];
+        ExecStart = lib.getExe whitelistExport;
+      };
+  };
+
+  systemd.paths.whitelist-export = {
+    wantedBy = [ "multi-user.target" ];
+    pathConfig.PathChanged = "${dataDir}/whitelist.json";
+  };
 
   # Excludes are re-downloadable on start (CurseForge, Modrinth, NeoForge, the pinned pack zip).
   homelab.backups.targets.atm10ultimate-world = {
