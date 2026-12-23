@@ -8,10 +8,11 @@ import sys
 import yaml
 
 DESKTOP = "minz-desktop"
+OFFLINE = "offline-recovery"
+OFFLINE_ONLY = ("secrets/ca.yaml",)
 DESKTOP_ONLY = (
     "secrets/tofu.env",
     "secrets/incus-client.yaml",
-    "secrets/ca.yaml",
     "secrets/shared/providers.yaml",
     "secrets/attic-push.env",
 )
@@ -165,8 +166,19 @@ def check(root, nodes):
     desktop = names.get(DESKTOP)
     if desktop is None:
         return [f".sops.yaml: no key is anchored as {DESKTOP}"]
+    offline = names.get(OFFLINE)
+    if offline is None:
+        return [f".sops.yaml: no key is anchored as {OFFLINE}"]
+    if offline in {key for name, key in names.items() if name != OFFLINE}:
+        problems.append(f".sops.yaml: {OFFLINE} must not share a key with another anchor")
     if not rules:
         return [".sops.yaml: no creation rules"]
+
+    files = sorted(path for path in (root / "secrets").rglob("*") if not path.is_dir())
+    relatives = {path.relative_to(root).as_posix(): path for path in files}
+    offline_rules = {first_rule(rules, relative) for relative in OFFLINE_ONLY} - {
+        first_rule(rules, relative) for relative in relatives if relative not in OFFLINE_ONLY
+    }
 
     allowed = {}
     for index, rule in enumerate(rules):
@@ -177,13 +189,15 @@ def check(root, nodes):
             problems.append(f"{where} {error}")
             continue
         allowed[index] = sorted(recipients)
-        if desktop not in recipients:
+        if desktop not in recipients and index not in offline_rules:
             problems.append(f"{where} does not include {DESKTOP}")
         for key in recipients:
             if key not in declared:
                 problems.append(f"{where} uses {key}, which is not listed under keys")
 
     def exact(relative):
+        if relative in OFFLINE_ONLY:
+            return [offline]
         if relative in DESKTOP_ONLY:
             return [desktop]
         host = re.fullmatch(r"secrets/([^/]+)\.yaml", relative)
@@ -207,11 +221,10 @@ def check(root, nodes):
         if first_rule(rules, f"secrets/{host}.yaml") is None:
             problems.append(f".sops.yaml: no rule matches secrets/{host}.yaml")
 
-    files = sorted(path for path in (root / "secrets").rglob("*") if not path.is_dir())
     if not files:
         problems.append("secrets/: no files found")
-    relatives = {path.relative_to(root).as_posix(): path for path in files}
-    for relative in sorted({*DESKTOP_ONLY, *(f"secrets/{host}.yaml" for host in deployed)} - set(relatives)):
+    known = {*DESKTOP_ONLY, *OFFLINE_ONLY, *(f"secrets/{host}.yaml" for host in deployed)}
+    for relative in sorted(known - set(relatives)):
         check_rule(relative)
 
     for relative, path in relatives.items():
@@ -232,8 +245,13 @@ def check(root, nodes):
         if index is None:
             problems.append(f"{relative} matches no creation rule in .sops.yaml")
         elif index in allowed and actual != allowed[index]:
+            hint = (
+                "re-encrypt fresh with sops encrypt (not sops updatekeys)"
+                if relative in OFFLINE_ONLY
+                else "run sops updatekeys"
+            )
             problems.append(
-                f"{relative} is encrypted to {describe(actual)}, but its rule says {describe(allowed[index])}; run sops updatekeys"
+                f"{relative} is encrypted to {describe(actual)}, but its rule says {describe(allowed[index])}; {hint}"
             )
     return problems
 

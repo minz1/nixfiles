@@ -12,12 +12,13 @@ KEYS = {
     "minz-a-0": "age1aaa",
     "minz-b-0": "age1bbb",
     "minz-desktop": "age1ddd",
+    "offline-recovery": "age1pq1ooo",
 }
 RULES = {
     r"secrets/minz-a-0\.yaml$": ["minz-a-0", "minz-desktop"],
     r"secrets/minz-b-0\.yaml$": ["minz-b-0", "minz-desktop"],
     r"secrets/tofu\.env$": ["minz-desktop"],
-    r"secrets/ca\.yaml$": ["minz-desktop"],
+    r"secrets/ca\.yaml$": ["offline-recovery"],
     r"secrets/shared/both\.yaml$": ["minz-a-0", "minz-b-0", "minz-desktop"],
 }
 NODES = {
@@ -64,7 +65,7 @@ class PolicyTest(unittest.TestCase):
         self.write("secrets/minz-a-0.yaml", sealed_yaml("minz-a-0", "minz-desktop"))
         self.write("secrets/minz-b-0.yaml", sealed_yaml("minz-desktop", "minz-b-0"))
         self.write("secrets/tofu.env", sealed_env("minz-desktop"))
-        self.write("secrets/ca.yaml", sealed_yaml("minz-desktop"))
+        self.write("secrets/ca.yaml", sealed_yaml("offline-recovery"))
         self.write("secrets/shared/both.yaml", sealed_yaml("minz-a-0", "minz-b-0", "minz-desktop"))
         self.write("secrets/client.crt", CERT)
 
@@ -179,8 +180,8 @@ class PolicyTest(unittest.TestCase):
         self.assertFalse([p for p in self.problems() if "planned" in p or "no rule" in p])
 
     def test_desktop_only_rule_with_extra_recipient(self):
-        self.rules[r"secrets/ca\.yaml$"] = ["minz-a-0", "minz-desktop"]
-        self.assert_problem(".sops.yaml", "secrets/ca.yaml", "rule allows minz-a-0, minz-desktop")
+        self.rules[r"secrets/tofu\.env$"] = ["minz-a-0", "minz-desktop"]
+        self.assert_problem(".sops.yaml", "secrets/tofu.env", "rule allows minz-a-0, minz-desktop")
 
     def test_desktop_only_file_with_extra_recipient(self):
         self.write("secrets/tofu.env", sealed_env("minz-desktop", "minz-a-0"))
@@ -195,6 +196,70 @@ class PolicyTest(unittest.TestCase):
         self.rules[r"secrets/attic-push\.env$"] = ["minz-a-0", "minz-desktop"]
         self.write("secrets/attic-push.env", sealed_env("minz-a-0", "minz-desktop"))
         self.assert_problem("secrets/attic-push.env may only be readable by minz-desktop")
+
+    def test_offline_only_file_readable_by_anyone_else(self):
+        for names in (
+            ["minz-desktop"],
+            ["minz-desktop", "offline-recovery"],
+            ["minz-a-0", "offline-recovery"],
+        ):
+            with self.subTest(names=names):
+                self.write("secrets/ca.yaml", sealed_yaml(*names))
+                self.assert_problem("secrets/ca.yaml may only be readable by offline-recovery, but is encrypted to")
+
+    def test_offline_only_rule_allowing_anyone_else(self):
+        for names in (
+            ["minz-desktop"],
+            ["minz-desktop", "offline-recovery"],
+            ["minz-a-0", "offline-recovery"],
+        ):
+            with self.subTest(names=names):
+                self.rules[r"secrets/ca\.yaml$"] = names
+                self.assert_problem(".sops.yaml: secrets/ca.yaml may only be readable by offline-recovery, its rule allows")
+
+    def test_offline_only_rule_and_file_agreeing_on_desktop(self):
+        self.rules[r"secrets/ca\.yaml$"] = ["minz-desktop"]
+        self.write("secrets/ca.yaml", sealed_yaml("minz-desktop"))
+        self.assertEqual(len(self.problems()), 2)
+
+    def test_offline_only_rule_is_checked_without_the_file(self):
+        (self.root / "secrets/ca.yaml").unlink()
+        self.assertEqual(self.problems(), [])
+        self.rules[r"secrets/ca\.yaml$"] = ["minz-desktop", "offline-recovery"]
+        self.assert_problem("secrets/ca.yaml may only be readable by offline-recovery")
+
+    def test_other_rule_may_not_drop_desktop_for_offline_key(self):
+        self.rules[r"secrets/shared/both\.yaml$"] = ["offline-recovery"]
+        self.write("secrets/shared/both.yaml", sealed_yaml("offline-recovery"))
+        self.assert_problem("both", "does not include minz-desktop")
+
+    def test_offline_only_rule_may_not_cover_other_files(self):
+        del self.rules[r"secrets/ca\.yaml$"]
+        self.rules = {r"secrets/(ca|shared/extra)\.yaml$": ["offline-recovery"], **self.rules}
+        self.assertEqual(self.problems(), [])
+        self.write("secrets/shared/extra.yaml", sealed_yaml("offline-recovery"))
+        self.assert_problem("extra", "does not include minz-desktop")
+
+    def test_missing_offline_recovery_anchor(self):
+        text = policy_text(self.rules).replace("&offline-recovery", "&spare").replace("*offline-recovery", "*spare")
+        self.assertEqual(self.problems(text=text), [".sops.yaml: no key is anchored as offline-recovery"])
+
+    def test_offline_key_may_be_added_to_shared_file(self):
+        names = ["minz-a-0", "minz-b-0", "minz-desktop", "offline-recovery"]
+        self.rules[r"secrets/shared/both\.yaml$"] = names
+        self.write("secrets/shared/both.yaml", sealed_yaml(*names))
+        self.assertEqual(self.problems(), [])
+
+    def test_offline_key_may_not_alias_desktop_or_host(self):
+        text = policy_text(self.rules).replace(KEYS["offline-recovery"], KEYS["minz-desktop"])
+        self.write("secrets/ca.yaml", sealed_yaml("minz-desktop"))
+        self.assert_problem("offline-recovery must not share a key", text=text)
+
+    def test_ca_mismatch_does_not_suggest_updatekeys(self):
+        self.write("secrets/ca.yaml", sealed_yaml("minz-desktop"))
+        problems = self.problems()
+        self.assertTrue(any("re-encrypt fresh with sops encrypt" in p for p in problems), problems)
+        self.assertFalse(any("run sops updatekeys" in p for p in problems), problems)
 
     def test_host_rule_with_another_host(self):
         self.rules[r"secrets/minz-a-0\.yaml$"] = ["minz-a-0", "minz-b-0", "minz-desktop"]
