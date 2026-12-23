@@ -30,14 +30,6 @@ jobs:
         run: |
           nix develop --no-update-lock-file --command just ci build ${{ steps.affected.outputs.hosts }}
 
-      # the token only exists in this step, and only for reviewed code on main
-      - name: Push to Attic
-        if: steps.affected.outputs.hosts != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-        env:
-          ATTIC_PUSH_TOKEN: ${{ secrets.ATTIC_PUSH_TOKEN }}
-        run: |
-          nix develop --no-update-lock-file --command just ci attic-push
-
       - name: Check caddy plugin pins
         run: |
           nix develop --no-update-lock-file --command just ci caddy-pins "${{ github.event.before }}" "${{ github.sha }}"

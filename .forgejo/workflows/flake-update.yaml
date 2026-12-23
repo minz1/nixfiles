@@ -17,12 +17,6 @@ jobs:
         run: |
           nix develop --no-update-lock-file --command just ci flake-update
 
-      - name: Push closures to Attic
-        env:
-          ATTIC_PUSH_TOKEN: ${{ secrets.ATTIC_PUSH_TOKEN }}
-        run: |
-          nix develop --no-update-lock-file --command just ci attic-push
-
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: flake.lock

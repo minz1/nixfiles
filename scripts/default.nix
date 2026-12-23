@@ -66,6 +66,17 @@ let
         p.fleet-cli
       ];
     };
+    attic-push-local = mkScript "attic-push-local" {
+      runtimeInputs = [
+        attic-client
+        coreutils
+        curl
+        git
+        jq
+        sops
+        p.fleet-cli
+      ];
+    };
     check-secrets-encrypted = mkScript "check-secrets-encrypted" {
       runtimeInputs = [
         coreutils
@@ -79,15 +90,6 @@ let
         findutils
         git
         jq
-        p.fleet-cli
-      ];
-    };
-    ci-attic-push = mkScript "ci-attic-push" {
-      runtimeInputs = [
-        attic-client
-        coreutils
-        git
-        gnugrep
         p.fleet-cli
       ];
     };
@@ -123,6 +125,7 @@ let
         coreutils
         git
         gnugrep
+        p.attic-push-local
         p.deploy-retry
         p.deploy-wait-healthy
         p.fleet-cli
@@ -217,6 +220,7 @@ in
           patchShebangs scripts
           cd scripts
           bash fleet.test.sh
+          bash attic-push-local.test.sh
           bash ci-affected-hosts.test.sh
           bash decypharr-metrics.test.sh
           bash deploy-phased.test.sh

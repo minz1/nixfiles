@@ -13,7 +13,7 @@
 | `minz-services-0` | ntfy, mendarr | `10.10.0.6` |
 | `minz-pki-0` | step-ca internal CA (ACME + mTLS client cert issuance) | `10.10.0.8` |
 | `minz-game-0` | Minecraft server: Fabric 26.3, vanilla-compatible (rootless Podman, oci user) | `10.10.0.9` |
-| `minz-attic-0` | Attic binary cache (CI push target, fleet substituter) | `10.10.0.12` |
+| `minz-attic-0` | Attic binary cache (filled by the desktop at deploy time, fleet substituter) | `10.10.0.12` |
 | `minz-runner-0` | Forgejo Actions runner (rootless Podman job containers) | `10.10.0.13` |
 | `minz-git-0` | Public Forgejo at git.minz1.com + Postgres (SSH :22 via the edge) | `10.10.0.14` |
 
@@ -39,9 +39,9 @@ just tofu app-plan                   # plan app config (Authentik, DNS, etc.)
 just tofu app-apply
 ```
 
-CI (Forgejo Actions, `minz-runner-0`) builds affected hosts and pushes to Attic on every
-push — see `just ci` and `.forgejo/workflows/`. It has no deploy authority; deploys are
-always run by a human from the desktop.
+CI (Forgejo Actions, `minz-runner-0`) builds affected hosts on every push — see `just ci` and
+`.forgejo/workflows/`. It has no deploy authority and pushes nothing to Attic; deploys are
+always run by a human from the desktop, which fills Attic along the way.
 
 ## Structure
 

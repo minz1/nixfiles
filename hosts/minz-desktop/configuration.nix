@@ -50,12 +50,10 @@ in
 
   nix.settings.substituters = [
     "https://cache.nixos.org/"
-    "https://${atticHost}.internal/homelab"
     "https://cache.numtide.com"
   ];
   nix.settings.trusted-public-keys = [
     "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-    "homelab:/832u4B/jZREiimqBzchHGyXQZaUVKoG4TlO/nUJh10="
     "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
   ];
 

@@ -18,8 +18,8 @@ if [ "${DEPLOY_UNPUSHED:-0}" != 1 ]; then
         exit 1
     fi
     if ! git -C "$repo" merge-base --is-ancestor HEAD origin/main; then
-        echo "HEAD is not on origin/main, so CI has not built it into Attic and every closure would be copied from this machine." >&2
-        echo "Push, let the build workflow finish, then deploy. Set DEPLOY_UNPUSHED=1 to deploy anyway." >&2
+        echo "HEAD is not on origin/main, so git would not record what the fleet is running." >&2
+        echo "Push it to origin/main first. Set DEPLOY_UNPUSHED=1 to deploy anyway." >&2
         exit 1
     fi
 fi
@@ -50,7 +50,7 @@ attrs=()
 for h in "${selected[@]}"; do
     attrs+=("${repo}#nixosConfigurations.${h}.config.system.build.toplevel")
 done
-built=$(nix build --no-link --print-out-paths "${attrs[@]}") || {
+built=$(nix build --option substituters "https://cache.nixos.org/" --no-link --print-out-paths "${attrs[@]}") || {
     echo "Build failed; nothing deployed." >&2
     exit 1
 }
@@ -88,6 +88,20 @@ attic_ok() {
     return 1
 }
 
+attic_push() {
+    local host=$1 phase=$2 rc=0
+    if [ "${SKIP_ATTIC_PUSH:-0}" = 1 ] || [ "${SKIP_ATTIC_VERIFY:-0}" = 1 ]; then
+        return 0
+    fi
+    attic-push-local "${path_of[$host]}" || rc=$?
+    [ "$rc" -eq 0 ] && return 0
+    if [ "$rc" -eq 2 ] && [ "$phase" -le "$attic_phase" ]; then
+        echo "${host}: Attic unreachable; deploying without pushing (phase at or before the binary cache)" >&2
+        return 0
+    fi
+    return 1
+}
+
 for ((i = 0; i < total; i++)); do
     read -ra all_hosts <<< "${phases[$i]}"
     phase_hosts=()
@@ -102,6 +116,10 @@ for ((i = 0; i < total; i++)); do
     for host in "${phase_hosts[@]}"; do
         if ! attic_ok "$host" "$i"; then
             phase_failed+=("$host (attic verify failed)")
+            continue
+        fi
+        if ! attic_push "$host" "$i"; then
+            phase_failed+=("$host (attic push failed)")
             continue
         fi
         if deploy-retry "$host"; then

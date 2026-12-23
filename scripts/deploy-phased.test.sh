@@ -4,7 +4,7 @@ set -euo pipefail
 scripts="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-unset SKIP_ATTIC_VERIFY DEPLOY_UNPUSHED STUB_GIT_FETCH_RC STUB_GIT_UNPUSHED STUB_GIT_RC STUB_VERIFY_RC STUB_RETRY_RC STUB_WAIT_RC STUB_NIX_BUILD_RC STUB_NIX_OMIT STUB_NIX_DUP
+unset SKIP_ATTIC_VERIFY SKIP_ATTIC_PUSH DEPLOY_UNPUSHED STUB_GIT_FETCH_RC STUB_GIT_UNPUSHED STUB_GIT_RC STUB_VERIFY_RC STUB_PUSH_RC STUB_RETRY_RC STUB_WAIT_RC STUB_NIX_BUILD_RC STUB_NIX_OMIT STUB_NIX_DUP
 export STUB_WORK="$work"
 log="$work/log"
 mkdir -p "$work/bin"
@@ -15,6 +15,14 @@ cat > "$work/bin/verify-attic-closure" << 'EOF'
 echo "verify-attic-closure $*" >> "$STUB_WORK/log"
 var="STUB_VERIFY_RC_${1//-/_}"
 exit "${!var:-${STUB_VERIFY_RC:-0}}"
+EOF
+cat > "$work/bin/attic-push-local" << 'EOF'
+#!/usr/bin/env bash
+echo "attic-push-local $*" >> "$STUB_WORK/log"
+host=${1#*-nixos-system-}
+host=${host%-26.11}
+var="STUB_PUSH_RC_${host//-/_}"
+exit "${!var:-${STUB_PUSH_RC:-0}}"
 EOF
 cat > "$work/bin/deploy-retry" << 'EOF'
 #!/usr/bin/env bash
@@ -117,7 +125,13 @@ build_line=$(grep '^nix build' "$log")
 before "$build_line" "deploy-retry minz-attic-0" || fail "case 1: build not before first deploy"
 has "verify-attic-closure minz-obs-0 $(path_of minz-obs-0)" || fail "case 1: obs-0 not verified with its path"
 has "verify-attic-closure minz-attic-0 $(path_of minz-attic-0)" || fail "case 1: attic-0 not verified with its path"
+[[ "$build_line" == *"--option substituters https://cache.nixos.org/ "* ]] || fail "case 1: build may substitute from Attic"
 before "deploy-retry minz-attic-0" "deploy-retry minz-obs-0" || fail "case 1: phase order"
+for h in minz-attic-0 minz-obs-0; do
+    before "verify-attic-closure $h $(path_of "$h")" "attic-push-local $(path_of "$h")" || fail "case 1: $h pushed before it was verified"
+    before "attic-push-local $(path_of "$h")" "deploy-retry $h" || fail "case 1: $h deployed before its push"
+done
+before "deploy-retry minz-attic-0" "attic-push-local $(path_of minz-obs-0)" || fail "case 1: obs-0 pushed before attic-0 was deployed"
 
 run minz-obs-0 minz-vultr-nix-0 || fail "case 2: exited non-zero"
 before "deploy-retry minz-vultr-nix-0" "deploy-retry minz-obs-0" || fail "case 2: phase order"
@@ -132,6 +146,7 @@ done
 
 if STUB_VERIFY_RC=1 run minz-obs-0 minz-vultr-nix-1; then fail "case 5: verify failure not fatal"; fi
 [ "$(count '^deploy-retry')" = 0 ] || fail "case 5: deployed after verify failure"
+[ "$(count '^attic-push-local')" = 0 ] || fail "case 5: pushed after verify failure"
 
 run || fail "case 6: exited non-zero"
 build_line=$(grep '^nix build' "$log")
@@ -154,6 +169,7 @@ if STUB_NIX_OMIT=minz-runner-0 run minz-obs-0 minz-runner-0; then fail "case 10:
 
 SKIP_ATTIC_VERIFY=1 run || fail "case 11: exited non-zero"
 [ "$(count '^verify-attic-closure')" = 0 ] || fail "case 11: verified despite SKIP_ATTIC_VERIFY"
+[ "$(count '^attic-push-local')" = 0 ] || fail "case 11: pushed despite SKIP_ATTIC_VERIFY"
 [ "$(count '^deploy-retry')" = 6 ] || fail "case 11: not all hosts deployed"
 
 STUB_VERIFY_RC_minz_attic_0=2 run minz-attic-0 || fail "case 12: unreachable Attic blocked attic-0 itself"
@@ -173,11 +189,34 @@ if STUB_GIT_RC=128 run minz-obs-0; then fail "case 16: git failure not fatal"; f
 
 if STUB_GIT_UNPUSHED=1 run minz-obs-0; then fail "case 17: unpushed HEAD deployed"; fi
 [ "$(count '^nix ')" = 0 ] || fail "case 17: built with unpushed HEAD"
+grep -q "origin/main" "$work/out" || fail "case 17: message does not name origin/main"
+if grep -qi "attic" "$work/out"; then fail "case 17: message still refers to Attic"; fi
 
 STUB_GIT_UNPUSHED=1 DEPLOY_UNPUSHED=1 run minz-obs-0 || fail "case 18: DEPLOY_UNPUSHED did not override"
 has "deploy-retry minz-obs-0" || fail "case 18: obs-0 not deployed"
 
 if STUB_GIT_FETCH_RC=1 run minz-obs-0; then fail "case 19: failed fetch tolerated"; fi
 [ "$(count '^nix ')" = 0 ] || fail "case 19: built after failed fetch"
+
+SKIP_ATTIC_PUSH=1 run || fail "case 20: exited non-zero"
+[ "$(count '^attic-push-local')" = 0 ] || fail "case 20: pushed despite SKIP_ATTIC_PUSH"
+[ "$(count '^verify-attic-closure')" = 6 ] || fail "case 20: SKIP_ATTIC_PUSH skipped verification"
+[ "$(count '^deploy-retry')" = 6 ] || fail "case 20: not all hosts deployed"
+
+for h in minz-vultr-nix-0 minz-home-nix-0 minz-attic-0; do
+    STUB_PUSH_RC=2 run "$h" || fail "case 21: unreachable Attic blocked $h"
+    has "deploy-retry $h" || fail "case 21: $h not deployed"
+done
+
+if STUB_PUSH_RC=2 run minz-obs-0; then fail "case 22: unreachable Attic tolerated after attic phase"; fi
+[ "$(count '^deploy-retry')" = 0 ] || fail "case 22: obs-0 deployed"
+grep -q "minz-obs-0 (attic push failed)" "$work/out" || fail "case 22: failure not reported"
+
+if STUB_PUSH_RC_minz_vultr_nix_0=1 run minz-vultr-nix-0 minz-obs-0; then fail "case 23: failed push tolerated on early-phase host"; fi
+[ "$(count '^deploy-retry')" = 0 ] || fail "case 23: deployed after a failed push"
+
+if STUB_PUSH_RC_minz_obs_0=1 run minz-obs-0 minz-runner-0; then fail "case 24: failed push not fatal"; fi
+[ "$(count '^deploy-retry minz-obs-0$')" = 0 ] || fail "case 24: obs-0 deployed after its push failed"
+has "deploy-retry minz-runner-0" || fail "case 24: runner-0 in the same phase not deployed"
 
 echo "deploy-phased.test.sh: all cases passed"
