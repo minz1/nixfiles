@@ -62,8 +62,10 @@ Each host decrypts its own secrets using its SSH ed25519 host key as an age iden
 
 ```bash
 just bootstrap keygen <host>      # generate SSH host key in RAM, print age pubkey
-# add age pubkey to .sops.yaml, then:
-just bootstrap store-key <host>   # encrypt key into secrets/<host>.yaml
-just bootstrap install-vm <host>  # provision via nixos-anywhere (VMs)
+# add the age pubkey to .sops.yaml, then re-encrypt every file the host reads:
+sops updatekeys secrets/<host>.yaml
+just bootstrap install-vm <host>  # provision via nixos-anywhere, key copied from RAM
 just deploy node <host>
 ```
+
+The private key is never stored in the repo. A rebuilt host gets a new key and the same `.sops.yaml` step. For Incus containers, generate the key on the container (or `incus file push` it) instead of running `install-vm`.

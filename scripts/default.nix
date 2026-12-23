@@ -51,22 +51,6 @@ let
         ssh-to-age
       ];
     };
-    bootstrap-extract-key = mkScript "bootstrap-extract-key" {
-      runtimeInputs = [
-        coreutils
-        git
-        openssh
-        sops
-      ];
-    };
-    bootstrap-store-key = mkScript "bootstrap-store-key" {
-      runtimeInputs = [
-        coreutils
-        git
-        jq
-        sops
-      ];
-    };
     bootstrap-install = mkScript "bootstrap-install" {
       runtimeInputs = [
         coreutils

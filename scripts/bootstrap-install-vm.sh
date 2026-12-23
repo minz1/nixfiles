@@ -3,6 +3,10 @@ set -euo pipefail
 repo=$(git rev-parse --show-toplevel)
 NODE="$1"
 ram_dir="$(find_ram_dir)"
+if [ ! -f "${ram_dir}/nixos-bootstrap-${NODE}/persist/etc/ssh/ssh_host_ed25519_key" ]; then
+    echo "ERROR: no host key in RAM for ${NODE}. Run 'just bootstrap keygen ${NODE}' first." >&2
+    exit 1
+fi
 vm_ip=$(fleet address "$NODE")
 
 # Built + uploaded locally, not fetched by the target — guest ACLs are default-reject, no internet.

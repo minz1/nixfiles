@@ -30,7 +30,7 @@ Before deploying, make sure flake.lock is not older than what the fleet runs (co
 - App APIs can echo secrets: Grafana's `GET /api/v1/provisioning/contact-points` returns plaintext. The k8s-style `/apis/notifications.alerting.grafana.app/...` endpoint redacts. Prefer reading the Nix source/rendered file over asking the live service.
 - Rotation: generate and pipe into `sops set file '["key"]' "\"$(...)\""`; verify by hash, never by printing. Token/secret entry is the owner's manual step: tell them the key name and file.
 - Shared secrets live in `secrets/shared/<topic>.yaml` (NixOS `sopsFile`, tofu `sops_file`).
-- All SSH host keys go through the sops key ceremony (bootstrap-keygen → bootstrap-store-key → bootstrap-install[-vm]).
+- Host private keys never go into sops; they live only on the host itself (`/persist/etc/ssh`; `/etc/ssh` on an Incus container's root). New or rebuilt host: `just bootstrap keygen <host>` (key in RAM, prints the age pubkey) → put the pubkey in `.sops.yaml` and `sops updatekeys` every file the host reads → `just bootstrap install[-vm]`, which installs the key straight from RAM. Incus containers: generate the key on the container (or `incus file push` it), then the same `.sops.yaml` + `updatekeys` step.
 
 ## Live hosts
 - SSH to fleet hosts over WireGuard (their `mgmt` IPs in `common/topology.nix`, e.g. home-nix-0 = 10.8.0.5), never a 192.168.* address: obs-0's `ssh-lan-login` alert pages the owner on any LAN login.

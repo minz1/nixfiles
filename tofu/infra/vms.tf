@@ -107,11 +107,6 @@ resource "incus_instance" "vm" {
 
 # --- NixOS containers ---
 
-data "sops_file" "container_host_keys" {
-  for_each    = local.nixos_containers
-  source_file = "${path.root}/../../secrets/${each.key}.yaml"
-}
-
 resource "incus_instance" "container" {
   for_each = local.nixos_containers
 
@@ -195,31 +190,9 @@ resource "incus_instance" "container" {
     type = "ipv4"
   }
 
-  # Inject the SSH host key so sops-nix can decrypt secrets on first deploy-rs activation.
-  file {
-    content            = data.sops_file.container_host_keys[each.key].data["ssh_host_ed25519_key"]
-    target_path        = "/etc/ssh/ssh_host_ed25519_key"
-    uid                = 0
-    gid                = 0
-    mode               = "0600"
-    create_directories = true
-  }
-
-  exec = {
-    # Derive pubkey and restart sshd; exec blocks run in key order after file uploads.
-    "00-derive-pubkey" = {
-      command = ["/bin/sh", "-c", "ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key > /etc/ssh/ssh_host_ed25519_key.pub && chmod 644 /etc/ssh/ssh_host_ed25519_key.pub"]
-      trigger = "once"
-    }
-    "01-restart-sshd" = {
-      command = ["/run/current-system/sw/bin/systemctl", "restart", "sshd"]
-      trigger = "once"
-    }
-  }
-
   # a new bootstrap image fingerprint must never force-replace an existing container
   lifecycle {
-    ignore_changes = [image]
+    ignore_changes = [image, file, exec]
   }
 }
 
