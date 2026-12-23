@@ -24,6 +24,20 @@ let
   certDir = "/var/lib/acme/${hostName}.internal";
   routerIp = "192.168.0.1";
   zfsDirtyDataMax = "536870912";
+  textfileDir = "/run/prometheus-node-exporter-textfile";
+  smartMetrics = pkgs.writeShellApplication {
+    name = "smart-metrics";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+      pkgs.smartmontools
+    ];
+    runtimeEnv = {
+      SMART_DEVICES = "${node.storage.disk} ${node.storage.incus_disk}";
+      TEXTFILE_DIR = textfileDir;
+    };
+    text = builtins.readFile ../../scripts/smart-metrics.sh;
+  };
   sanoidOverrides = {
     minz-attic-0 = {
       hourly = 0;
@@ -77,9 +91,43 @@ in
     enable = true;
     interval = "weekly";
   };
+  services.smartd = {
+    enable = true;
+    autodetect = true;
+    defaults.autodetected = "-a -W 4,50,60";
+    notifications.wall.enable = false;
+  };
   systemd.tmpfiles.rules = [
     "w /sys/module/zfs/parameters/zfs_dirty_data_max - - - - ${zfsDirtyDataMax}"
+    "d ${textfileDir} 0755 root root -"
   ];
+  services.prometheus.exporters.node.extraFlags = [
+    "--collector.textfile.directory=${textfileDir}"
+  ];
+  systemd.services.smart-metrics = {
+    description = "Export SMART health to the node exporter textfile collector";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = lib.getExe smartMetrics;
+      CapabilityBoundingSet = [
+        "CAP_SYS_RAWIO"
+        "CAP_SYS_ADMIN"
+      ];
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      ProtectHome = true;
+      ProtectSystem = "strict";
+      ReadWritePaths = [ textfileDir ];
+      TimeoutStartSec = "2min";
+    };
+  };
+  systemd.timers.smart-metrics = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "1min";
+      OnUnitActiveSec = "15min";
+    };
+  };
   services.sanoid = {
     enable = true;
     datasets = lib.mapAttrs' (
@@ -181,6 +229,7 @@ in
   };
   environment.systemPackages = with pkgs; [
     opentofu
+    smartmontools
     sops
   ];
 

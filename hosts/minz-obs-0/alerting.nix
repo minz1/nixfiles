@@ -15,6 +15,7 @@ let
         "minz-pki-0"
       ];
   criticalRe = lib.concatStringsSep "|" criticalInstances;
+  homeNixInstance = "${fleet.addressOf topology.services.loki.host "minz-home-nix-0"}:${toString topology.hostPorts.node-exporter}";
   # internet names only: home.arpa and reverse/local zones are LAN noise (Ruckus AP lookups)
   nxdomainSelector = ''{job="adguard-querylog"} | json | Rcode="3" | QH=~".+\\..+" | QH!~".+\\.(home\\.arpa|in-addr\\.arpa|ip6\\.arpa|local|lan|invalid|internal)"'';
   nodeTargets =
@@ -265,6 +266,37 @@ in
               evaluatorType = "gt";
               evaluatorParams = [ 0 ];
               summary = "ZFS pool {{ $labels.zpool }} is {{ $labels.state }}";
+            })
+            (mkThresholdRule {
+              uid = "smart-disk-unhealthy";
+              title = "Disk SMART health failed";
+              expr = "smart_device_healthy";
+              evaluatorType = "lt";
+              evaluatorParams = [ 1 ];
+              for = "5m";
+              severity = "critical";
+              summary = "{{ $labels.device }} ({{ $labels.model }}) on {{ $labels.instance }} fails its SMART health check";
+            })
+            (mkThresholdRule {
+              uid = "smart-disk-wear-high";
+              title = "Disk wear high";
+              expr = "smart_device_wear_percent";
+              evaluatorType = "gt";
+              evaluatorParams = [ 85 ];
+              for = "1h";
+              severity = "warning";
+              summary = "{{ $labels.device }} ({{ $labels.model }}) on {{ $labels.instance }} has used over 85% of its rated write endurance";
+            })
+            (mkThresholdRule {
+              uid = "smart-metrics-failed";
+              title = "SMART metrics scrape failing";
+              expr = ''smart_metrics_scrape_success{instance="${homeNixInstance}"} * on (instance) ((time() - node_textfile_mtime_seconds{instance="${homeNixInstance}", file="/run/prometheus-node-exporter-textfile/smart.prom"}) < bool 3600)'';
+              evaluatorType = "lt";
+              evaluatorParams = [ 1 ];
+              for = "30m";
+              noDataState = "Alerting";
+              severity = "warning";
+              summary = "{{ $labels.instance }} SMART metrics are missing, stale (>1h), or failed to read a configured disk";
             })
             (mkThresholdRule {
               uid = "disk-decypharr-cache";
