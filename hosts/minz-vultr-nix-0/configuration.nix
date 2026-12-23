@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   node,
   topology,
@@ -10,6 +11,16 @@
 let
   wgAddr = node.networks.mgmt.ip;
   rustfsPort = toString topology.services.rustfs.port;
+  b2Mirror = pkgs.writeShellApplication {
+    name = "b2-mirror";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.gnused
+      pkgs.rclone
+    ];
+    text = builtins.readFile ../../scripts/b2-mirror.sh;
+  };
 in
 {
   imports = [
@@ -147,18 +158,10 @@ in
   systemd.services.b2-mirror = {
     description = "Mirror RustFS backups + Tofu state buckets to Backblaze B2";
     after = [ "rustfs.service" ];
-    path = [ pkgs.rclone ];
-    serviceConfig = mkHardened { };
+    serviceConfig = mkHardened { } // {
+      ExecStart = lib.getExe b2Mirror;
+    };
     environment.RCLONE_CONFIG = config.sops.templates.rclone-conf.path;
-    # each sync attempted independently — one failing (e.g. the known B2 storage-cap issue,
-    # see docs/ops.md) must not silently prevent the other from running, but the service
-    # still exits non-zero overall so a real failure keeps surfacing.
-    script = ''
-      status=0
-      rclone sync rustfs:backups b2:minz-homelab-backups --exclude "/tofu-state/**" --checkers 8 --transfers 4 || status=1
-      rclone sync rustfs:tofu-state b2:minz-homelab-backups/tofu-state --checkers 8 --transfers 4 || status=1
-      exit "$status"
-    '';
   };
 
   # after the fleet's last restic window (media-0, 06:00 America/New_York + 30m)
