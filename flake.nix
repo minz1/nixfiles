@@ -509,6 +509,7 @@
                   "needs networking.firewall.backend".networking.nftables.enable = lib.mkForce false;
                   "WireGuard interface in trustedInterfaces".networking.firewall.trustedInterfaces = [ "wg0" ];
                   "also open to every source".networking.firewall.allowedTCPPorts = [ 1 ];
+                  "plain per-interface firewall ports".networking.firewall.interfaces.wg0.allowedTCPPorts = [ 22 ];
                 };
           }
         );

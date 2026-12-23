@@ -51,7 +51,6 @@ in
   ];
 
   networking.firewall.interfaces.${lanInterface}.allowedUDPPorts = [ link.port ];
-  networking.firewall.interfaces.${link.interface}.allowedTCPPorts = [ 22 ];
   networking.firewall.extraInputRules = lib.mkIf (config.homelab.wireguard.fleetTCPPorts != [ ]) ''
     iifname "${link.interface}" ip saddr ${desktopIp} tcp dport { ${
       lib.concatMapStringsSep ", " toString config.homelab.wireguard.fleetTCPPorts

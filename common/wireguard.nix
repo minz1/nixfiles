@@ -92,10 +92,20 @@ let
   fleetPorts = config.homelab.wireguard.fleetTCPPorts;
   csv = lib.concatMapStringsSep ", " toString;
   wgInterfaces = lib.mapAttrsToList (_: n: n.interface) wireguardNetworks;
+  allWgInterfaces = lib.unique (wgInterfaces ++ lib.attrNames config.networking.wireguard.interfaces);
   opens = c: port: lib.elem port (c.allowedTCPPorts or [ ]);
   openToAll = lib.filter (
-    port: lib.any (c: opens c port) ([ fw ] ++ map (i: fw.interfaces.${i} or { }) wgInterfaces)
+    port: lib.any (c: opens c port) ([ fw ] ++ map (i: fw.interfaces.${i} or { }) allWgInterfaces)
   ) fleetPorts;
+  plainPortInterfaces = lib.filter (
+    i:
+    lib.any (option: (fw.interfaces.${i} or { }).${option} or [ ] != [ ]) [
+      "allowedTCPPorts"
+      "allowedTCPPortRanges"
+      "allowedUDPPorts"
+      "allowedUDPPortRanges"
+    ]
+  ) allWgInterfaces;
 in
 {
   options.homelab.wireguard.fleetTCPPorts = lib.mkOption {
@@ -182,12 +192,16 @@ in
         message = "homelab.wireguard.fleetTCPPorts needs networking.firewall.backend = \"nftables\" (extraInputRules renders only there).";
       }
       {
-        assertion = !lib.any (i: lib.elem i fw.trustedInterfaces) wgInterfaces;
+        assertion = !lib.any (i: lib.elem i fw.trustedInterfaces) allWgInterfaces;
         message = "common/wireguard.nix: a WireGuard interface in trustedInterfaces opens every port to every peer.";
       }
       {
         assertion = openToAll == [ ];
         message = "homelab.wireguard.fleetTCPPorts ${csv openToAll} also open to every source via allowedTCPPorts (global or WireGuard interface).";
+      }
+      {
+        assertion = plainPortInterfaces == [ ];
+        message = "common/wireguard.nix: WireGuard interface(s) ${lib.concatStringsSep ", " plainPortInterfaces} set plain per-interface firewall ports; use homelab.wireguard.fleetTCPPorts instead.";
       }
     ];
   };
