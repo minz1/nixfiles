@@ -7,13 +7,16 @@ trap 'rm -f "$tmp"' EXIT
 read_device() {
     local path report rc=0
     path="$(readlink -f -- "$1")" || return 1
-    report="$(timeout 45 smartctl --json=c -a "$path")" || rc=$?
+    report="$(timeout 45 smartctl --json=c -x "$path")" || rc=$?
     jq -ce --arg device "${path##*/}" '
         def numeric: select(type == "number");
         def wear:
             .model_family as $family
             | first(
                 (.nvme_smart_health_information_log.percentage_used | numeric),
+                (.ata_device_statistics.pages[]?.table[]?
+                    | select(.name == "Percentage Used Endurance Indicator")
+                    | .value | numeric),
                 (.ata_smart_attributes.table[]?
                     | select(.name | IN("Media_Wearout_Indicator", "Percent_Lifetime_Remain",
                         "Wear_Leveling_Count", "SSD_Life_Left"))

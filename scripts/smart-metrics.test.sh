@@ -8,7 +8,7 @@ mkdir "$work/bin" "$work/out" "$work/dev" "$work/reports"
 
 echo "#!$BASH" > "$work/bin/smartctl"
 cat >> "$work/bin/smartctl" << 'STUB'
-[ "$1" = --json=c ] && [ "$2" = -a ] || exit 1
+[ "$1" = --json=c ] && [ "$2" = -x ] || exit 1
 name="${3##*/}"
 [ ! -f "$REPORTS/$name" ] || cat "$REPORTS/$name"
 [ ! -f "$REPORTS/$name.status" ] || exit "$(cat "$REPORTS/$name.status")"
@@ -40,7 +40,7 @@ reset() {
 {"model_name":"SAMSUNG MZALQ256HAJD-000L1","smart_status":{"passed":true},"temperature":{"current":41},"nvme_smart_health_information_log":{"percentage_used":7}}
 JSON
     cat > "$REPORTS/sda" << 'JSON'
-{"model_family":"WD Blue / Red / Green SSDs","model_name":"WDC  WDBNCE5000PNC","smart_status":{"passed":true},"temperature":{"current":35},"ata_smart_attributes":{"table":[{"id":9,"name":"Power_On_Hours","value":100,"raw":{"value":9000}},{"id":230,"name":"Media_Wearout_Indicator","value":6,"raw":{"value":6695923090967}}]}}
+{"model_name":"WDC  WDBNCE5000PNC","smart_status":{"passed":true},"temperature":{"current":35},"ata_device_statistics":{"pages":[{"number":7,"table":[{"offset":8,"name":"Percentage Used Endurance Indicator","value":11}]}]},"ata_smart_attributes":{"table":[{"id":9,"name":"Power_On_Hours","value":100,"raw":{"value":9000}},{"id":230,"name":"Unknown_SSD_Attribute","value":13,"raw":{"value":14688974671196}},{"id":233,"name":"Media_Wearout_Indicator","value":100,"raw":{"value":57669}}]}}
 JSON
 }
 
@@ -51,13 +51,20 @@ has "smart_device_healthy{$sata} 1"
 has "smart_device_temperature_celsius{$nvme} 41"
 has "smart_device_temperature_celsius{$sata} 35"
 has "smart_device_wear_percent{$nvme} 7"
-has "smart_device_wear_percent{$sata} 6"
+has "smart_device_wear_percent{$sata} 11"
 has 'smart_metrics_scrape_success 1'
 [ "$(stat -c %a "$prom")" = 644 ] || fail "mode is not 0644"
 [ "$(grep -c '^# TYPE' "$prom")" = 4 ] || fail "TYPE lines repeated"
 
+cat > "$REPORTS/sda" << 'JSON'
+{"model_family":"WD Blue / Red / Green SSDs","model_name":"WDC  WDBNCE5000PNC","smart_status":{"passed":true},"temperature":{"current":35},"ata_smart_attributes":{"table":[{"id":230,"name":"Media_Wearout_Indicator","value":6,"raw":{"value":6695923090967}}]}}
+JSON
+run
+has "smart_device_wear_percent{$sata} 6"
+
 for name in Media_Wearout_Indicator Percent_Lifetime_Remain Wear_Leveling_Count SSD_Life_Left; do
     jq -c --arg name "$name" '.model_family = "Other SSDs"
+        | del(.ata_device_statistics)
         | .ata_smart_attributes.table = [{id: 233, name: $name, value: 88, raw: {value: 5}}]' \
         "$REPORTS/sda" > "$work/other"
     mv "$work/other" "$REPORTS/sda"
