@@ -18,6 +18,19 @@ let
   criticalRe = lib.concatStringsSep "|" criticalInstances;
   homeNixInstance = "${fleet.addressOf topology.services.loki.host "minz-home-nix-0"}:${toString topology.hostPorts.node-exporter}";
   vultrHubInstance = "${fleet.addressOf topology.services.loki.host "minz-vultr-nix-0"}:${toString topology.hostPorts.node-exporter}";
+  memoryAvailablePercent =
+    selector:
+    "node_memory_MemAvailable_bytes{${selector}} / node_memory_MemTotal_bytes{${selector}} * 100";
+  memoryLowExpr = ''
+    (${memoryAvailablePercent ''instance!="${homeNixInstance}"''})
+    or (
+      (${memoryAvailablePercent ''instance="${homeNixInstance}"''})
+      and on (instance) (
+        (1 - node_memory_SwapFree_bytes / node_memory_SwapTotal_bytes) > 0.75
+        or rate(node_pressure_memory_waiting_seconds_total[5m]) > 0.1
+      )
+    )
+  '';
   # internet names only: home.arpa and reverse/local zones are LAN noise (Ruckus AP lookups)
   nxdomainSelector = ''{job="adguard-querylog"} | json | Rcode="3" | QH=~".+\\..+" | QH!~".+\\.(home\\.arpa|in-addr\\.arpa|ip6\\.arpa|local|lan|invalid|internal)"'';
   nodeTargets =
@@ -269,11 +282,11 @@ in
             (mkThresholdRule {
               uid = "memory-low";
               title = "Available memory low";
-              expr = "node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100";
+              expr = memoryLowExpr;
               evaluatorType = "lt";
               evaluatorParams = [ 5 ];
               for = "15m";
-              summary = "{{ $labels.instance }} has under 5% memory available";
+              summary = "{{ $labels.instance }} has under 5% memory available (the Incus host alerts only with swap over 75% used or memory pressure over 10%)";
             })
             (mkThresholdRule {
               uid = "zfs-pool-unhealthy";
@@ -353,6 +366,32 @@ in
               for = "5m";
               severity = "critical";
               summary = "{{ $labels.instance }} /var/lib/rustfs is missing from node_exporter while the host is up — RustFS block volume may be unmounted";
+            })
+            (mkThresholdRule {
+              uid = "forgejo-update-available";
+              title = "Forgejo update available";
+              expr = "forgejo_update_available";
+              evaluatorType = "gt";
+              evaluatorParams = [ 0 ];
+              summary = "Forgejo {{ $labels.latest }} is out and git-0 runs {{ $labels.deployed }}; use the fast track in docs/ops.md";
+            })
+            (mkThresholdRule {
+              uid = "forgejo-security-advisory";
+              title = "New Forgejo security announcement";
+              expr = "time() - forgejo_security_advisory_latest_timestamp";
+              evaluatorType = "lt";
+              evaluatorParams = [ 604800 ];
+              summary = "Forgejo posted a security announcement in the last 7 days: codeberg.org/forgejo/security-announcements/issues";
+            })
+            (mkThresholdRule {
+              uid = "forgejo-advisory-check-stale";
+              title = "Forgejo advisory check stale";
+              expr = "time() - forgejo_advisory_check_last_success_timestamp_seconds";
+              evaluatorType = "gt";
+              evaluatorParams = [ 86400 ];
+              for = "30m";
+              noDataState = "Alerting";
+              summary = "No successful Forgejo release and advisory check in 24h; see journalctl -u forgejo-advisory-check on obs-0";
             })
             (mkLogCountRule {
               uid = "oom-kill";

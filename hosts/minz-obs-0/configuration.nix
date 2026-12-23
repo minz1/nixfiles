@@ -17,6 +17,22 @@ let
   blackboxPort = 9115;
   adguardExporterPort = 9618;
   certDir = "/var/lib/acme/minz-obs-0.internal";
+  textfileDir = "/run/prometheus-node-exporter-textfile";
+  forgejoAdvisoryCheck = pkgs.writeShellApplication {
+    name = "forgejo-advisory-check";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.gnused
+      pkgs.jq
+    ];
+    runtimeEnv = {
+      TEXTFILE_DIR = textfileDir;
+      FORGEJO_API_URL = "https://codeberg.org/api/v1/repos/forgejo";
+      FORGEJO_VERSION_URL = "https://git.minz1.com/api/v1/version";
+    };
+    text = builtins.readFile ../../scripts/forgejo-advisory-check.sh;
+  };
 
   mtlsClient = {
     ca_file = "/etc/ssl/internal-ca.crt";
@@ -395,6 +411,28 @@ in
       OnActiveSec = "1min";
       OnUnitActiveSec = "2min";
       AccuracySec = "15s";
+    };
+  };
+
+  systemd.services.forgejo-advisory-check = {
+    description = "Export Forgejo release and security announcement status to the node exporter textfile collector";
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = mkHardened { } // {
+      Type = "oneshot";
+      ExecStart = lib.getExe forgejoAdvisoryCheck;
+      ProtectSystem = "strict";
+      ReadWritePaths = [ textfileDir ];
+      TimeoutStartSec = "10min";
+    };
+  };
+
+  systemd.timers.forgejo-advisory-check = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "5min";
+      OnUnitActiveSec = "6h";
+      AccuracySec = "1min";
     };
   };
 
