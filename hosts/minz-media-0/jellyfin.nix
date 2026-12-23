@@ -6,16 +6,17 @@
 }:
 
 {
+  imports = [ ./jellyfin-reconcile.nix ];
+
   sops.secrets.jellyfin_admin_password = { };
 
   hardware.graphics.enable = true;
   hardware.graphics.extraPackages = with pkgs; [
     intel-media-driver
     intel-compute-runtime
-    vpl-gpu-rt # Required for Intel Arc (DG2) QuickSync support
+    vpl-gpu-rt
   ];
 
-  # one-time setup wizard completion, so a fresh volume comes up usable without clicking through the UI
   systemd.services.jellyfin-init = {
     description = "Jellyfin one-time setup wizard";
     after = [ "jellyfin.service" ];
@@ -84,23 +85,7 @@
     '';
   };
 
-  # jellyfin needs render+video group membership to access /dev/dri/renderD128 in the container.
-  sops.secrets.sonarr_api_key.restartUnits = [ "jellyfin.service" ];
-  sops.secrets.radarr_api_key.restartUnits = [ "jellyfin.service" ];
-
-  systemd.services.jellyfin = {
-    after = [ "seerr.service" ];
-    serviceConfig = {
-      LimitCORE = 0;
-      ExecStartPre = [
-        "+${
-          pkgs.writers.writePython3 "jellyfin-enhanced-keys" { } (
-            builtins.readFile ./jellyfin-enhanced-keys.py
-          )
-        }"
-      ];
-    };
-  };
+  systemd.services.jellyfin.serviceConfig.LimitCORE = 0;
 
   users.users.jellyfin.extraGroups = [
     "render"
@@ -114,10 +99,10 @@
       type = "qsv";
       device = "/dev/dri/renderD128";
     };
-    forceEncodingConfig = true;
     transcoding = {
       enableHardwareEncoding = true;
       throttleTranscoding = true;
+      deleteSegments = true;
       enableToneMapping = true;
       hardwareDecodingCodecs = {
         h264 = true;
