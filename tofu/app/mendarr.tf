@@ -10,6 +10,7 @@ resource "authentik_provider_proxy" "mendarr" {
   mode               = "forward_single"
 
   access_token_validity = "hours=24"
+  intercept_header_auth = false
 }
 
 resource "authentik_application" "mendarr" {
