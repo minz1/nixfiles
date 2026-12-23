@@ -30,11 +30,14 @@ in
   users.users.minz1 = {
     isNormalUser = true;
     extraGroups = [ "wheel" ];
-    shell = pkgs.fish;
+    shell = pkgs.zsh;
     linger = true;
   };
 
-  programs.fish.enable = true;
+  programs.zsh = {
+    enable = true;
+    enableGlobalCompInit = false;
+  };
   documentation.man.cache.enable = false;
 
   environment.interactiveShellInit = ''
@@ -114,24 +117,26 @@ in
 
     home.file.".jdks/temurin-25".source = pkgs.temurin-bin-25;
 
-    programs.fish = {
-      shellAbbrs = {
+    programs.zsh = {
+      shellAliases = {
         nrs = "sudo nixos-rebuild switch --flake ~/projects/nixfiles#minz-desktop";
       };
 
-      interactiveShellInit = lib.mkAfter ''
-        for f in ~/.cache/llm-agents-update ~/.cache/desktop-updates
-          if test -s $f
-            set_color yellow; cat $f; set_color normal
-          end
-        end
+      initContent = lib.mkAfter ''
+        for f in ~/.cache/llm-agents-update ~/.cache/desktop-updates; do
+          if [ -s "$f" ]; then
+            printf '\033[33m'
+            cat "$f"
+            printf '\033[0m'
+          fi
+        done
 
-        if isatty stdin; and set -q SSH_AUTH_SOCK
+        if [ -t 0 ] && [ -n "''${SSH_AUTH_SOCK:-}" ]; then
           ssh-add -l >/dev/null 2>&1
-          if test $status -eq 1
+          if [ $? -eq 1 ]; then
             ssh-add ~/.ssh/id_ed25519
-          end
-        end
+          fi
+        fi
       '';
     };
 
