@@ -682,6 +682,15 @@ in
               for = "10m";
               summary = "Jellyfin ran transcodes on minz-media-0 in the last 1h but Loki received 0 jellyfin-transcode log lines (check Alloy ACLs/tailing)";
             })
+            (mkLogCountRule {
+              uid = "jellyfin-ldap-bind-fail";
+              title = "Jellyfin cannot bind to LDAP";
+              logql = ''sum by (host) (count_over_time({host="minz-media-0", job="systemd-journal", unit="jellyfin.service"} |= "Jellyfin.Plugin.LDAP_Auth" |~ "Failed to Connect or Bind to server|Failed to filter users with|Failed to check for admin with" !~ `(?i)Bind to server as user "?(?:cn|uid)=(?:"[^"]*"|\\.|[^,"\\])+,ou=users,` [30m]))'';
+              threshold = 0;
+              from = 1800;
+              for = "1m";
+              summary = "Jellyfin's LDAP plugin failed to connect, bind as ldap-bind or search on {{ $labels.host }}: Jellyfin and Seerr logins are failing. Check authentik's LDAP outpost, then jellyfin-reconcile";
+            })
           ];
         }
       ];
