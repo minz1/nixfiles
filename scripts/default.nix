@@ -299,6 +299,25 @@ in
           touch $out
         '';
 
+    sops-policy-test =
+      pkgs.runCommand "sops-policy-test"
+        {
+          nativeBuildInputs = [
+            (pkgs.python3.withPackages (ps: [
+              ps.flake8
+              ps.pyyaml
+            ]))
+          ];
+        }
+        ''
+          cp -r ${./.} scripts
+          chmod -R u+w scripts
+          cd scripts
+          flake8 --extend-ignore E501 sops_policy_check.py sops_policy_check_test.py
+          python3 -W error::ResourceWarning -m unittest sops_policy_check_test
+          touch $out
+        '';
+
     crowdsec-sync-home-ip-test =
       pkgs.runCommand "crowdsec-sync-home-ip-test"
         {

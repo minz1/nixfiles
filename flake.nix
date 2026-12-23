@@ -439,6 +439,16 @@
                 else
                   builtins.seq (builtins.toJSON fleetJson.contracts) "touch $out"
               );
+            sops-policy =
+              pkgs.runCommand "sops-policy"
+                { nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pyyaml ])) ]; }
+                ''
+                  mkdir root
+                  ln -s ${./.sops.yaml} root/.sops.yaml
+                  cp -r ${./secrets} root/secrets
+                  python3 ${./scripts/sops_policy_check.py} --root root --fleet-json ${pkgs.writeText "fleet.json" (builtins.toJSON fleetJson)}
+                  touch $out
+                '';
             contracts-recyclarr =
               let
                 lp = fleet.contracts.localPorts.minz-media-0;
