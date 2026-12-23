@@ -64,7 +64,7 @@ in
     '';
   };
 
-  services.postgresql.package = pkgs.postgresql_17;
+  services.postgresql.package = pkgs.postgresql_18;
 
   services.authentik = {
     enable = true;
