@@ -3,58 +3,50 @@
 locals {
   schema_indexers = {
     yts = {
-      name         = "YTS"
-      priority     = 25
-      flaresolverr = false
-      fields       = [{ name = "definitionFile", text_value = "yts" }]
+      name     = "YTS"
+      priority = 25
+      fields   = [{ name = "definitionFile", text_value = "yts" }]
     }
     nyaa = {
-      name         = "Nyaa.si"
-      priority     = 5
-      flaresolverr = false
-      fields       = [{ name = "definitionFile", text_value = "nyaasi" }]
+      name     = "Nyaa.si"
+      priority = 5
+      fields   = [{ name = "definitionFile", text_value = "nyaasi" }]
     }
     animetosho = {
-      name         = "AnimeTosho"
-      priority     = 5
-      flaresolverr = false
+      name     = "AnimeTosho"
+      priority = 5
       fields = [
         { name = "baseUrl", text_value = "https://feed.animetosho.net" },
         { name = "apiPath", text_value = "/api" },
       ]
     }
     animetosho_usenet = {
-      name         = "AnimeTosho (Usenet)"
-      priority     = 5
-      flaresolverr = false
+      name     = "AnimeTosho (Usenet)"
+      priority = 5
       fields = [
         { name = "baseUrl", text_value = "https://feed.animetosho.net" },
         { name = "apiPath", text_value = "/api" },
       ]
     }
     subsplease = {
-      name         = "SubsPlease"
-      priority     = 5
-      flaresolverr = false
-      fields       = []
+      name     = "SubsPlease"
+      priority = 5
+      fields   = []
     }
     knaben = {
-      name         = "Knaben"
-      priority     = 25
-      flaresolverr = false
-      fields       = []
+      name     = "Knaben"
+      priority = 25
+      fields   = []
     }
     torrents_csv = {
-      name         = "TorrentsCSV"
-      priority     = 25
-      flaresolverr = false
-      fields       = [{ name = "baseUrl", text_value = "https://torrents-csv.com" }]
+      name     = "TorrentsCSV"
+      priority = 25
+      fields   = [{ name = "baseUrl", text_value = "https://torrents-csv.com" }]
     }
     tpb = {
-      name         = "The Pirate Bay"
-      priority     = 25
-      flaresolverr = false
-      fields       = [{ name = "definitionFile", text_value = "thepiratebay" }]
+      name     = "The Pirate Bay"
+      priority = 25
+      fields   = [{ name = "definitionFile", text_value = "thepiratebay" }]
     }
   }
 }
@@ -75,7 +67,6 @@ resource "prowlarr_indexer" "public" {
   redirect        = data.prowlarr_indexer_schema.public[each.key].protocol == "usenet"
   app_profile_id  = 1
   priority        = each.value.priority
-  tags            = each.value.flaresolverr ? [prowlarr_tag.flaresolverr.id] : null
   fields          = each.value.fields
 
   lifecycle {

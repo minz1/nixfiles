@@ -28,9 +28,6 @@ in
     comet = {
       image = "ghcr.io/g0ldyy/comet:latest@sha256:31a41fa64ed2e174fe0bae915a168a0c77ae4bca17b7efb8fa3a31d7c9f164ea";
     };
-    flaresolverr = {
-      image = "ghcr.io/flaresolverr/flaresolverr:latest@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767";
-    };
     minecraftServer = {
       image = "docker.io/itzg/minecraft-server:java21@sha256:91a15127cc8c92f0cbd0464377c04f1224bf1c96e46c9a1c1fb1dc92842f4aea";
     };

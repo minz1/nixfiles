@@ -72,7 +72,6 @@ in
       seadexerr.port = 6868;
       zilean.port = 8181;
       comet.port = 8000;
-      flaresolverr.port = 8191;
       audiobookshelf.port = 13378;
       bindery.port = 8787;
     };

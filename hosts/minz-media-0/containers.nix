@@ -89,15 +89,6 @@ in
           };
         };
 
-        flaresolverr = {
-          rootlessConfig.uid = 902;
-          containerConfig = {
-            inherit (pins.images.flaresolverr) image;
-            publishPorts = [ "127.0.0.1:${toString lp.flaresolverr.port}:8191" ];
-            environments.LOG_LEVEL = "info";
-          };
-        };
-
         seadexerr = {
           rootlessConfig.uid = 902;
           containerConfig = {

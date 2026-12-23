@@ -141,17 +141,6 @@ resource "radarr_download_client_sabnzbd" "decypharr_usenet" {
   remove_failed_downloads    = true
 }
 
-resource "prowlarr_tag" "flaresolverr" {
-  label = "flaresolverr"
-}
-
-resource "prowlarr_indexer_proxy_flaresolverr" "flaresolverr" {
-  name            = "flaresolverr"
-  host            = local.local_url.flaresolverr
-  request_timeout = 60
-  tags            = [prowlarr_tag.flaresolverr.id]
-}
-
 removed {
   from = sonarr_custom_format.seadex
   lifecycle {
