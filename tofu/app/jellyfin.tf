@@ -36,10 +36,6 @@ data "authentik_certificate_key_pair" "ldap_outpost" {
   name = "ldap-outpost"
 }
 
-data "authentik_stage" "default_password" {
-  name = "default-authentication-password"
-}
-
 data "authentik_stage" "default_login" {
   name = "default-authentication-login"
 }
@@ -53,10 +49,15 @@ resource "authentik_flow" "ldap_bind" {
   authentication = "require_outpost"
 }
 
+resource "authentik_stage_password" "ldap_bind" {
+  name     = "ldap-bind-password"
+  backends = ["authentik.core.auth.InbuiltBackend"]
+}
+
 resource "authentik_stage_identification" "ldap_bind" {
   name           = "ldap-identification"
   user_fields    = ["username"]
-  password_stage = data.authentik_stage.default_password.id
+  password_stage = authentik_stage_password.ldap_bind.id
 }
 
 resource "authentik_stage_deny" "ldap_bind" {
