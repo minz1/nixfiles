@@ -168,7 +168,7 @@
         nix_gib = 60;
         total_gib = 100;
         cpus = 4;
-        memory_gib = 2;
+        memory_gib = 4;
       };
       networks.incus_bridge.ip = "10.10.0.13";
     };
