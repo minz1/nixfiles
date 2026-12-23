@@ -352,4 +352,14 @@ in
       Persistent = true;
     };
   };
+
+  homelab.backups.targets.books = {
+    paths = [ "/data/books" ];
+    prepareCommand = "${pkgs.util-linux}/bin/mountpoint -q /data/books";
+    timerConfig = {
+      OnCalendar = "*-*-* 03:30:00 America/New_York";
+      RandomizedDelaySec = "30m";
+      Persistent = true;
+    };
+  };
 }

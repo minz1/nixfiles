@@ -178,8 +178,8 @@ in
   services.caddy = {
     enable = true;
     package = pkgs.caddy.withPlugins {
-      plugins = [ "github.com/mholt/caddy-l4@v0.1.2" ];
-      hash = "sha256-orq1LkXp8KeBLsp1eoRQ+dHGeM9t+R47Be58s0/irWI=";
+      plugins = [ "github.com/mholt/caddy-l4@v0.1.3" ];
+      hash = "sha256-twZqaTXvLUkywYEut5nYvFM3zoXa8AotXltz+gUZV30=";
     };
 
     settings.apps = {

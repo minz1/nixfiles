@@ -103,6 +103,25 @@ let
     </html>
   '';
 
+  maintenancePage = pkgs.writeTextDir "index.html" ''
+    <!doctype html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Temporarily unavailable</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.5; background: #fafafa; color: #1a1a1a; }
+      @media (prefers-color-scheme: dark) { body { background: #161616; color: #e8e8e8; } }
+    </style>
+    </head>
+    <body>
+    <h1>Temporarily unavailable</h1>
+    <p>This service is down for maintenance or cannot be reached. Please try again in a few minutes.</p>
+    </body>
+    </html>
+  '';
+
   arrApps = [
     "sonarr"
     "radarr"
@@ -154,14 +173,17 @@ let
       extra ? null,
       clientAuth ? false,
       http1 ? false,
+      maintenance ? true,
     }:
     {
       extraConfig = ''
         ${headers}
+        ${lib.optionalString maintenance "import maintenance_page"}
         crowdsec
         reverse_proxy https://${endpoint.ip}:${toString endpoint.port} {
           header_up Host {http.request.host}${lib.optionalString (extra != null) "\n  ${extra}"}
           ${mkTransport { inherit clientAuth http1; }}
+          ${lib.optionalString maintenance "import maintenance_upstream"}
         }
       '';
     };
@@ -408,10 +430,10 @@ in
     package =
       (pkgs.caddy.withPlugins {
         plugins = [
-          "github.com/hslatman/caddy-crowdsec-bouncer/http@v0.14.1"
-          "github.com/mholt/caddy-l4@v0.1.2"
+          "github.com/hslatman/caddy-crowdsec-bouncer/http@v0.15.2"
+          "github.com/mholt/caddy-l4@v0.1.3"
         ];
-        hash = "sha256-jhpZuavA64N5EKBCSFzvLow5e9s7FPMrBscnA4r2M1k=";
+        hash = "sha256-iJDmSt7GIswZnF2ni5kZHBUjPXOCkPM9Q4qeD50+Y44=";
       }).overrideAttrs
         (_: {
           doInstallCheck = false;
@@ -452,11 +474,46 @@ in
         }
       }
 
+      (browser_matcher) {
+        @browser {
+          header Accept *text/html*
+          not header_regexp Accept (?i)text/html[^,]*;\s*q=0(\.0+)?(\s*;|\s*,|$)
+          not path /api /api/* /*/api /*/api/* /application/o /application/o/*
+        }
+      }
+
+      (maintenance_upstream) {
+        @unavailable status 502 503 504
+        handle_response @unavailable {
+          import browser_matcher
+          handle @browser {
+            error "upstream unavailable" {rp.status_code}
+          }
+          handle {
+            copy_response
+          }
+        }
+      }
+
       (forward_auth_authentik) {
         forward_auth https://${authentik.ip}:${toString authentik.port} {
           uri /outpost.goauthentik.io/auth/caddy
           copy_headers X-authentik-username X-authentik-groups X-authentik-email X-authentik-name X-authentik-uid
           ${clientAuthTransport}
+          import maintenance_upstream
+        }
+      }
+
+      (maintenance_page) {
+        handle_errors 502 503 504 {
+          import browser_matcher
+          handle @browser {
+            import security_headers
+            header Cache-Control no-store
+            root * ${maintenancePage}
+            rewrite * /index.html
+            file_server
+          }
         }
       }
     '';
@@ -491,6 +548,7 @@ in
           }'';
         extra = "flush_interval -1";
         http1 = true;
+        maintenance = false;
       };
 
       ${hosts.seerr} = mkProxyVhost { endpoint = media; };
@@ -512,6 +570,7 @@ in
       ${hosts.admin} = {
         extraConfig = ''
           import security_headers
+          import maintenance_page
           crowdsec
 
           handle /outpost.goauthentik.io/* {
@@ -525,6 +584,7 @@ in
             reverse_proxy https://${servicesCaddy.ip}:${toString servicesCaddy.port} {
               header_up Host {http.request.host}
               ${clientAuthTransport}
+              import maintenance_upstream
             }
           }
 
@@ -537,6 +597,7 @@ in
       ${hosts.arr} = {
         extraConfig = ''
           import security_headers
+          import maintenance_page
           crowdsec
 
           handle /outpost.goauthentik.io/* {
@@ -550,6 +611,7 @@ in
               import forward_auth_authentik
               reverse_proxy https://${media.ip}:${toString media.port} {
                 header_up Host {http.request.host}
+                import maintenance_upstream
               }
             }
           '') arrApps}
@@ -563,6 +625,7 @@ in
       ${hosts.download} = {
         extraConfig = ''
           import security_headers
+          import maintenance_page
           crowdsec
 
           handle /outpost.goauthentik.io/* {
@@ -590,6 +653,7 @@ in
               header_up -X-Authentik-*
               header_up Authorization "token {env.ATM10_DOWNLOAD_TOKEN}"
               header_down -Set-Cookie
+              import maintenance_upstream
               ${mkTransport {
                 clientAuth = true;
                 http1 = true;
