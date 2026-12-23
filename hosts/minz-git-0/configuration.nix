@@ -56,7 +56,7 @@ in
     content = "${runner.id}${config.sops.placeholder.runner_token}";
   };
 
-  services.postgresql.package = pkgs.postgresql_18;
+  services.postgresql.package = pkgs.postgresql_19;
 
   # sshd runs `forgejo serv` as this user, so it is Forgejo's run user and the git@ in clone URLs
   users.users.git = {

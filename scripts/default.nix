@@ -268,7 +268,7 @@ in
             forgejo
             gawk
             gnugrep
-            postgresql_18
+            postgresql_19
           ];
         }
         ''
