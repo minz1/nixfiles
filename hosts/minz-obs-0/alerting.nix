@@ -13,6 +13,7 @@ let
       [
         "minz-vultr-nix-0"
         "minz-pki-0"
+        "minz-services-0"
       ];
   criticalRe = lib.concatStringsSep "|" criticalInstances;
   homeNixInstance = "${fleet.addressOf topology.services.loki.host "minz-home-nix-0"}:${toString topology.hostPorts.node-exporter}";
@@ -175,6 +176,21 @@ in
             }
           ];
         }
+        {
+          orgId = 1;
+          name = "offfleet-critical";
+          receivers = [
+            {
+              uid = "discord-critical";
+              type = "discord";
+              settings = {
+                url = "$DISCORD_OPS_WEBHOOK_URL";
+                title = "{{ .CommonLabels.alertname }} — {{ .Status }}";
+                message = "{{ len .Alerts }} alert(s) — {{ .CommonAnnotations.summary }}";
+              };
+            }
+          ];
+        }
       ];
     };
 
@@ -241,13 +257,13 @@ in
             })
             (mkThresholdRule {
               uid = "node-scrape-down-critical";
-              title = "Hub/PKI metrics unreachable";
+              title = "Hub/PKI/services metrics unreachable";
               expr = ''up{job="node", instance=~"${criticalRe}"}'';
               evaluatorType = "lt";
               evaluatorParams = [ 1 ];
               for = "10m";
               severity = "critical";
-              summary = "{{ $labels.instance }} (WireGuard hub or step-ca) scrape failing — host down, exporter down, or its TLS cert invalid";
+              summary = "{{ $labels.instance }} (WireGuard hub, step-ca, or services/ntfy host) scrape failing — host down, exporter down, or its TLS cert invalid";
             })
             (mkThresholdRule {
               uid = "memory-low";
@@ -265,6 +281,7 @@ in
               expr = ''max by (zpool, state) (node_zfs_zpool_state{state!="online"})'';
               evaluatorType = "gt";
               evaluatorParams = [ 0 ];
+              severity = "critical";
               summary = "ZFS pool {{ $labels.zpool }} is {{ $labels.state }}";
             })
             (mkThresholdRule {
@@ -806,11 +823,36 @@ in
             {
               object_matchers = [
                 [
+                  "probe"
+                  "="
+                  "ntfy"
+                ]
+              ];
+              receiver = "offfleet-critical";
+              repeat_interval = "1h";
+              continue = false;
+            }
+            {
+              object_matchers = [
+                [
                   "severity"
                   "="
                   "critical"
                 ]
               ];
+              receiver = "offfleet-critical";
+              repeat_interval = "1h";
+              continue = true;
+            }
+            {
+              object_matchers = [
+                [
+                  "severity"
+                  "="
+                  "critical"
+                ]
+              ];
+              receiver = "homelab-alerts";
               repeat_interval = "1h";
             }
           ];

@@ -121,6 +121,7 @@ in
         "grafana_admin_password"
         "grafana_secret_key"
         "grafana_oauth_client_secret"
+        "discord_ops_webhook_url"
       ]
       (_: {
         owner = "grafana";
@@ -131,7 +132,10 @@ in
     restartUnits = [
       "grafana.service"
     ];
-    content = "NTFY_PASSWORD=${config.sops.placeholder.ntfy_grafana_password}";
+    content = ''
+      NTFY_PASSWORD=${config.sops.placeholder.ntfy_grafana_password}
+      DISCORD_OPS_WEBHOOK_URL=${config.sops.placeholder.discord_ops_webhook_url}
+    '';
     owner = "grafana";
   };
 

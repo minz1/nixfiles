@@ -348,6 +348,55 @@ in
   sops.secrets."adguard_exporter_env".restartUnits = [
     "adguard-exporter.service"
   ];
+  sops.secrets."healthchecks_ping_url" = { };
+
+  systemd.services.obs-deadman = {
+    description = "Healthchecks.io dead-man heartbeat for minz-obs-0";
+    after = [
+      "network-online.target"
+      "grafana.service"
+      "victoriametrics.service"
+      "loki.service"
+    ];
+    wants = [ "network-online.target" ];
+    serviceConfig = mkHardened { } // {
+      Type = "oneshot";
+      DynamicUser = true;
+      LoadCredential = [ "hc_url:${config.sops.secrets."healthchecks_ping_url".path}" ];
+      TimeoutStartSec = "30s";
+      ExecStart = lib.getExe (
+        pkgs.writeShellApplication {
+          name = "obs-deadman";
+          runtimeInputs = [
+            pkgs.curl
+            pkgs.jq
+          ];
+          text = ''
+            curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:${toString grafanaPort}/api/health"
+            curl -fsS --max-time 5 --get --data-urlencode 'query=vector(1)' "http://127.0.0.1:${toString victoriaPort}/api/v1/query" \
+              | jq -e '.status == "success" and (.data.result | length) == 1' >/dev/null
+            curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:${toString lokiPort}/ready"
+            jq -Rrs 'sub("[\\r\\n]+$"; "") | "url = \(tojson)"' "$CREDENTIALS_DIRECTORY/hc_url" \
+              | curl -fs --max-time 10 -o /dev/null \
+                  -X POST \
+                  -H 'Content-Type: application/json' \
+                  --data '{"status":"ok","source":"minz-obs-0"}' \
+                  --config -
+          '';
+        }
+      );
+    };
+  };
+
+  systemd.timers.obs-deadman = {
+    description = "Run obs-deadman heartbeat every 2 minutes";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "1min";
+      OnUnitActiveSec = "2min";
+      AccuracySec = "15s";
+    };
+  };
 
   systemd.services.adguard-exporter = {
     description = "Prometheus exporter for AdGuard Home";
