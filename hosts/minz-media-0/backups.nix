@@ -40,6 +40,19 @@ in
       Persistent = true;
     };
   };
+  homelab.backups.targets.custom-media-meta = {
+    paths = [
+      "/data/library/custom-tv"
+      "/data/library/custom-movies"
+    ];
+    # Back up symlinks, .nfo files, sidecar subs, and artwork while guaranteeing large local/hardlinked videos are never uploaded.
+    extraBackupArgs = [ "--exclude-larger-than=16M" ];
+    timerConfig = {
+      OnCalendar = "*-*-* 05:00:00";
+      RandomizedDelaySec = "30m";
+      Persistent = true;
+    };
+  };
   homelab.backups.targets.decypharr-usenet = {
     paths = [
       "/var/lib/decypharr/usenet/meta"

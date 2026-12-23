@@ -26,6 +26,21 @@ let
     };
     text = builtins.readFile ../../scripts/decypharr-metrics.sh;
   };
+  decypharrCustomRepair = pkgs.writeShellApplication {
+    name = "decypharr-custom-repair";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.findutils
+      pkgs.jq
+    ];
+    runtimeEnv = {
+      CURL_CONFIG = config.sops.templates.decypharr-metrics-curl.path;
+      DECYPHARR_URL = "http://127.0.0.1:${toString decypharrPort}";
+      DECYPHARR_ALL_DIR = "/mnt/decypharr/__all__";
+    };
+    text = builtins.readFile ../../scripts/decypharr-custom-repair.sh;
+  };
 in
 {
   sops.secrets."mendarr-agent-env".restartUnits = [
@@ -104,6 +119,27 @@ in
     timerConfig.OnCalendar = "*:0/5";
   };
 
+  systemd.services.decypharr-custom-repair = {
+    description = "Check and repair the releases behind the fan-edit libraries";
+    after = [ "decypharr.service" ];
+    serviceConfig = mkHardened { } // {
+      Type = "oneshot";
+      User = "decypharr";
+      Group = "decypharr";
+      ExecStart = "${lib.getExe decypharrCustomRepair} /data/library/custom-tv /data/library/custom-movies";
+      ProtectSystem = "strict";
+      TimeoutStartSec = "30min";
+    };
+  };
+  systemd.timers.decypharr-custom-repair = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "weekly";
+      RandomizedDelaySec = "1h";
+      Persistent = true;
+    };
+  };
+
   services.decypharr = {
     enable = true;
     openFirewall = false;
@@ -138,6 +174,8 @@ in
         "sonarr"
         "radarr"
         "bindery"
+        "custom-tv"
+        "custom-movies"
       ];
       category_download_actions = {
         bindery = "download";

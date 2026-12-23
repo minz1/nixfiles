@@ -35,9 +35,13 @@
     "d /data                         0755 root   root   -"
     "d /data/downloads/sonarr        2775 sonarr media  -"
     "d /data/downloads/radarr        2775 radarr media  -"
+    "d /data/downloads/custom-tv     2775 decypharr media -"
+    "d /data/downloads/custom-movies 2775 decypharr media -"
     "d /data/library                 0775 root   media  -"
     "d /data/library/tv              2775 sonarr media  -"
     "d /data/library/anime           2775 sonarr media  -"
     "d /data/library/movies          2775 radarr media  -"
+    "d /data/library/custom-tv       2775 decypharr media -"
+    "d /data/library/custom-movies   2775 decypharr media -"
   ];
 }

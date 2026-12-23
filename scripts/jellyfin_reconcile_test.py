@@ -34,7 +34,7 @@ def base_spec():
         "system": {"ServerName": "media", "PluginRepositories": [{"Name": "R", "Url": REPO, "Enabled": True}]},
         "network": {"AutoDiscovery": False, "LocalNetworkAddresses": ["127.0.0.1"]},
         "encoding": {"EnableSegmentDeletion": True},
-        "libraries": {"TV": {"Episode": {"MetadataFetchers": ["TheMovieDb"]}}},
+        "libraries": {"TV": {"types": {"Episode": {"MetadataFetchers": ["TheMovieDb"]}}}},
         "plugins": [
             {"name": "Fanart", "id": FANART, "version": "15.0.0.0", "repository": REPO},
             {
@@ -74,6 +74,7 @@ class FakeJellyfin:
         self.installs = True
         self.wizard = True
         self.sessions = 0
+        self.created = []
         self.config = {
             "system": {"ServerName": "old", "PluginRepositories": [], "CachePath": "/keep"},
             "network": {"AutoDiscovery": True, "LocalNetworkAddresses": [], "KnownProxies": ["127.0.0.1"]},
@@ -131,7 +132,13 @@ class FakeJellyfin:
         if path.startswith("/System/Configuration"):
             return self.document(method, self.config, path.removeprefix("/System/Configuration").strip("/") or "system", body)
         if path == "/Library/VirtualFolders":
-            return 200, self.libraries
+            if method == "GET":
+                return 200, self.libraries
+            query = dict(urllib.parse.parse_qsl(parsed.query))
+            self.created.append((query, body))
+            options = {**copy.deepcopy(body["LibraryOptions"]), "MetadataSavers": None, "TypeOptions": []}
+            self.libraries.append({"Name": query["name"], "ItemId": "new", "LibraryOptions": options})
+            return 204, None
         if path == "/Library/VirtualFolders/LibraryOptions":
             library = next(lib for lib in self.libraries if lib["ItemId"] == body["Id"])
             library["LibraryOptions"] = copy.deepcopy(body["LibraryOptions"])
@@ -455,7 +462,7 @@ class PreservationTest(Base):
             for entry in doc["TypeOptions"]:
                 entry.setdefault("ImageFetcherOrder", [])
         self.fake.mangle["/Library/VirtualFolders/LibraryOptions"] = fill
-        self.spec["libraries"]["TV"]["Season"] = {"MetadataFetchers": ["TheMovieDb"]}
+        self.spec["libraries"]["TV"]["types"]["Season"] = {"MetadataFetchers": ["TheMovieDb"]}
         self.assertEqual(self.run_pass(), 0)
         self.fake.calls.clear()
         self.assertEqual(self.run_pass(), 0)
@@ -513,6 +520,66 @@ class PreservationTest(Base):
         self.assertNotIn(f"/Plugins/{LDAP}/Configuration", self.fake.posts())
 
 
+def fan_edits():
+    return {
+        "collectionType": "tvshows",
+        "paths": ["/data/library/custom-tv"],
+        "options": {"MetadataSavers": [], "LocalMetadataReaderOrder": ["Nfo"], "SaveLocalMetadata": False},
+        "types": {"Series": {"MetadataFetchers": [], "ImageFetchers": []}},
+    }
+
+
+class LibraryTest(Base):
+    def test_missing_library_is_created_then_configured(self):
+        self.spec["libraries"]["Fan Edits"] = fan_edits()
+        self.assertEqual(self.run_pass(), 0)
+        self.assertEqual(self.fake.created, [(
+            {"name": "Fan Edits", "collectionType": "tvshows", "refreshLibrary": "false"},
+            {"LibraryOptions": {"PathInfos": [{"Path": "/data/library/custom-tv"}]}},
+        )])
+        self.assertEqual(self.fake.libraries[1]["LibraryOptions"], {
+            "PathInfos": [{"Path": "/data/library/custom-tv"}],
+            "MetadataSavers": [],
+            "LocalMetadataReaderOrder": ["Nfo"],
+            "SaveLocalMetadata": False,
+            "TypeOptions": [{"Type": "Series", "MetadataFetchers": [], "ImageFetchers": []}],
+        })
+        self.assertIn("library Fan Edits: created", self.output)
+
+    def test_existing_library_is_not_created_again(self):
+        self.spec["libraries"]["Fan Edits"] = fan_edits()
+        self.run_pass()
+        self.fake.calls.clear()
+        self.assertEqual(self.run_pass(), 0)
+        self.assertEqual(self.fake.posts(), [])
+        self.assertEqual(len(self.fake.created), 1)
+        self.assertIn("changes=0 failures=0", self.output)
+
+    def test_creation_alone_counts_as_a_change(self):
+        self.run_pass()
+        self.spec["libraries"]["Bare"] = {"collectionType": "movies", "paths": ["/m"], "types": {}}
+        self.assertEqual(self.run_pass(), 0)
+        self.assertIn("library Bare: created", self.output)
+        self.assertIn("changes=1 failures=0", self.output)
+
+    def test_options_merge_onto_an_existing_library(self):
+        self.fake.libraries[0]["LibraryOptions"].update(SaveLocalMetadata=True, EnablePhotos=True)
+        self.spec["libraries"]["TV"]["options"] = {"SaveLocalMetadata": False}
+        self.assertEqual(self.run_pass(), 0)
+        options = self.fake.libraries[0]["LibraryOptions"]
+        self.assertEqual((options["SaveLocalMetadata"], options["EnablePhotos"]), (False, True))
+        self.assertEqual(options["PathInfos"], [{"Path": "/data/library/tv"}])
+        self.assertEqual(self.fake.created, [])
+        self.assertIn("library TV: updated SaveLocalMetadata, TypeOptions", self.output)
+
+    def test_failed_creation_is_an_error(self):
+        self.fake.fail[("POST", "/Library/VirtualFolders")] = 500
+        self.spec["libraries"]["Fan Edits"] = fan_edits()
+        self.assertEqual(self.run_pass(), 1)
+        self.assertIn("POST /Library/VirtualFolders returned HTTP 500", self.output)
+        self.assertIn("failures=1", self.output)
+
+
 class FailureTest(Base):
     def test_one_failure_does_not_stop_the_rest(self):
         self.fake.fail[("POST", "/System/Configuration/network")] = 500
@@ -531,6 +598,7 @@ class FailureTest(Base):
         self.fake.libraries = []
         self.assertEqual(self.run_pass(), 1)
         self.assertIn("library TV: not found", self.output)
+        self.assertEqual(self.fake.created, [])
 
     def test_empty_secret_is_never_written(self):
         self.write("ldap_bind_password", "\n")

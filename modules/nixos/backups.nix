@@ -45,6 +45,11 @@ in
             type = lib.types.listOf lib.types.str;
             default = [ ];
           };
+          extraBackupArgs = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+            description = "Extra arguments passed to restic backup.";
+          };
           timerConfig = lib.mkOption {
             type = lib.types.attrsOf lib.types.anything;
             default = {
@@ -97,7 +102,7 @@ in
             fi
           '';
       initialize = true;
-      extraBackupArgs = [ "--limit-upload=4096" ];
+      extraBackupArgs = [ "--limit-upload=4096" ] ++ target.extraBackupArgs;
       runCheck = false;
       pruneOpts = [ ];
     }) cfg.targets;

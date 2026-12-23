@@ -246,6 +246,7 @@ in
           bash b2-mirror.test.sh
           bash ci-affected-hosts.test.sh
           bash ci-sensitive-paths.test.sh
+          bash decypharr-custom-repair.test.sh
           bash decypharr-metrics.test.sh
           bash deploy-phased.test.sh
           bash fleet-health.test.sh
@@ -400,7 +401,7 @@ in
 
     shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
       cd ${./.}
-      shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh
+      shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh decypharr-custom-repair.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh
       cd router
       shellcheck -s sh adguard-querylog
       shellcheck -x ./*.sh

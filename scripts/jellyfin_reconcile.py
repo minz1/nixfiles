@@ -260,8 +260,12 @@ def reconcile_config(api, name, declared):
     return converge(api, name, path, lambda current: merge_keys(current, declared))
 
 
+def list_libraries(api):
+    return api.get("/Library/VirtualFolders") or []
+
+
 def find_library(api, name):
-    for folder in api.get("/Library/VirtualFolders") or []:
+    for folder in list_libraries(api):
         if folder.get("Name") == name:
             if not folder.get("ItemId") or not isinstance(folder.get("LibraryOptions"), dict):
                 raise ReconcileError(f"library {name}: no item id or options yet")
@@ -273,15 +277,25 @@ def valid_path_infos(value):
     return is_object_list(value) and all(isinstance(item.get("Path"), str) and item["Path"].strip() for item in value)
 
 
-def reconcile_library(api, name, types):
+def create_missing_library(api, name, collection_type, paths):
+    if any(folder.get("Name") == name for folder in list_libraries(api)):
+        return False
+    query = urllib.parse.urlencode({"name": name, "collectionType": collection_type, "refreshLibrary": "false"})
+    api.post(f"/Library/VirtualFolders?{query}", {"LibraryOptions": {"PathInfos": [{"Path": path} for path in paths]}})
+    log(f"library {name}: created")
+    return True
+
+
+def reconcile_library(api, name, library):
+    created = "collectionType" in library and create_missing_library(api, name, library["collectionType"], library["paths"])
     item_id, options = find_library(api, name)
     before = copy.deepcopy(options)
     if not valid_path_infos(options.get("PathInfos")):
         raise ReconcileError(f"library {name}: refusing to write, Jellyfin returned no valid PathInfos")
-    merged = merge_library(options, types)
+    merged = merge_library(merge_keys(options, library.get("options", {})), library["types"])
     changed = changed_keys(options, merged)
     if not changed:
-        return False
+        return created
     api.post("/Library/VirtualFolders/LibraryOptions", {"Id": item_id, "LibraryOptions": merged})
     _, after = find_library(api, name)
     verify_write(f"library {name}", before, merged, changed, after)
@@ -374,8 +388,8 @@ class Tally:
 def reconcile(api, spec, secrets, tally):
     for name in ("system", "network", "encoding"):
         tally.step(reconcile_config, api, name, spec[name])
-    for name, types in spec["libraries"].items():
-        tally.step(reconcile_library, api, name, types)
+    for name, library in spec["libraries"].items():
+        tally.step(reconcile_library, api, name, library)
     ready = set()
     pending = set()
     installed = tally.step(list_plugins, api)

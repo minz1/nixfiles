@@ -158,7 +158,7 @@ let
     };
 
     libraries = {
-      TV = {
+      TV.types = {
         Series = {
           MetadataFetchers = [
             tmdb
@@ -195,7 +195,7 @@ let
           ];
         };
       };
-      Movies.Movie = {
+      Movies.types.Movie = {
         MetadataFetchers = [
           tmdb
           omdb
@@ -219,7 +219,7 @@ let
           tmdb
         ];
       };
-      Anime = {
+      Anime.types = {
         Series = {
           MetadataFetchers = [
             tvdb
@@ -258,6 +258,35 @@ let
           tmdb
           omdb
         ];
+      };
+      "Fan Edits" = {
+        collectionType = "tvshows";
+        paths = [ "/data/library/custom-tv" ];
+        options = {
+          MetadataSavers = [ ];
+          DisabledLocalMetadataReaders = [ ];
+          LocalMetadataReaderOrder = [ "Nfo" ];
+          AutomaticRefreshIntervalDays = 0;
+          EnableInternetProviders = false;
+          EnableChapterImageExtraction = false;
+          ExtractChapterImagesDuringLibraryScan = false;
+          EnableTrickplayImageExtraction = false;
+          SaveLocalMetadata = false;
+        };
+        types = {
+          Series = {
+            MetadataFetchers = [ ];
+            ImageFetchers = [ ];
+          };
+          Season = {
+            MetadataFetchers = [ ];
+            ImageFetchers = [ ];
+          };
+          Episode = {
+            MetadataFetchers = [ ];
+            ImageFetchers = [ grabber ];
+          };
+        };
       };
     };
 
