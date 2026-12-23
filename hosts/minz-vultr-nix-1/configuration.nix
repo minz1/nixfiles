@@ -580,7 +580,7 @@ in
             file_server
           }
 
-          @atm10zip path_regexp atm10zip ^/atm10ultimate/(atm10-ultimate-([0-9]+\.[0-9]+\.[0-9]+)-cf\.zip)$
+          @atm10zip path_regexp atm10zip ^/atm10ultimate/(atm10-ultimate-([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9]+)?)-cf\.zip)$
           handle @atm10zip {
             import forward_auth_authentik
             rewrite * /${atm10.repo}/releases/download/v{re.atm10zip.2}/{re.atm10zip.1}
