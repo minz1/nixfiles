@@ -58,12 +58,12 @@ variable "torrentio_debrid_key" { sensitive = true }
 
 provider "sonarr" {
   url     = "${local.media_url}${local.media_ports.sonarr.urlBase}"
-  api_key = data.sops_file.arr.data["sonarr_api_key"]
+  api_key = ephemeral.sops_file.arr.data["sonarr_api_key"]
 }
 
 provider "radarr" {
   url     = "${local.media_url}${local.media_ports.radarr.urlBase}"
-  api_key = data.sops_file.arr.data["radarr_api_key"]
+  api_key = ephemeral.sops_file.arr.data["radarr_api_key"]
 }
 
 provider "prowlarr" {

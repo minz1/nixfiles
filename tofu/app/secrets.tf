@@ -2,6 +2,10 @@ data "sops_file" "arr" {
   source_file = "${path.root}/../../secrets/shared/arr.yaml"
 }
 
+ephemeral "sops_file" "arr" {
+  source_file = "${path.root}/../../secrets/shared/arr.yaml"
+}
+
 data "sops_file" "seerr" {
   source_file = "${path.root}/../../secrets/shared/seerr.yaml"
 }
