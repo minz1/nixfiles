@@ -106,6 +106,7 @@ in
         REVERSE_PROXY_LIMIT = 2;
       };
       session.COOKIE_SECURE = true;
+      actions.ENABLED = false;
       mailer = {
         ENABLED = true;
         PROTOCOL = "smtp+starttls";

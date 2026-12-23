@@ -25,13 +25,13 @@ in
   # the runner's token is the whole registration secret (id + runner_token), same as minz-git-0 registers
   sops.templates.forgejo_runner_secret = {
     content = "${runner.id}${config.sops.placeholder.runner_token}";
-    restartUnits = [ "forgejo-runner-minz_forgejo.service" ];
+    restartUnits = lib.optional config.services.forgejo-runner.instances.minz_forgejo.enable "forgejo-runner-minz_forgejo.service";
   };
 
   services.forgejo-runner = {
     package = pkgs.forgejo-runner;
     instances.minz_forgejo = {
-      enable = true;
+      enable = false;
       settings = {
         runner.labels = [
           "nixos-latest:docker://ghcr.io/catthehacker/ubuntu:act-24.04@sha256:19619a010b204f44c5340bff7d39b68551109fe6a56a53f75201ea91e05d4270"
