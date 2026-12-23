@@ -103,6 +103,14 @@ let
         jq
       ];
     };
+    ci-sensitive-paths = mkScript "ci-sensitive-paths" {
+      bashOptions = noErrexit;
+      runtimeInputs = [
+        coreutils
+        git
+        gnugrep
+      ];
+    };
     ci-flake-update = mkScript "ci-flake-update" {
       runtimeInputs = [
         p.ci-build
@@ -224,6 +232,7 @@ in
           bash fleet.test.sh
           bash attic-push-local.test.sh
           bash ci-affected-hosts.test.sh
+          bash ci-sensitive-paths.test.sh
           bash decypharr-metrics.test.sh
           bash deploy-phased.test.sh
           bash fleet-health.test.sh
