@@ -64,6 +64,8 @@ in
     '';
   };
 
+  services.postgresql.package = pkgs.postgresql_17;
+
   services.authentik = {
     enable = true;
     environmentFile = config.sops.secrets.authentik_env.path;
