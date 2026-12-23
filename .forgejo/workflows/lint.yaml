@@ -8,9 +8,22 @@ jobs:
     runs-on: nixos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          fetch-depth: 0
 
       - name: Use the runner's Nix
         run: echo "$NIX_BIN" >> "$GITHUB_PATH"
+
+      - name: Check commit messages
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            nix develop --no-update-lock-file --command just ci commit-msg "$BEFORE" "${{ github.sha }}" --merge-base
+          else
+            nix develop --no-update-lock-file --command just ci commit-msg "$BEFORE" "${{ github.sha }}"
+          fi
 
       - name: nix flake check
         run: nix flake check --no-update-lock-file

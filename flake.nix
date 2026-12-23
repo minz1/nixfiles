@@ -531,6 +531,11 @@
           openssl
           deployPkgs.deploy-rs.deploy-rs
         ];
+        shellHook = ''
+          if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -d .githooks ]; then
+            git config core.hooksPath .githooks
+          fi
+        '';
       };
 
       formatter.${system} = (treefmt-nix.lib.evalModule pkgs ./treefmt.nix).config.build.wrapper;
