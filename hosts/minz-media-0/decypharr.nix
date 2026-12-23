@@ -177,6 +177,8 @@ in
           download_links_refresh_interval = "40m";
           auto_expire_links_after = "3d";
           download_uncached = true;
+          # Docs claim default is true, but Go leaves omitted bool as false (breaks single-link multi-file RD RAR packs).
+          unpack_rar = true;
         }
         {
           provider = "torbox";
