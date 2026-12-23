@@ -14,20 +14,21 @@ ephemeral "sops_file" "forgejo" {
 }
 
 locals {
-  forgejo_repos = [
-    "nixfiles",
-    "robloxassetpreviewer",
-  ]
+  forgejo_repos = {
+    nixfiles             = { private = false, description = null }
+    robloxassetpreviewer = { private = false, description = null }
+    nixfiles-docs        = { private = true, description = "nixfiles docs/ backup (gitignored in nixfiles)" }
+  }
 }
 
 resource "forgejo_repository" "repo" {
-  for_each = toset(local.forgejo_repos)
+  for_each = local.forgejo_repos
 
   # no owner: the token's own user (minz1); with owner set the provider probes orgs/admin APIs
   name           = each.key
+  description    = each.value.description
   default_branch = "main"
-  # showcase instance: these repos are public on purpose (also public on GitHub/Codeberg)
-  private = false
+  private        = each.value.private
   # repos are filled by pushing; the provider's default auto_init adds a README commit that blocks the first push
   auto_init = false
 
