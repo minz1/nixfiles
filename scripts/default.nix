@@ -151,6 +151,7 @@ let
       bashOptions = noErrexit;
       runtimeInputs = [
         gnugrep
+        jq
         p.fleet-cli
       ];
     };
@@ -226,6 +227,7 @@ in
           bash decypharr-metrics.test.sh
           bash deploy-phased.test.sh
           bash fleet-health.test.sh
+          bash health-check.test.sh
           bash secrets-copy.test.sh
           bash router/adguard-querylog.test.sh
           bash smart-metrics.test.sh

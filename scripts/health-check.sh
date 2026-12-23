@@ -2,88 +2,122 @@
 set -uo pipefail
 
 restart_threshold="${HEALTH_RESTART_THRESHOLD:-5}"
+if [[ ! "$restart_threshold" =~ ^[0-9]{1,9}$ ]]; then
+    echo "Invalid HEALTH_RESTART_THRESHOLD: $restart_threshold" >&2
+    exit 1
+fi
 failed=()
 
 check_host() {
-    local host="$1" target out
-    target=$(fleet target "$host")
-    # heredoc is quoted ('REMOTE') so it runs server-side verbatim; restart_threshold is passed as $1 rather than interpolated, so no client/server escaping to track.
+    local host="$1" target out rc=0
+    target=$(fleet target "$host") || return 1
     out=$(
         ssh -o BatchMode=yes -o ConnectTimeout=5 "$target" bash -s -- "$restart_threshold" << 'REMOTE'
 set -uo pipefail
 restart_threshold="$1"
-systemctl --failed --no-legend --plain | sed 's/^/  failed: /'
-for u in $(systemctl list-units --type=service --no-legend --plain --state=running,activating 2>/dev/null | awk '{print $1}'); do
-  n=$(systemctl show "$u" -p NRestarts --value 2>/dev/null || echo 0)
-  [ "$n" -gt "$restart_threshold" ] && echo "  crash-looping: $u: $n restarts"
-done
-true
-REMOTE
-    ) || {
-        echo "==> ${host}: unreachable"
-        return 1
-    }
-
-    if [ -z "$out" ]; then
-        echo "==> ${host}: OK"
-        return 0
+unhealthy=0
+health_rc=0
+health=$(fleet-health < /dev/null 2>&1) || health_rc=$?
+if [ "$health_rc" -ne 0 ]; then
+  unhealthy=1
+  echo "  fleet-health: exit $health_rc"
+  while IFS= read -r line; do
+    case "$line" in
+      "" | "OK "*) ;;
+      *) echo "  $line" ;;
+    esac
+  done <<< "$health"
+fi
+if units=$(systemctl list-units --type=service --no-legend --plain --state=running,activating); then
+  while read -r unit _; do
+    [ -n "$unit" ] || continue
+    if ! restarts=$(systemctl show "$unit" -p NRestarts --value < /dev/null 2> /dev/null); then
+      unhealthy=1
+      echo "  could not inspect restarts: $unit"
+      continue
     fi
+    if [[ ! "$restarts" =~ ^[0-9]{1,9}$ ]]; then
+      unhealthy=1
+      echo "  invalid restart count: $unit: ${restarts:-empty}"
+      continue
+    fi
+    if (( 10#$restarts > 10#$restart_threshold )); then
+      unhealthy=1
+      echo "  crash-looping: $unit: $restarts restarts"
+    fi
+  done <<< "$units"
+else
+  unhealthy=1
+  echo "  could not list services"
+fi
+exit "$unhealthy"
+REMOTE
+    ) || rc=$?
 
-    echo "==> ${host}: UNHEALTHY"
-    echo "$out"
+    case "$rc" in
+        0)
+            echo "==> ${host}: OK"
+            return 0
+            ;;
+        255) echo "==> ${host}: unreachable" ;;
+        *) echo "==> ${host}: UNHEALTHY" ;;
+    esac
+    [ -z "$out" ] || echo "$out"
     return 1
 }
 
-# obs-0-specific: catches the pieces that can be "active" while functionally dead.
-check_obs0_functional() {
-    local target
-    target=$(fleet target minz-obs-0)
-    local out
-    out=$(
+check_vm_targets() {
+    local target response parsed total down
+    target=$(fleet target minz-obs-0) || return 1
+    response=$(
         ssh -o BatchMode=yes -o ConnectTimeout=5 "$target" bash -s << 'REMOTE'
-set -uo pipefail
-grafana_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://127.0.0.1:3000/api/health 2>/dev/null)
-loki_result=$(curl -s --max-time 5 --get "http://127.0.0.1:3100/loki/api/v1/query" \
-  --data-urlencode 'query=sum(count_over_time({job="systemd-journal"}[10m]))' 2>/dev/null \
-  | grep -oE '"result":\[[^]]*\]')
-vm_up=$(curl -s --max-time 5 "http://127.0.0.1:9090/api/v1/query?query=up" 2>/dev/null \
-  | grep -o '"value":\[[0-9.]*,"0"\]' | wc -l)
-echo "grafana_code=${grafana_code:-none}"
-if [ "$loki_result" = '"result":[]' ] || [ -z "$loki_result" ]; then
-  echo "loki_recent=empty"
-else
-  echo "loki_recent=data"
-fi
-echo "vm_targets_down=${vm_up:-0}"
+curl -fsS --noproxy '*' --max-time 5 'http://127.0.0.1:9090/api/v1/query?query=up'
 REMOTE
     ) || {
-        echo "==> obs-0 functional checks: unreachable"
+        echo "  VictoriaMetrics query failed"
         return 1
     }
-
-    echo "$out"
-    local rc=0
-    echo "$out" | grep -q "grafana_code=200" || {
-        echo "  Grafana not returning 200"
-        rc=1
-    }
-    echo "$out" | grep -q "loki_recent=empty" && {
-        echo "  Loki has no ingestion in the last 10m"
-        rc=1
-    }
-    echo "$out" | grep -q "vm_targets_down=0" || {
-        echo "  VictoriaMetrics has scrape targets down"
-        rc=1
-    }
-    return $rc
+    if ! parsed=$(
+        jq -ser '
+            if length != 1 then
+                error("document_count")
+            else
+                .[0]
+                | if (type != "object") or .status != "success" or (.data.resultType // "") != "vector" or (.data.result | type) != "array" then
+                    error("invalid_response")
+                  elif (.data.result | length) == 0 then
+                    error("empty_targets")
+                  elif any(.data.result[]; (.value | type) != "array" or (.value | length) != 2 or (.value[0] | type) != "number" or (.value[1] | type) != "string") then
+                    error("malformed_sample")
+                  else
+                    [(.data.result | length), ([.data.result[] | select(.value[1] != "1")] | length)] | @tsv
+                  end
+            end
+        ' <<< "$response" 2> /dev/null
+    ); then
+        echo "  VictoriaMetrics returned invalid or empty target data"
+        return 1
+    fi
+    IFS=$'\t' read -r total down <<< "$parsed"
+    if [ "$down" -ne 0 ]; then
+        echo "  VictoriaMetrics has $down of $total scrape target(s) down"
+        return 1
+    fi
+    echo "  all $total scrape targets up"
 }
 
-for host in $(fleet hosts); do
-    check_host "$host" || failed+=("$host")
-done
+if ! hosts=$(fleet hosts) || [ -z "$hosts" ]; then
+    echo "Failed to enumerate fleet hosts." >&2
+    exit 1
+fi
 
-echo "==> obs-0 functional checks"
-check_obs0_functional || failed+=("obs-0-functional")
+while IFS= read -r host; do
+    [ -n "$host" ] || continue
+    check_host "$host" || failed+=("$host")
+done <<< "$hosts"
+
+echo "==> VictoriaMetrics scrape targets"
+check_vm_targets || failed+=("vm-targets")
 
 if [ "${#failed[@]}" -gt 0 ]; then
     echo "Failed: ${failed[*]}" >&2

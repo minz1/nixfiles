@@ -20,7 +20,7 @@ reboot host:
     echo "Waiting for {{ host }} to come back..."
     nix run {{ flake }}#deploy-wait-healthy -- {{ host }} 180
 
-# Fleet-wide health check: failed units, crash-looping services, obs-0 functional probes. The post-deploy gate; OBS-6 alerts cover ongoing detection.
+[doc("Fleet-wide health check: each host's fleet-health probes and failed units, crash-looping services, VictoriaMetrics scrape targets.")]
 health:
     nix run {{ flake }}#health-check
 
