@@ -14,6 +14,8 @@ in
 {
   system.stateVersion = "25.11";
 
+  homelab.opkssh.enable = false;
+
   # restartUnits, not restartTriggers: the template's *text* only contains a placeholder, so it
   # doesn't change when the secret's value is rotated. sops-nix compares decrypted values.
   sops.secrets.attic_jwt_secret.restartUnits = [ "atticd.service" ];

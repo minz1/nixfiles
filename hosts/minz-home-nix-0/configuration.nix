@@ -106,6 +106,8 @@ in
 
   system.stateVersion = "25.11";
 
+  homelab.opkssh.enable = false;
+
   # Bare-metal EFI — canTouchEfiVariables is required for lanzaboote key enrollment.
   boot.loader.efi.canTouchEfiVariables = true;
   boot.kernelPackages = pkgs.linuxPackages;

@@ -14,6 +14,8 @@ in
 {
   system.stateVersion = "25.11";
 
+  homelab.opkssh.enable = false;
+
   # 9.7G /nix fits ~3 nixpkgs revisions (~2.1G each); fleet 14d GC keeps 5 and a bump trips disk-nix 85%.
   nix.gc = {
     dates = lib.mkForce "daily";

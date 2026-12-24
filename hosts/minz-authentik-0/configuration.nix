@@ -47,6 +47,8 @@ in
 
   system.stateVersion = "25.11";
 
+  homelab.opkssh.enable = false;
+
   sops.secrets.authentik_env.restartUnits = [
     "authentik.service"
     "authentik-worker.service"

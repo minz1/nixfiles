@@ -503,6 +503,22 @@
                   "admits every fleet cert".homelab.internalProxy.servers.t.clientAuth = "require";
                   "set outside the module".services.caddy.settings.apps.http.servers.t.routes = lib.mkBefore [ { } ];
                 };
+            auth-pin =
+              let
+                authHost = fleet.contracts.publicHosts.auth;
+                authIp = fleet.nodes.${fleet.services.authentik-oidc.host}.networks.incus_bridge.ip;
+                pinsOf =
+                  host: lib.filter (lib.hasInfix authHost) (lib.splitString "\n" host.config.networking.extraHosts);
+                wrong = lib.attrNames (
+                  lib.filterAttrs (_: host: pinsOf host != [ "${authIp}  ${authHost}" ]) fleetNixosConfigurations
+                );
+              in
+              pkgs.runCommand "auth-pin" { } (
+                if wrong == [ ] then
+                  "touch $out"
+                else
+                  throw "${authHost} is not pinned to ${authIp} in /etc/hosts of ${lib.concatStringsSep ", " wrong}"
+              );
             wg-sources-assertions =
               assertionCheck "wg-sources-assertions" nixosConfigurations.minz-vultr-nix-0
                 { homelab.wireguard.fleetTCPPorts = [ 1 ]; }
