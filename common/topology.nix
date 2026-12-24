@@ -35,12 +35,12 @@
         mgmt = {
           ip = "10.8.0.6";
           role = "client";
-          publicKey = "q/T9w4if7+hSzwGQ1Rez7LrPmuKNGUEJIzL6WhQFIAo=";
+          publicKey = "DZWgrp45RwS1bjT4NH09VwJCiMsPj9SJ9BYbybOWj3Q=";
         };
         edge = {
           ip = "10.9.0.1";
           role = "server";
-          publicKey = "qgN5hkR3bAH3Ae+oTLgGjtOOTzkm1yFbMpir7m9beFs=";
+          publicKey = "vYiMqAq7yI5BMi/9ukviFFvlPWPjuXBUvr8rac2NHR4=";
           endpoint = "45.32.132.192:51820";
         };
       };
@@ -57,7 +57,7 @@
         mgmt = {
           ip = "10.8.0.1";
           role = "server";
-          publicKey = "R42VqreOxYnlgs6SoaX+uOHrzComhJcOMshgjjXHcBc=";
+          publicKey = "uZXFD33BmQXlOlM4NuNyONwq8cy0ZkmNzVOtRYGeK0g=";
           endpoint = "144.202.58.162:51820";
         };
       };
@@ -217,13 +217,13 @@
         mgmt = {
           ip = "10.8.0.5";
           role = "client";
-          publicKey = "shqkweq2kj0ytkVnmF9iJMLPnxdDLls2cfmv7p/1gx8=";
+          publicKey = "+blk0F4E4MKuA6VKnI69+GihhVuGVqLpDdrhsvyAe2U=";
           extraAllowedIPs = [ "10.10.0.0/24" ];
         };
         edge = {
           ip = "10.9.0.2";
           role = "client";
-          publicKey = "5jZQ6SJ/TvsXkFhTV3U1MsNtTpeii0AsKSOM80KGiSE=";
+          publicKey = "0mlUEEBmb79D/ikl/39+/n1wFpIe5AeB90mLhi1Wd1Y=";
           extraAllowedIPs = [ "10.10.0.0/24" ];
         };
         incus_bridge = {
