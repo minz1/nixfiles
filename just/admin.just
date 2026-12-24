@@ -35,7 +35,7 @@ update:
 caddy-pins:
     nix run {{ flake }}#caddy-pins-check
 
-[doc("Scan pkgs/minz-broker for reachable Go vulnerabilities; fetches the vulnerability database, so it is not part of nix flake check.")]
+[doc("Scan the locked minz-broker source for reachable Go vulnerabilities; fetches the vulnerability database, so it is not part of nix flake check.")]
 govulncheck:
     nix run {{ flake }}#minz-broker-govulncheck
 

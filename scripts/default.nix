@@ -191,10 +191,10 @@ let
     };
     minz-broker-govulncheck = mkScript "minz-broker-govulncheck" {
       runtimeInputs = [
-        git
         govulncheck
         minz-broker.go
       ];
+      runtimeEnv.BROKER_SOURCE = "${minz-broker.src}";
     };
     reboot-fleet = mkScript "reboot-fleet" {
       bashOptions = noErrexit;

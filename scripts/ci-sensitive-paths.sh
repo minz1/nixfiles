@@ -111,7 +111,7 @@ while IFS= read -r -d '' path; do
             hosts/minz-home-nix-0/* | hosts/minz-pki-0/* | \
             common/topology.nix | common/contracts.nix | common/services.nix | \
             common/broker-passkeys.nix | common/ssh-host-keys.nix | common/release-signers | \
-            modules/nixos/broker-target.nix | pkgs/minz-broker/* | pkgs/deploy-txn/* | \
+            modules/nixos/broker-target.nix | \
             scripts/sops_policy_check.py | tofu/app/broker.tf | tofu/app/mfa.tf | tofu/app/opkssh.tf | \
             tofu/infra/acls.tf | tofu/infra/dns.tf | tofu/infra/vultr.tf | .forgejo/workflows/*)
             found+=("sensitive path")

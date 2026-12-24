@@ -104,7 +104,7 @@ listed=(
     hosts/minz-{attic,authentik,broker,home-nix,pki}-0/configuration.nix hosts/minz-pki-0/deep/file
     common/topology.nix common/contracts.nix common/services.nix
     common/broker-passkeys.nix common/ssh-host-keys.nix common/release-signers
-    modules/nixos/broker-target.nix pkgs/minz-broker/main.go pkgs/deploy-txn/main.go
+    modules/nixos/broker-target.nix
     scripts/sops_policy_check.py
     tofu/app/broker.tf tofu/app/mfa.tf tofu/app/opkssh.tf
     tofu/infra/acls.tf tofu/infra/dns.tf tofu/infra/vultr.tf
@@ -112,7 +112,7 @@ listed=(
 unlisted=(
     docs/AGENTS.md scripts/redeploy-notes.sh modules/nixos/backups.nix modules/home/dev.nix
     hosts/minz-media-0/configuration.nix common/pins.nix scripts/sops_policy_check_test.py
-    tofu/app/arr.tf pkgs/minz-broker-notes.md
+    tofu/app/arr.tf
 )
 for path in "${listed[@]}" "${unlisted[@]}"; do
     mkdir -p "$repo/$(dirname "$path")"

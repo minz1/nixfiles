@@ -512,6 +512,26 @@
         "type": "github"
       }
     },
+    "minz-broker": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798147376,
+        "narHash": "sha256-ePADIO6eRPHSp1h2q350vGVaZ30S6G6rBHdGGW1yEeg=",
+        "ref": "refs/heads/main",
+        "rev": "6f18b6dc4aaaad24575e54b0def7bbdb0a4564d7",
+        "revCount": 3,
+        "type": "git",
+        "url": "ssh://git@git.minz1.com/minz1/minz-broker.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@git.minz1.com/minz1/minz-broker.git"
+      }
+    },
     "nix-topology": {
       "inputs": {
         "flake-parts": "flake-parts_4",
@@ -915,6 +935,7 @@
         "lanzaboote": "lanzaboote",
         "llm-agents": "llm-agents",
         "mendarr": "mendarr",
+        "minz-broker": "minz-broker",
         "nix-topology": "nix-topology",
         "nixos-anywhere": "nixos-anywhere",
         "nixos-wsl": "nixos-wsl",

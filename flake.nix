@@ -38,6 +38,10 @@
       url = "github:minz1/media-fixer";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    minz-broker = {
+      url = "git+ssh://git@git.minz1.com/minz1/minz-broker.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     whitelist-sync = {
       url = "github:minz1/minecraft-whitelist-sync";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -79,6 +83,7 @@
       quadlet-nix,
       decypharr,
       mendarr,
+      minz-broker,
       whitelist-sync,
       robloxassetpreviewer,
       nix-topology,
@@ -120,8 +125,19 @@
       };
       inherit (fleet) isGuest;
 
+      brokerPrograms = {
+        inherit (minz-broker.packages.${system})
+          broker-evidence
+          broker-target-tools
+          closure-publisher
+          deploy-txn
+          minz-broker
+          ;
+      };
+
       overlays = [
         overlay
+        (_: _: brokerPrograms)
         nix-topology.overlays.default
       ];
 
@@ -437,10 +453,10 @@
                   throw "${name}: did not fire: ${lib.concatStringsSep ", " missed}; fired on the base: ${lib.concatStringsSep ", " spurious}"
               );
           in
-          {
-            minz-broker = pkgs.minz-broker;
-            minz-broker-lint = pkgs.minz-broker.tests.lint;
-            minz-broker-race = pkgs.minz-broker.tests.race;
+          brokerPrograms
+          // {
+            minz-broker-lint = minz-broker.checks.${system}.lint;
+            minz-broker-race = minz-broker.checks.${system}.race;
             broker-ceiling =
               pkgs.runCommand "broker-ceiling"
                 {
@@ -672,8 +688,8 @@
 
       formatter.${system} = (treefmt-nix.lib.evalModule pkgs ./treefmt.nix).config.build.wrapper;
 
-      packages.${system} = scripts.packages // {
-        inherit (pkgs) adguard-exporter minz-broker;
+      packages.${system} = scripts.packages // brokerPrograms // {
+        inherit (pkgs) adguard-exporter;
         kexec-installer =
           nixos-anywhere.inputs.nixos-images.packages.${system}.kexec-installer-nixos-unstable-noninteractive;
         deploy-rs = deployPkgs.deploy-rs.deploy-rs;
