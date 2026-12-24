@@ -28,5 +28,6 @@ pkgs.runCommand "broker-lab-fixtures"
     openssl verify -CAfile $out/root.crt $out/intermediate.crt
     openssl verify -CAfile $out/root.crt -untrusted $out/intermediate.crt $out/services.crt
     openssl verify -CAfile $out/ui-ca.crt $out/ui.crt
+    openssl verify -CAfile $out/ui-ca.crt $out/ui-renewed.crt
     chmod -R a+rX $out
   ''

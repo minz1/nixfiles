@@ -2,6 +2,7 @@
   broker-lab,
   hostModules,
   hostSpecialArgs,
+  labctl,
   lib,
   nixosConfigurations,
   pkgs,
@@ -14,7 +15,6 @@ let
 
   identities = import ./identities.nix { inherit lib; };
   labTopology = import ./topology.nix { inherit lib topology; };
-  labctl = pkgs.callPackage ./labctl { };
   fixtures = import ./fixtures.nix { inherit identities labctl pkgs; };
   phaseSwitches = import ./phases.nix { inherit lib; };
   allowedDifferences = import ./allowed.nix { inherit lib; };

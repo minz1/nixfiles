@@ -42,6 +42,10 @@
       url = "git+ssh://git@git.minz1.com/minz1/minz-broker.git";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    minz-broker-labctl = {
+      url = "git+ssh://git@git.minz1.com/minz1/minz-broker-labctl.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     whitelist-sync = {
       url = "github:minz1/minecraft-whitelist-sync";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -84,6 +88,7 @@
       decypharr,
       mendarr,
       minz-broker,
+      minz-broker-labctl,
       whitelist-sync,
       robloxassetpreviewer,
       nix-topology,
@@ -380,6 +385,7 @@
           pkgs
           topology
           ;
+        inherit (minz-broker-labctl.packages.${system}) labctl;
         inherit (scripts.packages) broker-lab;
         source = self;
       };
