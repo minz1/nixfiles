@@ -106,7 +106,7 @@ while IFS= read -r -d '' path; do
             common/wireguard.nix | scripts/deploy-* | modules/home/agents.nix | \
             modules/nixos/common.nix | modules/nixos/agent*.nix | modules/nixos/opkssh.nix | \
             modules/nixos/admin-ssh.nix | modules/nixos/auth-pin.nix | \
-            modules/nixos/internal-proxy.nix | modules/lib/hardening.nix | \
+            modules/nixos/internal-proxy.nix | modules/lib/hardening.nix | modules/lib/ssh-authorities.nix | \
             hosts/minz-attic-0/* | hosts/minz-authentik-0/* | hosts/minz-broker-0/* | \
             hosts/minz-home-nix-0/* | hosts/minz-pki-0/* | \
             common/topology.nix | common/contracts.nix | common/services.nix | \

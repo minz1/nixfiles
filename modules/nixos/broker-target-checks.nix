@@ -26,6 +26,13 @@ let
     AcceptEnv = [ "LANG" ];
     KbdInteractiveAuthentication = lib.mkForce true;
   };
+  permissive.security.sudo.extraRules = [
+    {
+      users = [ "minz1" ];
+      groups = [ "wheel" ];
+      commands = [ "/run/current-system/sw/bin/true" ];
+    }
+  ];
   enabled =
     (host.extendModules {
       modules = [
@@ -78,9 +85,18 @@ in
         { trustedusercakeys = caFile; }
         { AuthorizedPrincipalsFile = lib.mkForce principals; }
         { authorizedprincipalsfile = principals; }
+        { "TrustedUserCAKeys=${caFile}\n#x" = "y"; }
+        { "TrustedUserCAKeys=${caFile} #" = "y"; }
+        { "LogVerbose\nX11UseLocalhost" = "yes"; }
+        { Banner = "/etc/issue\nTrustedUserCAKeys ${caFile}"; }
+        { Banner = "/etc/issue\nMaxSessions 9"; }
+        { Banner = "/etc/issue\r"; }
+        { AcceptEnv = lib.mkForce [ "LANG\nAuthorizedPrincipalsFile ${principals}" ]; }
+        { Include = "/etc/ssh/more.conf"; }
       ]
       ++ map (extraConfig: { services.openssh = { inherit extraConfig; }; }) [
         "trustedusercakeys ${caFile}"
+        "Include /etc/ssh/more.conf"
         (lib.mkAfter sshdText)
         (lib.mkForce "TrustedUserCAKeys ${caFile}\nAuthorizedPrincipalsFile ${principals}")
         (lib.mkForce (lib.replaceStrings [ "Match User" ] [ "# Match User" ] sshdText))
@@ -94,6 +110,8 @@ in
       { users = [ 1103 ]; }
       { users = [ "#1103" ]; }
       { users = [ "%#1103" ]; }
+      { users = [ "#01102" ]; }
+      { users = [ "%#0001103" ]; }
       { users = [ "ALL" ]; }
       { users = [ "ALL, !root" ]; }
       { users = [ "minz1,broker-deploy" ]; }
@@ -101,14 +119,57 @@ in
       { groups = [ 1102 ]; }
       { groups = [ "wheel, broker-deploy" ]; }
       { groups = [ "wheel,ALL" ]; }
+      { groups = [ "#01102" ]; }
     ];
-    "security.sudo.extraConfig may only hold Defaults that don't name the broker's users" =
-      map (extraConfig: { security.sudo = { inherit extraConfig; }; })
+    "sudoers may only hold Defaults and plain rules for other users" =
+      map (configFile: { security.sudo = { inherit configFile; }; }) [
+        "broker-deploy ALL=(ALL:ALL) NOPASSWD: ALL"
+        "%broker-ops ALL=(ALL:ALL) NOPASSWD: ALL"
+        "#1102 ALL=(ALL:ALL) NOPASSWD: ALL"
+        "#01102 ALL=(ALL:ALL) NOPASSWD: ALL"
+        "%#0001103 ALL=(ALL:ALL) NOPASSWD: ALL"
+        "ALL ALL=(ALL:ALL) NOPASSWD: ALL"
+        "minz1, ALL ALL=(ALL:ALL) NOPASSWD: ALL"
+        "minz1 , ALL ALL=(ALL:ALL) NOPASSWD: ALL"
+        "broker\\x2dops ALL=(ALL:ALL) NOPASSWD: ALL"
+        "User_Alias EVERYONE = ALL"
+        "@include /etc/sudoers.more"
+        "#include /etc/sudoers.more"
+        "minz1 ALL=(ALL:ALL) ALL\r"
+        (lib.mkForce "root ALL=(ALL:ALL) ALL")
+        (lib.mkAfter enabled.security.sudo.configFile)
+      ]
+      ++ map (extraConfig: { security.sudo = { inherit extraConfig; }; }) [
+        "ALL ALL=(ALL:ALL) NOPASSWD: ALL"
+        "Defaults:broker-ops !authenticate"
+        "Defaults:#1102 !authenticate"
+        "Defaults:%#01103 !authenticate"
+      ];
+    "security.sudo.extraRules holds a line break" =
+      map (rule: { security.sudo.extraRules = [ ({ commands = [ "/bin/true" ]; } // rule) ]; })
         [
-          "ALL ALL=(ALL:ALL) NOPASSWD: ALL"
-          "Defaults:broker-ops !authenticate"
-          "Defaults:#1102 !authenticate"
-          "Defaults:%#1103 !authenticate"
+          { users = [ "minz1 ALL=(ALL) ALL\nbroker-deploy" ]; }
+          { groups = [ "wheel ALL=(ALL) ALL\nbroker-deploy" ]; }
+          {
+            users = [ "minz1" ];
+            commands = [ "/bin/true\nbroker-deploy ALL=(ALL:ALL) NOPASSWD: ALL" ];
+          }
+          {
+            users = [ "minz1" ];
+            commands = [ { command = "/bin/true\nbroker-deploy ALL=(ALL:ALL) NOPASSWD: ALL"; } ];
+          }
+          {
+            users = [ "minz1" ];
+            host = "ALL=(ALL) ALL\nbroker-deploy ALL";
+          }
+          {
+            users = [ "minz1" ];
+            runAs = "ALL) ALL\nbroker-deploy ALL=(ALL";
+          }
+          {
+            users = [ "minz1" ];
+            commands = [ "/bin/true\r" ];
+          }
         ];
     "lists an action twice".homelab.brokerTarget.unitActions = [ action ];
     "guards this host".homelab.brokerTarget.unitActions = [ (action // { unit = "sshd.service"; }) ];

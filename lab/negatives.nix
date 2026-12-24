@@ -518,7 +518,8 @@ let
     "the key file /run/planted.pub isn't in the Nix store"
     "the key file /run/planted-ca.pub isn't in the Nix store"
     "services.openssh.extraConfig names TrustedUserCAKeys"
-    "services.openssh.settings.trustedUserCaKeys must be spelled TrustedUserCAKeys"
+    "services.openssh.settings holds \"TrustedUserCAKeys\""
+    "services.openssh.settings holds \"trustedUserCaKeys\""
   ];
 
   targetHost = with' baseHost {
@@ -540,6 +541,42 @@ let
         };
       };
     };
+  settingsTrust =
+    settings:
+    authorities.hiddenTrust {
+      planted.config.services.openssh = {
+        inherit settings;
+        extraConfig = "";
+      };
+    };
+  settingsCases =
+    spurious "harmless sshd settings" (settingsTrust {
+      AcceptEnv = [ "LANG" ];
+      AuthorizedPrincipalsFile = "none";
+      Banner = null;
+      PermitRootLogin = "no";
+      TrustedUserCAKeys = null;
+      UsePAM = true;
+    })
+    ++
+      lib.concatMap
+        (
+          settings:
+          missing "sshd settings ${builtins.toJSON settings}" (settingsTrust settings) [
+            "services.openssh.settings holds "
+          ]
+        )
+        [
+          { Banner = "/etc/issue\nTrustedUserCAKeys ${brokerCa}"; }
+          { Banner = "/etc/issue\nMaxSessions 9"; }
+          { Banner = "/etc/issue\r"; }
+          { AcceptEnv = [ "LANG\nAuthorizedPrincipalsFile /etc/ssh/broker_principals/%u" ]; }
+          { "TrustedUserCAKeys=${brokerCa}\n#x" = "y"; }
+          { "TrustedUserCAKeys=${brokerCa} #" = "y"; }
+          { "LogVerbose\nX11UseLocalhost" = "yes"; }
+          { AuthorizedPrincipalsFile = "/etc/ssh/broker_principals/%u"; }
+          { Include = "/etc/ssh/more.conf"; }
+        ];
   changed = from: to: builtins.replaceStrings [ from ] [ to ] targetText;
   targetCases =
     spurious "the broker's target" (
@@ -743,6 +780,7 @@ in
     ++ missing "key file" (isolation.violations { ${baseHost} = runtimeFile; }) runtimeMessages
     ++ trustCases
     ++ targetCases
+    ++ settingsCases
     ++
       missing "identity"
         [ labMaterial ]

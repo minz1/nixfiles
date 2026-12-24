@@ -65,53 +65,60 @@ let
       MaxSessions 1
     Match all
   '';
+  authorities = import ../lib/ssh-authorities.nix { inherit lib; };
   inherit (config.services.openssh) extraConfig settings;
   once = needle: text: lib.length (lib.splitString needle text) == 2;
-  trustKeywords = [
-    "authorizedprincipalsfile"
-    "trustedusercakeys"
-  ];
-  globalTrust = lib.filter (
-    key:
-    lib.elem (lib.toLower key) trustKeywords
-    && !lib.elem settings.${key} [
-      null
-      "none"
-    ]
-  ) (lib.attrNames settings);
-
-  tokens = lib.concatMap (
-    entry: if lib.isString entry then map lib.trim (lib.splitString "," entry) else [ entry ]
-  );
+  sudo = config.security.sudo;
+  canonical =
+    subject:
+    let
+      number = builtins.match "(%?#)0*([0-9]+)" subject;
+    in
+    if number == null then subject else lib.concatStrings number;
+  subjectsOf =
+    prefix: entry:
+    map (subject: canonical (lib.trim subject)) (
+      lib.splitString "," (prefix + (if lib.isInt entry then "#${toString entry}" else entry))
+    );
   rulesNaming =
     name:
     let
-      inherit (accounts.${name}) id;
-      subjects = [
+      id = toString accounts.${name}.id;
+      covering = [
         "ALL"
         name
         "%${name}"
-        id
-        "#${toString id}"
-        "%#${toString id}"
+        "#${id}"
+        "%#${id}"
       ];
+      subjects =
+        rule: lib.concatMap (subjectsOf "") rule.users ++ lib.concatMap (subjectsOf "%") rule.groups;
     in
     lib.concatMap (
-      rule:
-      lib.optionals (
-        lib.intersectLists subjects (tokens (rule.users ++ rule.groups)) != [ ]
-      ) rule.commands
-    ) config.security.sudo.extraRules;
+      rule: lib.optionals (lib.intersectLists covering (subjects rule) != [ ]) rule.commands
+    ) sudo.extraRules;
   commandOf = c: if lib.isString c then c else c.command;
-  sudoText = config.security.sudo.extraConfig;
-  onlyDefaults = lib.all (
+
+  squeeze =
     line:
-    lib.any (prefix: lib.hasPrefix prefix (lib.trim line)) [
-      "# "
-      "Defaults"
-    ]
-    || lib.trim line == ""
-  ) (lib.splitString "\n" sudoText);
+    lib.concatStringsSep " " (
+      lib.filter (w: lib.isString w && w != "") (builtins.split "[[:space:]]+" line)
+    );
+  sudoLines = lib.filter (line: line != "") (map squeeze (lib.splitString "\n" sudo.configFile));
+  ownRules = lib.mapAttrsToList (name: a: "${name} ALL=(root) NOPASSWD: ${a.wrapper}") accounts;
+  ids = lib.concatMapStringsSep "|" (a: toString a.id) (lib.attrValues accounts);
+  namesBroker =
+    line:
+    lib.any (name: lib.hasInfix name line) names
+    || builtins.match ".*#0*(${ids})([^0-9].*)?" line != null;
+  plainRule = "%?[a-z_][a-z0-9_-]* [A-Za-z0-9_.-]+=.*";
+  harmless =
+    line:
+    !namesBroker line
+    && !lib.hasInfix "\\" line
+    && (
+      lib.hasPrefix "# " line || lib.hasPrefix "Defaults" line || builtins.match plainRule line != null
+    );
   locked =
     name:
     let
@@ -177,9 +184,10 @@ in
       }
       {
         assertion =
-          globalTrust == [ ]
+          authorities.inSettings settings == [ ]
+          && authorities.named extraConfig == authorities.trust
           && once "\n${matchBlock}" "\n${extraConfig}\n"
-          && lib.all (keyword: once keyword (lib.toLower extraConfig)) trustKeywords;
+          && lib.all (keyword: once (lib.toLower keyword) (lib.toLower extraConfig)) authorities.trust;
         message = "homelab.brokerTarget: TrustedUserCAKeys or AuthorizedPrincipalsFile is set outside the broker's Match block.";
       }
       {
@@ -192,11 +200,15 @@ in
       }
       {
         assertion =
-          onlyDefaults
-          && !lib.any (needle: lib.hasInfix needle sudoText) (
-            names ++ map (a: toString a.id) (lib.attrValues accounts)
-          );
-        message = "homelab.brokerTarget: security.sudo.extraConfig may only hold Defaults that don't name the broker's users.";
+          sudo.enable
+          && !lib.hasInfix "\r" sudo.configFile
+          && lib.all (line: lib.elem line ownRules || harmless line) sudoLines
+          && lib.all (rule: lib.count (line: line == rule) sudoLines == 1) ownRules;
+        message = "homelab.brokerTarget: besides the broker's own rules, sudoers may only hold Defaults and plain rules for other users.";
+      }
+      {
+        assertion = authorities.oneLine sudo.extraRules;
+        message = "homelab.brokerTarget: security.sudo.extraRules holds a line break.";
       }
       {
         assertion = lib.allUnique (map (a: "${a.verb} ${a.unit}") cfg.unitActions);
