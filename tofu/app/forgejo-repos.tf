@@ -25,6 +25,7 @@ resource "forgejo_repository" "repo" {
   description    = each.value.description
   default_branch = "main"
   private        = each.value.private
+  has_actions    = false
   # repos are filled by pushing; the provider's default auto_init adds a README commit that blocks the first push
   auto_init = false
 
