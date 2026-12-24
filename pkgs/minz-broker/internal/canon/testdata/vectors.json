@@ -1,0 +1,88 @@
+{
+  "accept": [
+    {
+      "name": "keys are sorted and whitespace is dropped",
+      "input": " { \"b\" : 1 , \"a\" : [ true , false ] } ",
+      "canonical": "{\"a\":[true,false],\"b\":1}"
+    },
+    {
+      "name": "nested objects are sorted",
+      "input": "{\"z\":{\"b\":\"x\",\"a\":{}},\"A\":[]}",
+      "canonical": "{\"A\":[],\"z\":{\"a\":{},\"b\":\"x\"}}"
+    },
+    {
+      "name": "largest safe integer",
+      "input": "9007199254740991",
+      "canonical": "9007199254740991"
+    },
+    {
+      "name": "smallest safe integer",
+      "input": "-9007199254740991",
+      "canonical": "-9007199254740991"
+    },
+    {
+      "name": "zero",
+      "input": "0",
+      "canonical": "0"
+    },
+    {
+      "name": "escapes are normalised",
+      "input": "\"\\u0041\\/\\u000a\\u0001\\u001F\\\"\\\\\"",
+      "canonical": "\"A/\\n\\u0001\\u001f\\\"\\\\\""
+    },
+    {
+      "name": "surrogate pair becomes one character",
+      "input": "\"\\ud83d\\ude00\"",
+      "canonical": "\"😀\""
+    },
+    {
+      "name": "html characters stay as they are",
+      "input": "\"<a href='x'>&\\u2028\"",
+      "canonical": "\"<a href='x'>&\u2028\""
+    },
+    {
+      "name": "big number as a decimal string",
+      "input": "{\"serial\":\"18446744073709551615\"}",
+      "canonical": "{\"serial\":\"18446744073709551615\"}"
+    },
+    {
+      "name": "same key at different depths",
+      "input": "{\"a\":{\"a\":1}}",
+      "canonical": "{\"a\":{\"a\":1}}"
+    }
+  ],
+  "reject": [
+    { "name": "duplicate key at top level", "input": "{\"a\":1,\"a\":1}", "error": "duplicate key" },
+    { "name": "duplicate key nested in an object", "input": "{\"x\":{\"a\":1,\"b\":2,\"a\":3}}", "error": "duplicate key" },
+    { "name": "duplicate key nested in an array", "input": "[[{\"a\":1,\"a\":2}]]", "error": "duplicate key" },
+    { "name": "duplicate key hidden by an escape", "input": "{\"a\":1,\"\\u0061\":2}", "error": "duplicate key" },
+    { "name": "integer above 2^53 - 1", "input": "{\"n\":9007199254740992}", "error": "integer outside the safe range" },
+    { "name": "integer below -(2^53 - 1)", "input": "-9007199254740992", "error": "integer outside the safe range" },
+    { "name": "integer beyond 64 bits", "input": "99999999999999999999999", "error": "integer outside the safe range" },
+    { "name": "float", "input": "{\"n\":1.5}", "error": "number is not an integer" },
+    { "name": "integral float", "input": "1.0", "error": "number is not an integer" },
+    { "name": "exponent", "input": "1e3", "error": "number is not an integer" },
+    { "name": "negative zero", "input": "-0", "error": "number is not an integer" },
+    { "name": "null", "input": "null", "error": "null is not allowed" },
+    { "name": "null nested", "input": "{\"a\":[null]}", "error": "null is not allowed" },
+    { "name": "trailing value", "input": "{} {}", "error": "trailing data" },
+    { "name": "trailing garbage", "input": "{\"a\":1}x", "error": "trailing data" },
+    { "name": "trailing bracket", "input": "[]]", "error": "trailing data" },
+    { "name": "lone high surrogate", "input": "\"\\ud83d\"", "error": "lone surrogate" },
+    { "name": "lone low surrogate", "input": "\"\\ude00\"", "error": "lone surrogate" },
+    { "name": "high surrogate before another character", "input": "\"\\ud83d\\u0041\"", "error": "lone surrogate" },
+    { "name": "key outside ASCII", "input": "{\"é\":1}", "error": "key is not ASCII" },
+    { "name": "leading zero", "input": "01", "error": "invalid JSON syntax" },
+    { "name": "bare minus", "input": "-", "error": "invalid JSON syntax" },
+    { "name": "trailing comma", "input": "[1,]", "error": "invalid JSON syntax" },
+    { "name": "raw control character", "input": "\"\t\"", "error": "invalid JSON syntax" },
+    { "name": "unterminated string", "input": "\"abc", "error": "invalid JSON syntax" },
+    { "name": "empty input", "input": "", "error": "invalid JSON syntax" },
+    { "name": "NaN", "input": "NaN", "error": "invalid JSON syntax" }
+  ],
+  "reject_hex": [
+    { "name": "invalid UTF-8 byte", "input": "22ff22", "error": "invalid UTF-8" },
+    { "name": "surrogate encoded as UTF-8", "input": "22eda08022", "error": "invalid UTF-8" },
+    { "name": "byte order mark", "input": "efbbbf7b7d", "error": "invalid JSON syntax" }
+  ]
+}

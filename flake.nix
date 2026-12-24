@@ -414,6 +414,9 @@
               );
           in
           {
+            minz-broker = pkgs.minz-broker;
+            minz-broker-lint = pkgs.minz-broker.tests.lint;
+            minz-broker-race = pkgs.minz-broker.tests.race;
             fleet-unit = pkgs.runCommand "fleet-unit" { } (
               if t.unit == [ ] && t.positive then
                 "touch $out"
@@ -604,7 +607,7 @@
       formatter.${system} = (treefmt-nix.lib.evalModule pkgs ./treefmt.nix).config.build.wrapper;
 
       packages.${system} = scripts.packages // {
-        inherit (pkgs) adguard-exporter;
+        inherit (pkgs) adguard-exporter minz-broker;
         kexec-installer =
           nixos-anywhere.inputs.nixos-images.packages.${system}.kexec-installer-nixos-unstable-noninteractive;
         deploy-rs = deployPkgs.deploy-rs.deploy-rs;
