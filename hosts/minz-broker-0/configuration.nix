@@ -120,6 +120,10 @@ in
     dnsAuthoritativePropagationCheck = false;
     dnsRecursivePropagationCheck = true;
     credentialFiles.DESEC_TOKEN_FILE = config.sops.secrets.broker_acme_dns.path;
+    environmentFile = pkgs.writeText "broker-acme-env" ''
+      DESEC_TTL=900
+      DESEC_PROPAGATION_TIMEOUT=1500
+    '';
     postRun = ''
       spki=$(${lib.getExe pkgs.openssl} x509 -noout -pubkey -in cert.pem | ${lib.getExe pkgs.openssl} pkey -pubin -outform DER | ${pkgs.coreutils}/bin/sha256sum)
       echo "broker-cert-issued pubkey_sha256=''${spki%% *}"
