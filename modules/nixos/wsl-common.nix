@@ -55,6 +55,7 @@ in
       "nix-command"
       "flakes"
     ];
+    nix.settings.max-jobs = "auto";
 
     nix.settings.substituters = [
       "https://cache.nixos.org/"
