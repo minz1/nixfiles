@@ -334,6 +334,7 @@
           nix-topology.nixosModules.default
           ./modules/nixos/base.nix
         ]
+        ++ lib.optional (!lib.elem "control-plane" (node.roles or [ ])) ./modules/nixos/broker-target.nix
         ++ vmModule
         ++ containerModule
         ++ baremetalModule
@@ -648,6 +649,11 @@
                   "plain per-interface firewall ports".networking.firewall.interfaces.wg0.allowedTCPPorts = [ 22 ];
                 };
           }
+          // import ./modules/nixos/broker-target-checks.nix {
+            inherit assertionCheck lib pkgs;
+            deniedHost = nixosConfigurations.minz-pki-0;
+            host = nixosConfigurations.minz-obs-0;
+          }
         )
         // lab.checks;
 
@@ -694,22 +700,25 @@
 
       formatter.${system} = (treefmt-nix.lib.evalModule pkgs ./treefmt.nix).config.build.wrapper;
 
-      packages.${system} = scripts.packages // brokerPrograms // {
-        inherit (pkgs) adguard-exporter;
-        kexec-installer =
-          nixos-anywhere.inputs.nixos-images.packages.${system}.kexec-installer-nixos-unstable-noninteractive;
-        deploy-rs = deployPkgs.deploy-rs.deploy-rs;
-        nixos-anywhere = nixos-anywhere.packages.${system}.nixos-anywhere;
-        incus-bootstrap-image = pkgs.runCommand "nixos-bootstrap-incus" { } ''
-          mkdir -p $out
-          ln -s ${bootstrapImage.config.system.build.repartImage}/${bootstrapImage.config.image.baseName}.qcow2 $out/nixos.qcow2
-          ln -s ${bootstrapImage.config.system.build.metadata}/tarball/*.tar.xz $out/metadata.tar.xz
-        '';
-        incus-bootstrap-container-image = pkgs.runCommand "nixos-bootstrap-incus-container" { } ''
-          mkdir -p $out
-          ln -s ${bootstrapContainerImage.config.system.build.tarball}/tarball/*.tar.xz $out/rootfs.tar.xz
-          ln -s ${bootstrapContainerImage.config.system.build.metadata}/tarball/*.tar.xz $out/metadata.tar.xz
-        '';
-      };
+      packages.${system} =
+        scripts.packages
+        // brokerPrograms
+        // {
+          inherit (pkgs) adguard-exporter;
+          kexec-installer =
+            nixos-anywhere.inputs.nixos-images.packages.${system}.kexec-installer-nixos-unstable-noninteractive;
+          deploy-rs = deployPkgs.deploy-rs.deploy-rs;
+          nixos-anywhere = nixos-anywhere.packages.${system}.nixos-anywhere;
+          incus-bootstrap-image = pkgs.runCommand "nixos-bootstrap-incus" { } ''
+            mkdir -p $out
+            ln -s ${bootstrapImage.config.system.build.repartImage}/${bootstrapImage.config.image.baseName}.qcow2 $out/nixos.qcow2
+            ln -s ${bootstrapImage.config.system.build.metadata}/tarball/*.tar.xz $out/metadata.tar.xz
+          '';
+          incus-bootstrap-container-image = pkgs.runCommand "nixos-bootstrap-incus-container" { } ''
+            mkdir -p $out
+            ln -s ${bootstrapContainerImage.config.system.build.tarball}/tarball/*.tar.xz $out/rootfs.tar.xz
+            ln -s ${bootstrapContainerImage.config.system.build.metadata}/tarball/*.tar.xz $out/metadata.tar.xz
+          '';
+        };
     };
 }

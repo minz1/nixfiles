@@ -71,14 +71,21 @@ in
     let
       keyword = "TrustedUserCAKeys";
       named = text: lib.hasInfix (lib.toLower keyword) (lib.toLower text);
+      brokerBlock = ''
+        Match User broker-deploy,broker-ops
+          ${keyword} /etc/ssh/broker_ca/user_ca.pub
+      '';
     in
     lib.concatLists (
       lib.mapAttrsToList (
         name: host:
         let
           inherit (host.config.services.openssh) extraConfig settings;
+          targeted = host.config.homelab.brokerTarget.enable or false;
+          others =
+            if targeted then builtins.replaceStrings [ brokerBlock ] [ "" ] extraConfig else extraConfig;
         in
-        lib.optional (named extraConfig) "${name}: services.openssh.extraConfig names ${keyword}, only services.openssh.settings.${keyword} may"
+        lib.optional (named others) "${name}: services.openssh.extraConfig names ${keyword}, only services.openssh.settings.${keyword} or the broker's Match block may"
         ++ map (k: "${name}: services.openssh.settings.${k} must be spelled ${keyword}") (
           lib.filter (k: named k && k != keyword) (lib.attrNames settings)
         )

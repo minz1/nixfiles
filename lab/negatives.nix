@@ -519,6 +519,27 @@ let
     "services.openssh.settings.trustedUserCaKeys must be spelled TrustedUserCAKeys"
   ];
 
+  targetHost =
+    extraConfig:
+    with' baseHost {
+      homelab.brokerTarget = {
+        enable = true;
+        caPublicKey = plantedFiles.authority;
+      };
+      services.openssh = { inherit extraConfig; };
+    };
+  targetTrust = extraConfig: authorities.hiddenTrust { ${baseHost} = targetHost extraConfig; };
+  targetCases =
+    spurious "the broker's Match block" (targetTrust "")
+    ++ missing "trust for every user" (targetTrust "TrustedUserCAKeys /etc/ssh/broker_ca/user_ca.pub") [
+      "services.openssh.extraConfig names TrustedUserCAKeys"
+    ]
+    ++ missing "the Match block of a disabled target" (authorities.hiddenTrust {
+      ${baseHost} = with' baseHost {
+        services.openssh.extraConfig = (targetHost "").config.services.openssh.extraConfig;
+      };
+    }) [ "services.openssh.extraConfig names TrustedUserCAKeys" ];
+
   trusting = path: {
     planted.config = {
       environment.etc.planted = {
@@ -690,6 +711,7 @@ in
     )
     ++ missing "key file" (isolation.violations { ${baseHost} = runtimeFile; }) runtimeMessages
     ++ trustCases
+    ++ targetCases
     ++
       missing "identity"
         [ labMaterial ]
