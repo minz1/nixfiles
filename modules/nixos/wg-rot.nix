@@ -137,5 +137,12 @@ in
         wants = [ "${interface}.service" ];
       };
     })
+    (lib.mkIf (!isServer) {
+      services.openssh.extraConfig = ''
+        Match User minz1
+          AllowTcpForwarding local
+          PermitOpen ${lib.concatMapStringsSep " " (p: "${p.ip}:22") peers}
+      '';
+    })
   ];
 }
