@@ -11,12 +11,14 @@ import broker_cert_watch as w
 NOW = 1800000000
 OURS = "a" * 64
 THEIRS = "b" * 64
+LOST = "c" * 64
 CONFIG = {
     "ct_url": "https://ct.example/issuances",
     "doh_url": "https://doh.example/dns-query",
     "fqdn": "broker.example.com",
     "issuer_unit": "acme-order-renew-broker.example.com.service",
     "loki_url": "http://127.0.0.1:3100",
+    "ordered_keys": [LOST],
     "records": [
         {"name": "broker.example.com", "type": "A", "values": ["10.0.0.1"]},
         {"name": "_acme-challenge.broker.example.com", "type": "CNAME", "values": ["_acme-challenge.zone.example.com"]},
@@ -123,6 +125,10 @@ class WatchTest(unittest.TestCase):
     def test_certificate_nobody_ordered(self):
         pages = [certificate(OURS, "broker.example.com")], [certificate(THEIRS, "Broker.example.com", "*.example.com", number="2")]
         self.assertEqual(self.ct(*pages)[0], "broker_ct_unexpected_certificates 1")
+
+    def test_ordered_key_without_a_log_line(self):
+        page = [certificate(LOST, "broker.example.com"), certificate(THEIRS, "broker.example.com", number="2")]
+        self.assertEqual(self.ct(page, logged=())[0], "broker_ct_unexpected_certificates 1")
 
     def test_missing_log_lines_count_as_unexpected(self):
         self.assertEqual(self.ct([certificate(OURS, "broker.example.com")], logged=())[0], "broker_ct_unexpected_certificates 1")

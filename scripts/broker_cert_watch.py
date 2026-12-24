@@ -110,7 +110,7 @@ def list_certificates(config):
 
 
 def check_certificates(config, now):
-    ours = issued_keys(config, now)
+    ours = issued_keys(config, now) | set(config["ordered_keys"])
     unexpected = 0
     newest_wildcard = 0
     try:

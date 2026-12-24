@@ -22,6 +22,10 @@ let
       doh_url = "https://cloudflare-dns.com/dns-query";
       issuer_unit = "acme-order-renew-${broker.fqdn}.service";
       loki_url = "http://127.0.0.1:${toString config.services.loki.configuration.server.http_listen_port}";
+      ordered_keys = [
+        "621261a2900a7cc63f6d3149c260527490caf0a494cb5f5eeb96b89902e9a830"
+        "a043cc49bb94632f6719acbfa8847ec17c526a488ce25b41aec151739b86496f"
+      ];
       records = [
         {
           name = broker.fqdn;
