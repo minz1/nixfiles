@@ -96,4 +96,24 @@ expected_md="| \`\` .forgejo/workflows/a\`b\\n::error::inject.yaml \`\` | sensit
 grep -qxF "$expected_md" "$work/summary-weird" || fail "10: markdown path not escaped"
 unset GITHUB_STEP_SUMMARY
 
+listed=(
+    flake.lock AGENTS.md CLAUDE.md
+    scripts/deploy-phased.sh scripts/deploy-retry.sh
+    modules/home/agents.nix
+    modules/nixos/common.nix modules/nixos/agent-heartbeat.nix
+)
+unlisted=(
+    docs/AGENTS.md scripts/redeploy-notes.sh modules/nixos/backups.nix modules/home/dev.nix
+)
+for path in "${listed[@]}" "${unlisted[@]}"; do
+    mkdir -p "$repo/$(dirname "$path")"
+    echo x > "$repo/$path"
+done
+c7=$(commit "agent and deploy files")
+run "$c6" "$c7"
+for path in "${listed[@]}"; do
+    has "::warning file=$path::Sensitive change (sensitive path)" || fail "11: $path missed"
+done
+[ "$(grep -c "^::warning" "$work/out")" = "${#listed[@]}" ] || fail "11: unlisted path flagged"
+
 echo "ci-sensitive-paths.test.sh: all cases passed"
