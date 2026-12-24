@@ -85,6 +85,10 @@ in
       datasources.settings = {
         deleteDatasources = [
           {
+            name = "Prometheus";
+            orgId = 1;
+          }
+          {
             name = "VictoriaMetrics";
             orgId = 1;
           }
