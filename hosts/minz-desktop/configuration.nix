@@ -1,115 +1,14 @@
-{
-  lib,
-  pkgs,
-  llm-agents,
-  rex,
-  topology,
-  ...
-}:
-let
-  atticHost = topology.services.attic.host;
-  atticIp = topology.nodes.${atticHost}.networks.incus_bridge.ip;
-  win-browser = pkgs.writeShellScriptBin "win-browser" ''
-    exec /mnt/c/Windows/System32/rundll32.exe url.dll,FileProtocolHandler "$@"
-  '';
-in
+{ lib, pkgs, ... }:
 {
   imports = [
+    ../../modules/nixos/wsl-common.nix
     ./updates.nix
     ./desktop-link.nix
   ];
 
-  wsl.enable = true;
-  wsl.defaultUser = "minz1";
-
-  time.timeZone = "America/New_York";
-
-  wsl.wslConf.network.generateHosts = false;
-  wsl.extraBin = [ { src = "${pkgs.coreutils}/bin/cp"; } ];
-
-  users.users.minz1 = {
-    isNormalUser = true;
-    extraGroups = [ "wheel" ];
-    shell = pkgs.zsh;
-    linger = true;
-  };
-
-  programs.zsh = {
-    enable = true;
-    enableGlobalCompInit = false;
-  };
-  documentation.man.cache.enable = false;
-
-  environment.interactiveShellInit = ''
-    if [ -n "$REX_BIN_DIR" ]; then
-      export PATH="$REX_BIN_DIR:$PATH"
-    fi
-  '';
-
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
-
-  nix.settings.substituters = [
-    "https://cache.nixos.org/"
-    "https://cache.numtide.com"
-  ];
-  nix.settings.trusted-public-keys = [
-    "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-    "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
-  ];
-
-  networking.hosts.${atticIp} = [ "${atticHost}.internal" ];
-
-  programs.ssh.knownHosts.router = {
-    hostNames = [
-      "192.168.0.1"
-      "router.minz1.com"
-    ];
-    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICuFebCBbHqhnZCzFrebryLVfS8lyfRfLI27hQk5U7jc";
-  };
-
-  security.pki.certificateFiles = import ../../common/internal-ca.nix;
-
-  programs.nix-ld.enable = true;
-
-  nixpkgs.config.allowUnfreePredicate =
-    pkg:
-    builtins.elem (lib.getName pkg) [
-      "claude-code"
-    ];
-
-  home-manager.useGlobalPkgs = true;
-  home-manager.useUserPackages = true;
-  home-manager.extraSpecialArgs = {
-    inherit
-      llm-agents
-      rex
-      ;
-  };
+  homelab.wsl.flakeHost = "minz-desktop";
 
   home-manager.users.minz1 = {
-    imports = [
-      ../../modules/home/dev.nix
-      ../../modules/home/agents.nix
-    ];
-
-    home.stateVersion = "26.05";
-
-    home.packages = with pkgs; [
-      go
-      fastfetch
-      win-browser
-    ];
-
-    home.sessionPath = [ "$HOME/.local/bin" ];
-
-    home.sessionVariables = {
-      BROWSER = "win-browser";
-      SSH_ASKPASS_REQUIRE = "never";
-    };
-
     programs.java = {
       enable = true;
       package = pkgs.temurin-bin-25;
@@ -117,28 +16,22 @@ in
 
     home.file.".jdks/temurin-25".source = pkgs.temurin-bin-25;
 
-    programs.zsh = {
-      shellAliases = {
-        nrs = "sudo nixos-rebuild switch --flake ~/projects/nixfiles#minz-desktop";
-      };
-
-      initContent = lib.mkAfter ''
-        for f in ~/.cache/llm-agents-update ~/.cache/desktop-updates; do
-          if [ -s "$f" ]; then
-            printf '\033[33m'
-            cat "$f"
-            printf '\033[0m'
-          fi
-        done
-
-        if [ -t 0 ] && [ -n "''${SSH_AUTH_SOCK:-}" ]; then
-          ssh-add -l >/dev/null 2>&1
-          if [ $? -eq 1 ]; then
-            ssh-add ~/.ssh/id_ed25519
-          fi
+    programs.zsh.initContent = lib.mkAfter ''
+      for f in ~/.cache/llm-agents-update ~/.cache/desktop-updates; do
+        if [ -s "$f" ]; then
+          printf '\033[33m'
+          cat "$f"
+          printf '\033[0m'
         fi
-      '';
-    };
+      done
+
+      if [ -t 0 ] && [ -n "''${SSH_AUTH_SOCK:-}" ]; then
+        ssh-add -l >/dev/null 2>&1
+        if [ $? -eq 1 ]; then
+          ssh-add ~/.ssh/id_ed25519
+        fi
+      fi
+    '';
 
     programs.ssh.settings = {
       router = {
@@ -154,33 +47,6 @@ in
         IdentitiesOnly = true;
       };
     };
-
-    services.ssh-agent.enable = true;
-
-    programs.neovim.initLua = lib.mkAfter ''
-      local paste = 'powershell.exe -NoLogo -NoProfile -c [Console]::Out.Write($(Get-Clipboard -Raw).tostring().replace("`r", ""))'
-      vim.g.clipboard = {
-        name  = "WslClipboard",
-        copy  = { ["+"] = "clip.exe", ["*"] = "clip.exe" },
-        paste = { ["+"] = paste, ["*"] = paste },
-        cache_enabled = 0,
-      }
-    '';
-
-    home.file.".claude/CLAUDE.md".text = ''
-      # Global preferences
-      - Prefer rg over grep, fd over find.
-      - This is a NixOS + Home Manager machine; never edit generated files
-        under /nix/store. System config lives in ~/projects/nixfiles;
-        rebuild with `sudo nixos-rebuild switch --flake ~/projects/nixfiles#minz-desktop`.
-      - For web search use the Kagi MCP (mcp__kagi__kagi_search_fetch, and
-        mcp__kagi__kagi_extract to read a page). The built-in WebSearch is disabled.
-      - No code comments, including `shortcut:` markers. Rationale goes in
-        commit messages and docs.
-      - Commit messages say what changed in plain words: no internal tracking
-        IDs (roadmap IDs, run items, ship names, phases) and no Co-Authored-By
-        or other attribution trailers.
-    '';
   };
 
   system.stateVersion = "26.05";

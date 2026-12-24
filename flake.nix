@@ -92,12 +92,15 @@
       system = "x86_64-linux";
       overlay = import ./pkgs;
       lib = nixpkgs.lib;
+      unenrolledHosts = [ "minz-laptop" ];
       fleet = import ./common/fleet {
         inherit lib;
         topology = import ./common/topology.nix;
         services = ./common/services.nix;
         contracts = ./common/contracts.nix;
-        hostDirs = builtins.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir ./hosts));
+        hostDirs = lib.subtractLists unenrolledHosts (
+          builtins.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir ./hosts))
+        );
       };
       topology = {
         inherit (fleet)
@@ -318,8 +321,9 @@
         }
       ) configurableNodes;
 
-      nixosConfigurations = fleetNixosConfigurations // {
-        minz-desktop = nixpkgs.lib.nixosSystem {
+      mkWslHost =
+        name:
+        nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = {
             inherit
@@ -331,10 +335,16 @@
           modules = [
             nixos-wsl.nixosModules.default
             home-manager.nixosModules.home-manager
-            ./hosts/minz-desktop/configuration.nix
+            (./hosts + "/${name}/configuration.nix")
           ];
         };
-      };
+
+      nixosConfigurations =
+        fleetNixosConfigurations
+        // lib.genAttrs [
+          "minz-desktop"
+          "minz-laptop"
+        ] mkWslHost;
 
     in
     {
@@ -532,8 +542,16 @@
           deployPkgs.deploy-rs.deploy-rs
         ];
         shellHook = ''
-          if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -d .githooks ]; then
-            git config core.hooksPath .githooks
+          repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+          if [ -n "$repo_root" ] && [ -d "$repo_root/.githooks" ]; then
+            if [ -x /etc/git-hooks/commit-msg ]; then
+              git config --local --replace-all core.hooksPath /etc/git-hooks
+            else
+              case "$(git config --local --get core.hooksPath)" in
+                .githooks | /nix/store/*) git config --local --unset-all core.hooksPath ;;
+              esac
+              echo "warning: /etc/git-hooks/commit-msg is not installed; commit messages are not checked" >&2
+            fi
           fi
         '';
       };
