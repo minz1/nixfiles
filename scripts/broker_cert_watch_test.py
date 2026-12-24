@@ -12,13 +12,15 @@ NOW = 1800000000
 OURS = "a" * 64
 THEIRS = "b" * 64
 LOST = "c" * 64
+UNTIL = "2027-03-25T00:00:00Z"
+UNTIL_SECONDS = 1805932800
 CONFIG = {
     "ct_url": "https://ct.example/issuances",
     "doh_url": "https://doh.example/dns-query",
     "fqdn": "broker.example.com",
     "issuer_unit": "acme-order-renew-broker.example.com.service",
     "loki_url": "http://127.0.0.1:3100",
-    "ordered_keys": [LOST],
+    "ordered_keys": [{"pubkey_sha256": LOST, "until": UNTIL}],
     "records": [
         {"name": "broker.example.com", "type": "A", "values": ["10.0.0.1"]},
         {"name": "_acme-challenge.broker.example.com", "type": "CNAME", "values": ["_acme-challenge.zone.example.com"]},
@@ -30,8 +32,8 @@ CONFIG = {
 }
 
 
-def certificate(key, *names, start="2026-12-01T00:00:00Z", number="1"):
-    return {"id": number, "dns_names": list(names), "issuer": {"name": "CN=CA"}, "not_before": start, "pubkey_sha256": key}
+def certificate(key, *names, start="2026-12-01T00:00:00Z", end="2027-03-24T00:00:00Z", number="1"):
+    return {"id": number, "dns_names": list(names), "issuer": {"name": "CN=CA"}, "not_before": start, "not_after": end, "pubkey_sha256": key}
 
 
 class Services:
@@ -66,17 +68,20 @@ class Services:
 
 
 class WatchTest(unittest.TestCase):
-    def run_check(self, check, services):
+    def run_check(self, check, services, config=CONFIG, now=NOW):
         with mock.patch.object(w, "fetch", services), contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            return check(CONFIG, NOW)
+            return check(config, now)
 
     def dns(self, **changes):
         services = Services()
         services.dns.update(changes)
         return [line[-1] for line in self.run_check(w.check_dns, services)]
 
-    def ct(self, *pages, logged=(OURS,)):
-        return self.run_check(w.check_certificates, Services(pages=pages, logged=logged))
+    def ct(self, *pages, logged=(OURS,), **changes):
+        return self.run_check(w.check_certificates, Services(pages=pages, logged=logged), **changes)
+
+    def assert_unexpected(self, count, *certificates, **changes):
+        self.assertEqual(self.ct(list(certificates), logged=(), **changes)[0], "broker_ct_unexpected_certificates %d" % count)
 
     def assert_only_wrong(self, kind, answers):
         with self.subTest(kind=kind, answers=answers):
@@ -127,8 +132,50 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(self.ct(*pages)[0], "broker_ct_unexpected_certificates 1")
 
     def test_ordered_key_without_a_log_line(self):
-        page = [certificate(LOST, "broker.example.com"), certificate(THEIRS, "broker.example.com", number="2")]
-        self.assertEqual(self.ct(page, logged=())[0], "broker_ct_unexpected_certificates 1")
+        lost = certificate(LOST, "broker.example.com")
+        self.assert_unexpected(0, lost)
+        self.assert_unexpected(1, lost, certificate(THEIRS, "broker.example.com", number="2"))
+
+    def test_ordered_key_expires(self):
+        lost = certificate(LOST, "broker.example.com")
+        self.assert_unexpected(0, lost, now=UNTIL_SECONDS - 1)
+        self.assert_unexpected(1, lost, now=UNTIL_SECONDS)
+        self.assert_unexpected(1, lost, now=UNTIL_SECONDS + 1)
+
+    def test_ordered_key_covers_only_certificates_that_end_in_time(self):
+        self.assert_unexpected(0, certificate(LOST, "broker.example.com", end=UNTIL))
+        for end in ("2027-03-25T00:00:01Z", "2027-03-24T00:00:00", "2027-03-24T00:00:00+01:00", "soon", "", None, 0):
+            with self.subTest(end=end):
+                self.assert_unexpected(1, certificate(LOST, "broker.example.com", end=end))
+        endless = certificate(LOST, "broker.example.com")
+        del endless["not_after"]
+        self.assert_unexpected(1, endless)
+
+    def test_repeated_ordered_key_uses_the_latest_active_entry(self):
+        for other in ("2027-01-01T00:00:00Z", "2027-02-01T00:00:00Z"):
+            entries = [{"pubkey_sha256": LOST, "until": until} for until in (other, UNTIL)]
+            for ordered in (entries, entries[::-1]):
+                with self.subTest(ordered_keys=ordered):
+                    config = {**CONFIG, "ordered_keys": ordered}
+                    self.assert_unexpected(0, certificate(LOST, "broker.example.com"), config=config)
+                    self.assert_unexpected(1, certificate(LOST, "broker.example.com", end="2027-03-25T00:00:01Z"), config=config)
+
+    def test_no_ordered_keys_in_config(self):
+        config = {name: value for name, value in CONFIG.items() if name != "ordered_keys"}
+        self.assert_unexpected(1, certificate(LOST, "broker.example.com"), config=config)
+        self.assertEqual(self.ct([certificate(OURS, "broker.example.com")], config=config)[0], "broker_ct_unexpected_certificates 0")
+
+    def test_malformed_ordered_keys(self):
+        valid = {"pubkey_sha256": LOST, "until": UNTIL}
+        entries = [{**valid, "pubkey_sha256": key} for key in ("c" * 63, "c" * 65, "C" * 64, "g" * 64, LOST + "\n", "", None)]
+        entries += [{**valid, "until": until} for until in ("soon", "", "2027-03-25", "2027-03-25T00:00:00", "2027-03-25T00:00:00+01:00", None, 0)]
+        entries += [{"pubkey_sha256": "c", "until": "2020-01-01T00:00:00Z"}, {"until": UNTIL}, {"pubkey_sha256": LOST}, {**valid, "extra": 1}, {}, [], LOST, None]
+        for broken in [None, 1, {}, "", valid, *([valid, entry] for entry in entries)]:
+            with self.subTest(ordered_keys=broken):
+                services = Services()
+                with self.assertRaisesRegex(w.WatchError, "malformed ordered_keys"):
+                    self.run_check(w.check_certificates, services, config={**CONFIG, "ordered_keys": broken})
+                self.assertEqual(services.calls, [])
 
     def test_missing_log_lines_count_as_unexpected(self):
         self.assertEqual(self.ct([certificate(OURS, "broker.example.com")], logged=())[0], "broker_ct_unexpected_certificates 1")

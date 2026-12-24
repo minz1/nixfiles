@@ -455,7 +455,7 @@ in
               threshold = 0;
               for = "0s";
               severity = "warning";
-              summary = "minz-broker-0 refused to load its certificate for the approval page; expected only while it issues from the staging directory";
+              summary = "minz-broker-0 refused to load its certificate for the approval page";
             })
             (mkThresholdRule {
               uid = "broker-cert-unexpected";

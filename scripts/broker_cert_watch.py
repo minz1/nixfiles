@@ -15,6 +15,7 @@ LOKI_LIMIT = 5000
 MAX_PAGES = 20
 TIMEOUT = 30
 DNS_TYPES = {"A": 1, "NS": 2, "CNAME": 5, "DS": 43, "CAA": 257}
+PUBKEY = re.compile(r"[0-9a-f]{64}")
 ISSUED = re.compile(r"broker-cert-issued pubkey_sha256=([0-9a-f]{64})\b")
 
 
@@ -109,15 +110,53 @@ def list_certificates(config):
     raise WatchError("certificate transparency reply did not end after %d pages" % MAX_PAGES)
 
 
+def parse_utc(value):
+    parsed = datetime.datetime.fromisoformat(value)
+    if parsed.utcoffset() != datetime.timedelta(0):
+        raise ValueError("not a UTC timestamp: %r" % value)
+    return parsed
+
+
+def ordered_keys(config, now):
+    active = []
+    try:
+        entries = config.get("ordered_keys", [])
+        if not isinstance(entries, list):
+            raise ValueError("not a list: %r" % (entries,))
+        for entry in entries:
+            if not isinstance(entry, dict) or set(entry) != {"pubkey_sha256", "until"}:
+                raise ValueError("not an object with only pubkey_sha256 and until: %r" % (entry,))
+            key = entry["pubkey_sha256"]
+            until = parse_utc(entry["until"])
+            if not PUBKEY.fullmatch(key):
+                raise ValueError("not a SHA-256 hash: %r" % key)
+            if now < until.timestamp():
+                active.append((key, until))
+    except (TypeError, ValueError) as exc:
+        raise WatchError("malformed ordered_keys: %r" % exc) from exc
+    return active
+
+
+def is_ordered(certificate, ordered):
+    limits = [until for key, until in ordered if key == certificate["pubkey_sha256"]]
+    if not limits:
+        return False
+    try:
+        return parse_utc(certificate["not_after"]) <= max(limits)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def check_certificates(config, now):
-    ours = issued_keys(config, now) | set(config["ordered_keys"])
+    ordered = ordered_keys(config, now)
+    ours = issued_keys(config, now)
     unexpected = 0
     newest_wildcard = 0
     try:
         for certificate in list_certificates(config):
             names = [name.lower() for name in certificate["dns_names"]]
             summary = "%s from %s, valid from %s" % (", ".join(names), certificate["issuer"]["name"], certificate["not_before"])
-            if certificate["pubkey_sha256"] in ours:
+            if certificate["pubkey_sha256"] in ours or is_ordered(certificate, ordered):
                 continue
             if config["fqdn"] in names:
                 unexpected += 1
