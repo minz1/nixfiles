@@ -14,24 +14,23 @@ locals {
     nixfiles             = { private = false, description = null }
     robloxassetpreviewer = { private = false, description = null }
     nixfiles-docs        = { private = true, description = "nixfiles docs/ backup (gitignored in nixfiles)" }
+    minz-broker          = { private = true, description = null }
+    minz-broker-labctl   = { private = true, description = null }
   }
 }
 
 resource "forgejo_repository" "repo" {
   for_each = local.forgejo_repos
 
-  # no owner: the token's own user (minz1); with owner set the provider probes orgs/admin APIs
   name           = each.key
   description    = each.value.description
   default_branch = "main"
   private        = each.value.private
   has_actions    = false
-  # repos are filled by pushing; the provider's default auto_init adds a README commit that blocks the first push
-  auto_init = false
+  auto_init      = false
 
   lifecycle {
     prevent_destroy = true
-    # auto_init forces replacement; nixfiles was created with the default before it was set
-    ignore_changes = [auto_init]
+    ignore_changes  = [auto_init]
   }
 }
