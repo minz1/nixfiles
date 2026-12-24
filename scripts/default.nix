@@ -242,6 +242,7 @@ in
           patchShebangs scripts
           cd scripts
           bash fleet.test.sh
+          bash arr-indexer-rss-off.test.sh
           bash attic-push-local.test.sh
           bash b2-mirror.test.sh
           bash ci-affected-hosts.test.sh
@@ -403,7 +404,7 @@ in
 
     shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
       cd ${./.}
-      shellcheck -x -P . ./*.test.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh commit-msg-check.sh decypharr-custom-repair.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh
+      shellcheck -x -P . ./*.test.sh arr-indexer-rss-off.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh commit-msg-check.sh decypharr-custom-repair.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh
       cd router
       shellcheck -s sh adguard-querylog
       shellcheck -x ./*.sh

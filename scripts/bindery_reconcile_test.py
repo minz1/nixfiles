@@ -21,6 +21,30 @@ import bindery_reconcile as r
 T0 = datetime.datetime(2026, 12, 1, 12, 0, tzinfo=datetime.timezone.utc)
 HEALTHY = {"indexers": [{"indexerId": 1, "enabled": True, "resultCount": 1}]}
 SEGMENT = "segment numbers are not contiguous"
+OK = {}
+RATE_LIMITED = {"error": "search: indexer error 429: Indexer is disabled till 12/25/2026 1:59:40 AM due to recent failures."}
+COOLING = {"skipped": True, "skipReason": "rate limited, retrying later"}
+DISABLED = {"enabled": False, "skipped": True, "skipReason": "disabled"}
+CATEGORIES = {"ebook": [7020, 7050], "audiobook": [3030]}
+
+
+def leg(media, *outcomes, **extra):
+    out = []
+    for n, outcome in enumerate(outcomes, 1):
+        entry = {"indexerId": n, "indexerName": "Indexer %d" % n, "enabled": True, "resultCount": 0, "durationMs": 5}
+        if not outcome.get("skipped"):
+            entry["categories"] = CATEGORIES[media]
+        entry.update(outcome, **extra)
+        out.append(entry)
+    return out
+
+
+def pool(answered, *bad, media="ebook"):
+    return {"query": {"mediaType": media}, "indexers": leg(media, *[OK] * answered, *bad)}
+
+
+def dual(ebook, audiobook):
+    return {"query": {"mediaType": "both"}, "indexers": leg("ebook", *ebook) + leg("audiobook", *audiobook)}
 
 
 def iso(t):
@@ -439,12 +463,64 @@ class PureTests(unittest.TestCase):
             self.assertEqual(r.classify_blocked(msg, content), want, msg)
 
     def test_pool_health(self):
-        self.assertEqual(r.pool_health(HEALTHY), "healthy")
-        self.assertEqual(r.pool_health(None), "unhealthy")
-        self.assertEqual(r.pool_health({"indexers": [{"enabled": False, "skipped": True, "skipReason": "disabled"}]}), "unhealthy")
-        self.assertEqual(r.pool_health({"indexers": [{"enabled": True}, {"enabled": True, "skipped": True}]}), "partial")
-        self.assertEqual(r.pool_health({"indexers": [{"enabled": True}, {"enabled": True, "error": "x"}]}), "partial")
-        self.assertEqual(r.pool_health({"indexers": [{"enabled": True}, {"enabled": False, "skipped": True}]}), "healthy")
+        cases = [
+            (HEALTHY, "healthy"),
+            (pool(6), "healthy"),
+            (pool(5, RATE_LIMITED), "healthy"),
+            (pool(5, COOLING), "healthy"),
+            (pool(4, RATE_LIMITED, COOLING), "healthy"),
+            (pool(2, RATE_LIMITED), "healthy"),
+            (pool(1, DISABLED), "healthy"),
+            (pool(2, RATE_LIMITED, DISABLED, DISABLED), "healthy"),
+            (pool(3, RATE_LIMITED, RATE_LIMITED, COOLING), "partial"),
+            (pool(1, RATE_LIMITED), "partial"),
+            (pool(1, COOLING), "partial"),
+            (pool(1, RATE_LIMITED, DISABLED, DISABLED), "partial"),
+            (pool(0, RATE_LIMITED, COOLING), "unhealthy"),
+            (pool(0, DISABLED), "unhealthy"),
+            (pool(0), "unhealthy"),
+            ({}, "unhealthy"),
+            (None, "unhealthy"),
+        ]
+        for debug, want in cases:
+            self.assertEqual(r.pool_health(debug, "ebook"), want, debug)
+
+    def test_pool_health_scoped_to_format(self):
+        cases = [
+            (dual([OK, OK, OK], [OK, OK, OK]), "healthy", "healthy"),
+            (dual([OK, OK, OK], [OK, RATE_LIMITED, RATE_LIMITED]), "healthy", "partial"),
+            (dual([OK, RATE_LIMITED, RATE_LIMITED], [OK, OK, OK]), "partial", "healthy"),
+            (dual([OK, OK, OK], [RATE_LIMITED] * 3), "healthy", "unhealthy"),
+            (dual([OK, OK, OK], [OK, COOLING, COOLING]), "healthy", "partial"),
+            (dual([OK, OK, COOLING], [OK, OK, COOLING]), "healthy", "healthy"),
+            (dual([OK, COOLING, COOLING], [OK, COOLING, COOLING]), "partial", "partial"),
+            (dual([OK, OK, RATE_LIMITED], [OK, OK, COOLING]), "healthy", "healthy"),
+            (dual([OK, OK, OK], []), "healthy", "unhealthy"),
+        ]
+        for debug, ebook, audiobook in cases:
+            self.assertEqual((r.pool_health(debug, "ebook"), r.pool_health(debug, "audiobook")), (ebook, audiobook), debug)
+            debug["indexers"].reverse()
+            self.assertEqual((r.pool_health(debug, "ebook"), r.pool_health(debug, "audiobook")), (ebook, audiobook), debug)
+
+    def test_pool_health_untyped_categories_fail_closed(self):
+        for cats in ([8010], [100101], [7020, 100101], [3030, 7020], []):
+            answered = leg("ebook", OK, OK, categories=cats)
+            limited = leg("ebook", RATE_LIMITED, RATE_LIMITED, categories=cats)
+            for fmt in r.FORMATS:
+                self.assertEqual(r.pool_health({"indexers": answered + answered}, fmt), "healthy", cats)
+                self.assertEqual(r.pool_health({"indexers": answered + limited}, fmt), "unhealthy", cats)
+
+    def test_pool_health_rejects_other_format_query(self):
+        for searched, wanted in (("ebook", "audiobook"), ("audiobook", "ebook")):
+            for cats in ([8010], [100101], []):
+                entries = leg(searched, OK, OK, OK, categories=cats)
+                for media in (searched, searched.upper()):
+                    debug = {"query": {"mediaType": media}, "indexers": entries}
+                    self.assertEqual(r.pool_health(debug, wanted), "unhealthy", debug)
+                    self.assertEqual(r.pool_health(debug, searched), "healthy", debug)
+                for query in ({"mediaType": "both"}, {"mediaType": ""}, {}, None, "ebook", ["ebook"], 1, True):
+                    debug = {"query": query, "indexers": entries}
+                    self.assertEqual(r.pool_health(debug, wanted), "healthy", debug)
 
     def test_result_format(self):
         self.assertEqual(r.result_format({"mediaType": "audiobook", "title": "X epub"}, {"mediaType": "ebook"}), "audiobook")
@@ -633,7 +709,7 @@ class GateAndInventoryTests(Base):
         books[3]["status"] = "skipped"
         self.world.author_books[7] = books + [dict(self.book(30, title="Unmon"), monitored=False)]
         self.request(4, None, kind="author", media="ebook", age_days=3, resultAuthorId=7)
-        self.world.search = {b["id"]: {"results": [], "debug": {"indexers": [{"enabled": True, "error": "x"}, {"enabled": True}]}} for b in books}
+        self.world.search = {b["id"]: {"results": [], "debug": pool(1, RATE_LIMITED)} for b in books}
         rc, out = self.run_pass()
         self.assertEqual(set(self.state()["keys"]), {"20:ebook", "21:ebook", "22:ebook"})
         self.assertIn("stuck request req=4 kind=author unresolved=3", out)
@@ -1577,7 +1653,7 @@ class AcquireTests(Base):
 
     def test_exhaustion_needs_two_healthy_searches(self):
         self.setup_key()
-        self.world.search[1] = {"results": [], "debug": {"indexers": [{"enabled": True}, {"enabled": True, "skipped": True}]}}
+        self.world.search[1] = {"results": [], "debug": pool(1, COOLING)}
         self.run_pass()
         self.assertEqual(self.key("1:ebook")["reason"], "pool_partial")
         self.clock.advance(hours=7)
@@ -1597,6 +1673,182 @@ class AcquireTests(Base):
         self.clock.advance(days=5)
         self.run_pass()
         self.assertEqual(len(self.searches()), n + 1)
+
+    def test_minority_unavailable_exhausts_after_two_spaced_searches(self):
+        for bad in (RATE_LIMITED, COOLING):
+            with self.subTest(bad=bad):
+                self.reset()
+                self.setup_key()
+                self.world.search[1] = {"results": [], "debug": pool(5, bad)}
+                self.run_pass()
+                ks = self.key("1:ebook")
+                self.assertEqual((ks["phase"], ks["reason"]), ("acquiring", "search_empty"))
+                self.assertEqual(len(ks["search"]["healthyEmpty"]), 1)
+                self.clock.advance(hours=5, minutes=59)
+                self.run_pass()
+                self.assertEqual(len(self.searches()), 1)
+                self.assertNotEqual(self.key("1:ebook")["phase"], "exhausted")
+                self.clock.advance(minutes=2)
+                rc, out = self.run_pass()
+                self.assertEqual(len(self.searches()), 2)
+                self.assertEqual(self.key("1:ebook")["phase"], "exhausted")
+                self.assertIn("exhausted key=1:ebook", out)
+                self.clock.advance(hours=25)
+                rc, out = self.run_pass()
+                self.assertNotIn("stuck request", out)
+
+    def test_dual_format_exhausts_only_the_answered_format(self):
+        self.setup_key(media="both")
+        self.world.search[1] = {"results": [], "debug": dual([OK, OK, OK], [OK, RATE_LIMITED, RATE_LIMITED])}
+        for _ in range(3):
+            self.run_pass()
+            ks = self.key("1:audiobook")
+            self.assertEqual((ks["phase"], ks["reason"]), ("backoff", "pool_partial"))
+            self.assertEqual(ks["search"]["healthyEmpty"], [])
+            self.assertIsNone(ks["search"]["exhaustedAt"])
+            self.clock.advance(hours=25)
+        self.assertEqual(self.key("1:ebook")["phase"], "exhausted")
+        self.world.search[1] = {"results": [], "debug": dual([OK, OK, OK], [OK, OK, RATE_LIMITED])}
+        for _ in range(2):
+            self.run_pass()
+            self.clock.advance(hours=7)
+        self.assertEqual(self.key("1:audiobook")["phase"], "exhausted")
+
+    def test_unsearched_format_never_exhausts(self):
+        for searched, wanted in (("ebook", "audiobook"), ("audiobook", "ebook")):
+            with self.subTest(searched=searched):
+                self.reset()
+                self.book(1, media=searched)
+                self.request(1, 1, media=wanted)
+                debug = {"query": {"mediaType": searched}, "indexers": leg(searched, OK, OK, OK, categories=[8010])}
+                self.world.search[1] = {"results": [], "debug": debug}
+                for _ in range(3):
+                    self.run_pass()
+                    ks = self.key("1:" + wanted)
+                    self.assertEqual((ks["phase"], ks["reason"]), ("backoff", "pool_unhealthy"))
+                    self.assertEqual(ks["search"]["healthyEmpty"], [])
+                    self.clock.advance(hours=25)
+
+    def test_answered_empty_search_resets_transient_streak(self):
+        self.setup_key()
+        self.world.search[1] = {"results": [], "debug": pool(1, RATE_LIMITED)}
+        for _ in range(3):
+            self.run_pass()
+            self.clock.advance(hours=25)
+        self.assertEqual(self.key("1:ebook")["transientStreak"], 3)
+        self.world.search[1] = {"results": [], "debug": pool(5, RATE_LIMITED)}
+        self.run_pass()
+        self.assertEqual(self.key("1:ebook")["transientStreak"], 0)
+
+    def test_confirming_search_is_not_stuck(self):
+        self.setup_key()
+        self.world.search[1] = {"results": [], "debug": pool(6)}
+        self.run_pass()
+        self.clock.advance(hours=7)
+        self.run_pass()
+        self.assertEqual(self.key("1:ebook")["phase"], "exhausted")
+        self.clock.advance(days=20)
+        rc, out = self.run_pass()
+        self.assertEqual(self.key("1:ebook")["reason"], "search_empty")
+        self.assertNotIn("stuck request", out)
+        self.clock.advance(hours=1)
+        rc, out = self.run_pass()
+        self.assertEqual((self.key("1:ebook")["phase"], self.key("1:ebook")["reason"]), ("backoff", "search_empty"))
+        self.assertNotIn("stuck request", out)
+        self.world.search[1] = {"results": [], "debug": pool(1, RATE_LIMITED)}
+        self.clock.advance(hours=6)
+        rc, out = self.run_pass()
+        self.assertIn("stuck request req=1 book=1 format=ebook phase=backoff reason=pool_partial", out)
+
+    def test_history_outage_keeps_confirmation_pending(self):
+        self.setup_key()
+        self.world.search[1] = {"results": [], "debug": pool(6)}
+        self.run_pass()
+        self.clock.advance(hours=7)
+        self.run_pass()
+        self.clock.advance(days=20)
+        self.run_pass()
+        self.world.fail[("GET", "/api/v1/history")] = 503
+        self.clock.advance(hours=1)
+        self.run_pass()
+        self.assertEqual(self.key("1:ebook")["phase"], "unknown")
+        del self.world.fail[("GET", "/api/v1/history")]
+        self.clock.advance(hours=1)
+        rc, out = self.run_pass()
+        self.assertEqual((self.key("1:ebook")["phase"], self.key("1:ebook")["reason"]), ("backoff", "search_empty"))
+        self.assertNotIn("stuck request", out)
+        self.world.search[1] = {"results": [], "debug": pool(1, RATE_LIMITED)}
+        self.clock.advance(hours=5)
+        rc, out = self.run_pass()
+        self.assertIn("phase=backoff reason=pool_partial", out)
+        self.world.fail[("GET", "/api/v1/history")] = 503
+        self.clock.advance(minutes=10)
+        self.run_pass()
+        del self.world.fail[("GET", "/api/v1/history")]
+        self.clock.advance(minutes=10)
+        rc, out = self.run_pass()
+        self.assertEqual(self.key("1:ebook")["phase"], "backoff")
+        self.assertIn("stuck request req=1", out)
+
+    def test_majority_or_all_unavailable_never_exhausts(self):
+        cases = [
+            (pool(3, RATE_LIMITED, RATE_LIMITED, COOLING), "pool_partial"),
+            (pool(1, RATE_LIMITED, RATE_LIMITED, COOLING), "pool_partial"),
+            (pool(0, RATE_LIMITED, COOLING), "pool_unhealthy"),
+        ]
+        for debug, reason in cases:
+            with self.subTest(debug=debug):
+                self.reset()
+                self.setup_key()
+                self.world.search[1] = {"results": [], "debug": debug}
+                for n in range(1, 4):
+                    rc, out = self.run_pass()
+                    ks = self.key("1:ebook")
+                    self.assertEqual((ks["phase"], ks["reason"]), ("backoff", reason))
+                    self.assertEqual(ks["search"]["healthyEmpty"], [])
+                    self.assertIsNone(ks["search"]["exhaustedAt"])
+                    self.assertEqual(len(self.searches()), n)
+                    self.clock.advance(hours=25)
+                self.assertIn("stuck request req=1", out)
+
+    def test_majority_outage_between_searches_does_not_count(self):
+        self.setup_key()
+        self.world.search[1] = {"results": [], "debug": pool(5, RATE_LIMITED)}
+        self.run_pass()
+        self.clock.advance(hours=7)
+        self.world.search[1] = {"results": [], "debug": pool(1, RATE_LIMITED, COOLING)}
+        self.run_pass()
+        ks = self.key("1:ebook")
+        self.assertEqual((ks["phase"], ks["reason"]), ("backoff", "pool_partial"))
+        self.assertEqual(len(ks["search"]["healthyEmpty"]), 1)
+        self.clock.advance(hours=7)
+        self.world.search[1] = {"results": [], "debug": pool(5, RATE_LIMITED)}
+        self.run_pass()
+        self.assertEqual(self.key("1:ebook")["phase"], "exhausted")
+
+    def test_minority_unavailable_with_candidate_grabs_and_clears_empty(self):
+        self.setup_key()
+        self.world.search[1] = {"results": [], "debug": pool(5, RATE_LIMITED)}
+        self.run_pass()
+        self.assertEqual(len(self.key("1:ebook")["search"]["healthyEmpty"]), 1)
+        self.clock.advance(hours=7)
+        self.world.search[1] = {"results": [res("g-a", "A")], "debug": pool(5, RATE_LIMITED)}
+        self.run_pass()
+        ks = self.key("1:ebook")
+        self.assertEqual((ks["phase"], ks["reason"]), ("in_flight", "grabbed"))
+        self.assertEqual(ks["search"]["healthyEmpty"], [])
+        self.assertEqual(len(self.grabs()), 1)
+
+    def test_minority_unavailable_with_held_candidates_does_not_exhaust(self):
+        self.setup_key()
+        self.world.breaker = [{"provider": "news", "state": "open", "since": iso(T0)}]
+        self.world.search[1] = {"results": [res("g-a", "A")], "debug": pool(5, RATE_LIMITED)}
+        for _ in range(3):
+            self.run_pass()
+            ks = self.key("1:ebook")
+            self.assertEqual((ks["phase"], ks["reason"]), ("backoff", "candidates_held"))
+            self.assertEqual(ks["search"]["healthyEmpty"], [])
+            self.clock.advance(hours=25)
 
     def test_held_candidates_do_not_exhaust(self):
         self.setup_key()

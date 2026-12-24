@@ -199,13 +199,21 @@ resource "prowlarr_indexer" "nzbfinder" {
   }
 }
 
+resource "prowlarr_sync_profile" "search_only" {
+  name                      = "Search only"
+  enable_rss                = false
+  enable_automatic_search   = true
+  enable_interactive_search = true
+  minimum_seeders           = 1
+}
+
 resource "prowlarr_indexer" "usenet_crawler" {
   enable          = true
   name            = "Usenet-Crawler"
   implementation  = "Newznab"
   config_contract = "NewznabSettings"
   protocol        = "usenet"
-  app_profile_id  = 1
+  app_profile_id  = prowlarr_sync_profile.search_only.id
   priority        = 25
 
   redirect = true

@@ -21,6 +21,7 @@ MEDIA_EXT = {
 }
 ROOT_DIRS = {"ebook": "ebooks", "audiobook": "audiobooks"}
 FORMATS = ("ebook", "audiobook")
+CATEGORY_FORMATS = {7: "ebook", 3: "audiobook"}
 
 H = datetime.timedelta(hours=1)
 M = datetime.timedelta(minutes=1)
@@ -340,16 +341,32 @@ def result_format(result, book):
     return None
 
 
-def pool_health(debug):
+def debug_format(entry):
+    families = {c // 1000 for c in entry.get("categories") or []}
+    return CATEGORY_FORMATS.get(families.pop()) if len(families) == 1 else None
+
+
+def indexer_answered(entries, fmt):
+    own = [e for e in entries if debug_format(e) == fmt] or [e for e in entries if debug_format(e) is None]
+    return bool(own) and not any(e.get("skipped") or e.get("error") for e in own)
+
+
+def pool_health(debug, fmt):
     indexers = (debug or {}).get("indexers") if isinstance(debug, dict) else None
     if not isinstance(indexers, list):
         return "unhealthy"
-    enabled = [i for i in indexers if isinstance(i, dict) and i.get("enabled")]
-    answered = [i for i in enabled if not i.get("skipped") and not i.get("error")]
-    bad = [i for i in enabled if i.get("skipped") or i.get("error")]
+    query = debug.get("query")
+    searched = str(query.get("mediaType")).lower() if isinstance(query, dict) else ""
+    if searched in FORMATS and searched != fmt:
+        return "unhealthy"
+    enabled = {}
+    for i in indexers:
+        if isinstance(i, dict) and i.get("enabled"):
+            enabled.setdefault(i.get("indexerId"), []).append(i)
+    answered = sum(indexer_answered(entries, fmt) for entries in enabled.values())
     if not answered:
         return "unhealthy"
-    if bad:
+    if answered * 2 <= len(enabled):
         return "partial"
     return "healthy"
 
@@ -1151,6 +1168,8 @@ class Reconciler:
         if nxt is not None and now < nxt:
             if ks.get("phase") != "backoff":
                 ks["phase"] = "backoff"
+                if search["healthyEmpty"] and not ks["transientStreak"]:
+                    ks["reason"] = "search_empty"
             return
         ks["phase"], ks["reason"] = "acquiring", "acquiring"
         self.acquiring.append(key)
@@ -1722,10 +1741,11 @@ class Reconciler:
             prune_attempts(attempts, seen_ids, seen_hashes, self.now())
             self.save()
         self.check_stop()
-        health = pool_health(data.get("debug"))
+        health = pool_health(data.get("debug"), ks["format"])
         cands = self.candidates(ks, book, results)
         if not cands:
             if health == "healthy" and not self.held_any:
+                ks["transientStreak"] = 0
                 empty = ks["search"]["healthyEmpty"]
                 empty.append(iso(self.now()))
                 earliest = min(parse_ts(e) for e in empty)
@@ -1733,7 +1753,7 @@ class Reconciler:
                     ks["phase"], ks["reason"] = "exhausted", "no_release"
                     ks["search"]["exhaustedAt"] = iso(self.now())
                     ks["search"]["recheckAt"] = iso(self.now() + 7 * D)
-                    message = "%s (%s): no usable release after two healthy searches; rechecking weekly" % (book.get("title"), ks["format"])
+                    message = "%s (%s): no usable release after two searches that most indexers answered; rechecking weekly" % (book.get("title"), ks["format"])
                     self.notify("exhausted:" + key, "Book request: no release found", message)
                     log("exhausted key=%s" % key)
                 else:
@@ -1873,7 +1893,7 @@ class Reconciler:
             if phase == "owner_required":
                 log("request needs owner req=%d book=%d format=%s reason=%s" % (req, ks["bookId"], ks["format"], ks.get("reason")))
                 continue
-            if phase in ("resolved", "exhausted"):
+            if phase in ("resolved", "exhausted") or (phase in ("acquiring", "backoff") and ks.get("reason") == "search_empty"):
                 continue
             base = created
             progress = parse_ts(ks.get("lastProgressAt"))

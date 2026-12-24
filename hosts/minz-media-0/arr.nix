@@ -55,6 +55,31 @@ let
     };
     text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ../../scripts/media-api.sh);
   };
+  arrIndexerRssOff = pkgs.writeShellApplication {
+    name = "arr-indexer-rss-off";
+    runtimeInputs = [
+      mediaApi
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    text = lib.removePrefix "#!/usr/bin/env bash\n" (
+      builtins.readFile ../../scripts/arr-indexer-rss-off.sh
+    );
+  };
+  indexerRssOff = app: {
+    description = "Keep ${app} RSS polling off for quota-limited indexers";
+    after = [ "${app}.service" ];
+    requires = [ "${app}.service" ];
+    wantedBy = [ "${app}.service" ];
+    partOf = [ "${app}.service" ];
+    serviceConfig = mkHardened { } // {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${lib.getExe arrIndexerRssOff} ${app} Usenet-Crawler";
+      ProtectSystem = "strict";
+      TimeoutStartSec = "10min";
+    };
+  };
 in
 {
   environment.systemPackages = [ mediaApi ];
@@ -166,6 +191,9 @@ in
     environmentFiles = [ config.sops.templates.radarr-env.path ];
   };
   systemd.services.radarr.serviceConfig.UMask = lib.mkForce "0002";
+
+  systemd.services.sonarr-indexer-rss-off = indexerRssOff "sonarr";
+  systemd.services.radarr-indexer-rss-off = indexerRssOff "radarr";
 
   services.prowlarr = {
     enable = true;
