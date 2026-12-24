@@ -88,7 +88,14 @@
     '';
   };
 
-  systemd.services.jellyfin.serviceConfig.LimitCORE = 0;
+  systemd.services.jellyfin = {
+    environment.MALLOC_MMAP_THRESHOLD_ = "131072";
+    serviceConfig = {
+      LimitCORE = 0;
+      MemoryMax = "6G";
+      OOMPolicy = "continue";
+    };
+  };
 
   users.users.jellyfin.extraGroups = [
     "render"

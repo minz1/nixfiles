@@ -370,6 +370,5 @@ in
       "+${pkgs.coreutils}/bin/chown decypharr:decypharr /var/cache/decypharr"
     ];
     IOWeight = 100;
-    OOMScoreAdjust = 500;
   };
 }
