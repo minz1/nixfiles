@@ -223,6 +223,37 @@ in
     22
     incusApiPort
   ];
+  homelab.drift.expectedListeners = [
+    { port = 111; }
+    { port = routerSyslogPort; }
+    {
+      address = "%${incusNetwork.interface}";
+      port = 53;
+    }
+    {
+      protocol = "udp";
+      address = "%${incusNetwork.interface}";
+      port = 53;
+    }
+    {
+      protocol = "udp";
+      address = "%${incusNetwork.interface}";
+      port = 67;
+    }
+    {
+      protocol = "udp";
+      address = "%${incusNetwork.interface}";
+      port = 547;
+    }
+    {
+      protocol = "udp";
+      port = 111;
+    }
+    {
+      protocol = "udp";
+      port = 123;
+    }
+  ];
   networking.firewall.interfaces.${lanNetwork.interface}.allowedTCPPorts = [ 22 ];
 
   systemd.network = {

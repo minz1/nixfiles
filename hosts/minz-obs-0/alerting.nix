@@ -19,6 +19,7 @@ let
   homeNixInstance = "${fleet.addressOf topology.services.loki.host "minz-home-nix-0"}:${toString topology.hostPorts.node-exporter}";
   vultrHubInstance = "${fleet.addressOf topology.services.loki.host "minz-vultr-nix-0"}:${toString topology.hostPorts.node-exporter}";
   gameInstance = "${fleet.addressOf topology.services.loki.host "minz-game-0"}:${toString topology.hostPorts.node-exporter}";
+  mediaInstance = "${fleet.addressOf topology.services.loki.host "minz-media-0"}:${toString topology.hostPorts.node-exporter}";
   memoryAvailablePercent =
     selector:
     "node_memory_MemAvailable_bytes{${selector}} / node_memory_MemTotal_bytes{${selector}} * 100";
@@ -673,6 +674,16 @@ in
               '';
               threshold = 0;
               summary = "{{ $labels.host }}: write to /etc/ssh/authorized_keys.d or /etc/opk outside a deploy";
+            })
+            (mkThresholdRule {
+              uid = "key-file-drift";
+              title = "SSH key file differs from the config";
+              expr = ''min by (instance, path) (homelab_key_file_ok{job="node",pushed_by="",instance="${mediaInstance}"} * on (instance) group_left () ((time() - node_textfile_mtime_seconds{job="node",pushed_by="",instance="${mediaInstance}", file="/run/prometheus-node-exporter-textfile/drift.prom"}) < bool 1800))'';
+              evaluatorType = "lt";
+              evaluatorParams = [ 1 ];
+              for = "15m";
+              noDataState = "Alerting";
+              summary = "{{ $labels.instance }}: {{ $labels.path }} was changed, added or removed outside a deploy, or drift-metrics has not run for 30m";
             })
             (mkLogCountRule {
               uid = "unexpected-systemd-run";

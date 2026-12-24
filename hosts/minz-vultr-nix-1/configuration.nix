@@ -787,6 +787,17 @@ in
     velocityPort
     22
   ];
+  homelab.drift.expectedListeners = [
+    {
+      address = publicIp;
+      port = 22;
+    }
+    {
+      protocol = "udp";
+      port = 443;
+      uid = toString config.users.users.caddy.uid;
+    }
+  ];
   networking.firewall.extraInputRules = lib.mkAfter ''
     iifname "${topology.networks.edge.interface}" ip saddr ${guestNatIp} tcp dport ${toString lapiPort} accept
   '';

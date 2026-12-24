@@ -302,6 +302,8 @@ in
     caddyHttpsPort
   ];
 
+  homelab.drift.expectedListeners = [ { port = seerrPort; } ];
+
   networking.firewall.extraCommands =
     lib.concatMapStrings (
       ip: "iptables -A nixos-fw -s ${ip} -p tcp --dport ${toString decypharrUiPort} -j nixos-fw-accept\n"

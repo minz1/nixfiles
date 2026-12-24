@@ -304,6 +304,17 @@ in
     webhookPort
   ];
 
+  homelab.drift.expectedListeners = [
+    {
+      address = gameIp;
+      port = proxyPort;
+    }
+    {
+      address = gameIp;
+      port = topology.services.game-caddy.port;
+    }
+  ];
+
   networking.nftables.enable = true;
 
   networking.nftables.tables.container-egress = {

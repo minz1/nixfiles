@@ -833,6 +833,140 @@
         "sortOrder": "Descending",
         "enableLogDetails": true
       }
+    },
+    {
+      "id": 17,
+      "title": "Drift",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "title": "Drift check age",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 8,
+        "h": 14
+      },
+      "description": "Time since drift-metrics last wrote its results, every 5 min when healthy. Red over 30 min: the unexpected listeners shown for that host are out of date. Decades means the host exports no drift metrics or cannot be scraped",
+      "targets": [
+        {
+          "expr": "time() - (node_textfile_mtime_seconds{job=\"node\", pushed_by=\"\", file=\"/run/prometheus-node-exporter-textfile/drift.prom\"} or on (instance) up{job=\"node\", pushed_by=\"\"} * 0)",
+          "legendFormat": "{{instance}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "max": 3600,
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1800
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 18,
+      "title": "Unexpected listeners",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 57,
+        "w": 16,
+        "h": 14
+      },
+      "description": "Non-loopback TCP and UDP listeners whose bind address, port or owner does not match sshd, an open firewall port, a topology service or homelab.drift.expectedListeners",
+      "targets": [
+        {
+          "expr": "homelab_unexpected_listener{job=\"node\", pushed_by=\"\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "instance",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "instance",
+                "proto",
+                "address",
+                "port",
+                "uid"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

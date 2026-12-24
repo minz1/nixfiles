@@ -92,13 +92,8 @@ in
 
   sops.templates.decypharr-metrics-curl = {
     content = ''header = "Authorization: Bearer ${config.sops.placeholder.decypharr_api_token}"'';
-    owner = "decypharr";
-    mode = "0400";
-  };
-
-  systemd.tmpfiles.settings."10-node-exporter-textfile".${textfileDir}.d = {
-    mode = "0775";
-    user = "decypharr";
+    group = "decypharr";
+    mode = "0440";
   };
 
   systemd.services.decypharr-metrics = {
@@ -106,8 +101,6 @@ in
     after = [ "decypharr.service" ];
     serviceConfig = mkHardened { } // {
       Type = "oneshot";
-      User = "decypharr";
-      Group = "decypharr";
       ExecStart = lib.getExe decypharrMetrics;
       ProtectSystem = "strict";
       ReadWritePaths = [ textfileDir ];

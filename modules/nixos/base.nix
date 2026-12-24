@@ -24,6 +24,7 @@ in
     ./observability-agent.nix
     ./agent-heartbeat.nix
     ./backups.nix
+    ./drift.nix
     ./health.nix
     ./binary-cache.nix
     ./internal-ca.nix

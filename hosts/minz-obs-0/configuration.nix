@@ -330,6 +330,11 @@ in
     topology.services.metrics-write.port
   ];
 
+  homelab.drift.expectedListeners = [
+    { port = victoriaPort; }
+    { port = config.services.loki.configuration.server.grpc_listen_port; }
+  ];
+
   systemd.services.loki.serviceConfig = mkHardened {
     umask = "0077";
     addressFamilies = [

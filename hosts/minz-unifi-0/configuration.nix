@@ -218,6 +218,20 @@ in
       10001
     ];
   };
+  homelab.drift.expectedListeners = [
+    { port = 8080; }
+    { port = 8443; }
+    { port = 6789; }
+    { port = 5671; }
+    {
+      protocol = "udp";
+      port = 3478;
+    }
+    {
+      protocol = "udp";
+      port = 10001;
+    }
+  ];
 
   environment.persistence."/persist".directories = [
     {

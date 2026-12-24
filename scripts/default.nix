@@ -250,6 +250,7 @@ in
           bash decypharr-custom-repair.test.sh
           bash decypharr-metrics.test.sh
           bash deploy-phased.test.sh
+          bash drift-metrics.test.sh
           bash fleet-health.test.sh
           bash forgejo-advisory-check.test.sh
           bash health-check.test.sh
