@@ -39,6 +39,47 @@ let
     cert_file = "${certDir}/fullchain.pem";
     key_file = "${certDir}/key.pem";
   };
+  logSenders = import ./log-senders.nix { inherit lib topology; };
+  addressesOf =
+    name:
+    lib.mapAttrsToList (_: net: "${net.ip}/32") (
+      lib.filterAttrs (net: _: topology.networks.${net}.type != "lan") topology.nodes.${name}.networks
+    );
+  lokiRoute =
+    {
+      node,
+      method,
+      path,
+      tenants,
+    }:
+    {
+      match = [
+        {
+          method = [ method ];
+          path = [ path ];
+          remote_ip.ranges = addressesOf node;
+          expression = ''{http.request.tls.client.subject} == "CN=${node}.internal"'';
+        }
+      ];
+      handle = [
+        {
+          handler = "reverse_proxy";
+          upstreams = [ { dial = "127.0.0.1:${toString lokiPort}"; } ];
+          headers.request.set = {
+            "Host" = [ "{http.request.host}" ];
+            "X-Scope-OrgID" = [ (lib.concatStringsSep "|" tenants) ];
+          };
+        }
+      ];
+    };
+  pushRoute =
+    node:
+    lokiRoute {
+      inherit node;
+      method = "POST";
+      path = "/loki/api/v1/push";
+      tenants = [ node ];
+    };
   nixosNodes = lib.filterAttrs (_: n: n.kind != "device" && (n.incus.running or true)) topology.nodes;
   nodeExporterTargets = lib.mapAttrsToList (
     name: _: "${fleet.addressOf "minz-obs-0" name}:${toString topology.hostPorts.node-exporter}"
@@ -212,7 +253,8 @@ in
       patches = (old.patches or [ ]) ++ [ ./loki-cache-gen-deletion-disabled.patch ];
     });
     configuration = {
-      auth_enabled = false;
+      auth_enabled = true;
+      querier.multi_tenant_queries_enabled = true;
       server = {
         http_listen_address = "127.0.0.1";
         http_listen_port = lokiPort;
@@ -285,7 +327,26 @@ in
         topology.networks.mgmt.subnet
         topology.networks.edge.subnet
       ];
-      upstream = lokiPort;
+      upstream = null;
+      routes = map pushRoute logSenders ++ [
+        (lokiRoute {
+          node = "minz-services-0";
+          method = "GET";
+          path = "/loki/api/v1/query_range";
+          tenants = [
+            "minz-media-0"
+            "minz-services-0"
+          ];
+        })
+        {
+          handle = [
+            {
+              handler = "static_response";
+              status_code = 403;
+            }
+          ];
+        }
+      ];
     };
     metrics-write = {
       port = topology.services.metrics-write.port;

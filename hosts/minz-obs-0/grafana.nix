@@ -15,6 +15,19 @@ let
   authentikHttpsPort = endpoints.authentik.port;
   ph = topology.contracts.publicHosts;
   oidc = topology.contracts.oidc.grafana;
+  tenantVar = uid: "LOKI_TENANTS_${lib.toUpper (lib.replaceStrings [ "-" ] [ "_" ] uid)}";
+  lokiSources.loki = {
+    name = "Loki";
+    tenants = import ./log-senders.nix { inherit lib topology; } ++ [ "fake" ];
+  };
+  lokiDatasources = lib.mapAttrsToList (uid: s: {
+    inherit uid;
+    inherit (s) name;
+    type = "loki";
+    url = "http://127.0.0.1:${toString lokiPort}";
+    jsonData.httpHeaderName1 = "X-Scope-OrgID";
+    secureJsonData.httpHeaderValue1 = "$__env{${tenantVar uid}}";
+  }) lokiSources;
 in
 {
   services.grafana = {
@@ -105,13 +118,8 @@ in
             url = "http://127.0.0.1:${toString victoriaPort}";
             isDefault = true;
           }
-          {
-            name = "Loki";
-            uid = "loki";
-            type = "loki";
-            url = "http://127.0.0.1:${toString lokiPort}";
-          }
-        ];
+        ]
+        ++ lokiDatasources;
       };
     };
   };
@@ -145,6 +153,9 @@ in
 
   users.users.grafana.extraGroups = [ "caddy" ];
 
+  systemd.services.grafana.environment = lib.mapAttrs' (
+    uid: s: lib.nameValuePair (tenantVar uid) (lib.concatStringsSep "|" s.tenants)
+  ) lokiSources;
   systemd.services.grafana.serviceConfig = mkHardened { } // {
     EnvironmentFile = config.sops.templates."grafana-alerting-env".path;
   };

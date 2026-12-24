@@ -115,6 +115,7 @@ let
     {
       logql,
       threshold,
+      datasourceUid ? "loki",
       evaluatorType ? "gt",
       from ? 600,
       ...
@@ -123,13 +124,14 @@ let
       removeAttrs args [
         "logql"
         "threshold"
+        "datasourceUid"
         "from"
       ]
       // {
         inherit evaluatorType;
         evaluatorParams = [ threshold ];
         query = {
-          datasourceUid = "loki";
+          inherit datasourceUid;
           relativeTimeRange = {
             inherit from;
             to = 0;
