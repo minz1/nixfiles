@@ -6,19 +6,24 @@
 }:
 let
   each = f: lib.concatMapStringsSep "\n  " f config.lab.tapPorts;
+  ports = lib.concatMapStringsSep ", " toString config.lab.tapPorts;
   count =
     verdict: port: "tcp dport ${toString port} ct state new counter name ${verdict}_${toString port}";
+  sources =
+    verdict: "set ${verdict}_from { typeof ip saddr . tcp dport; size 4096; flags dynamic; counter; }";
   chain =
     verdict: priority:
     "chain ${verdict} { type filter hook input priority filter ${priority}; policy accept;\n    ${
       lib.concatMapStringsSep "\n    " (count verdict) config.lab.tapPorts
-    }\n  }";
+    }\n    tcp dport { ${ports} } ct state new update @${verdict}_from { ip saddr . tcp dport }\n  }";
   tapRules = pkgs.writeText "lab-tap.nft" ''
     table inet lab_tap
     delete table inet lab_tap
     table inet lab_tap {
       ${each (port: "counter arrived_${toString port} { }")}
       ${each (port: "counter passed_${toString port} { }")}
+      ${sources "arrived"}
+      ${sources "passed"}
       ${chain "arrived" "- 1"}
       ${chain "passed" "+ 1"}
     }

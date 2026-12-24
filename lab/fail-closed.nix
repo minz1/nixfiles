@@ -345,12 +345,12 @@ let
       !lib.any (has [
         "\n"
         "\r"
+        "\\"
       ]) exec
       && lib.length active == 1
       && !has [
         "\""
         "'"
-        "\\"
         "$"
         "%"
       ] line

@@ -54,6 +54,32 @@ let
     users.users.root.openssh.authorizedKeys.keyFiles = [ plantedFiles.user ];
     systemd.services.caddy.serviceConfig.PlantedSetting = true;
   };
+  brokerHost = nixosConfigurations.${failClosed.brokerHost};
+  brokerCompared =
+    exec:
+    let
+      real = brokerHost.config.systemd.services.broker.serviceConfig.ExecStart;
+    in
+    {
+      name = failClosed.brokerHost;
+      production = brokerHost.config;
+      lab =
+        (with' failClosed.brokerHost {
+          systemd.services.broker.serviceConfig.ExecStart = lib.mkForce (exec real);
+        }).config;
+      allowed = [ configEntry ];
+    };
+  configEntry = {
+    path = [
+      "brokerConfig"
+      "passkeys"
+    ];
+    side = "both";
+  };
+  otherConfig = brokerCompared (
+    builtins.replaceStrings [ (failClosed.configOf brokerHost) ] [ "${brokerJson}" ]
+  );
+  configPaths = map (c: { inherit (c) lab production; }) (parity.configs otherConfig);
   stale = compare [
     {
       path = [ "timesyncd" ];
@@ -289,6 +315,15 @@ let
       ]
       [
         "\n"
+        "/bin/minz-broker --config ${brokerJson}"
+      ]
+      [
+        "/bin/old \\"
+        ""
+        "/bin/minz-broker --config ${brokerJson}"
+      ]
+      [
+        "\\"
         "/bin/minz-broker --config ${brokerJson}"
       ]
       [ ]
@@ -585,6 +620,25 @@ in
         "systemd.serviceConfig.caddy.PlantedSetting"
       ]
     )
+    ++ spurious "another broker configuration" (parity.compare otherConfig)
+    ++ lib.optional (
+      configPaths != [
+        {
+          lab = brokerJson;
+          production = failClosed.configOf brokerHost;
+        }
+      ]
+    ) "the two broker configurations aren't handed to the build"
+    ++ missing "broker program" (parity.compare (brokerCompared (exec: "/planted${exec}"))) [
+      "systemd.serviceConfig.broker.ExecStart (both) differs"
+    ]
+    ++ missing "unreadable command" (parity.compare (brokerCompared (_: "/planted/minz-broker"))) [
+      "brokerConfig.passkeys (both) is on the list of allowed differences"
+      "systemd.serviceConfig.broker.ExecStart (both) differs"
+    ]
+    ++ missing "entry without a configuration" (compare [ configEntry ] { }) [
+      "brokerConfig.passkeys (both) is on the list of allowed differences"
+    ]
     ++ missing "stale entry" stale [ "timesyncd (both) is on the list of allowed differences" ];
 
   failClosed =

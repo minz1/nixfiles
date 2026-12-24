@@ -18,7 +18,11 @@ let
   fixtures = import ./fixtures.nix { inherit identities labctl pkgs; };
   phaseSwitches = import ./phases.nix { inherit lib; };
   allowedDifferences = import ./allowed.nix { inherit lib; };
-  parity = import ./parity.nix { inherit lib; };
+  parity = import ./parity.nix {
+    inherit (failClosed) configOf;
+    inherit lib;
+  };
+  configParity = import ./config-parity.nix { inherit pkgs; };
   authorities = import ./authorities.nix { inherit lib; };
   isolation = import ./isolation.nix { inherit authorities lib; };
   failClosed = import ./fail-closed.nix {
@@ -29,8 +33,26 @@ let
       topology
       ;
   };
-  roles = import ./nodes.nix { inherit labTopology labctl lib; };
-  overrides = import ./overrides.nix { inherit fixtures identities labTopology; };
+  dummySecret = "lab-dummy-0123456789abcdef0123456789";
+  roles = import ./nodes.nix {
+    brokerConfig = failClosed.configOf nixosConfigurations.${failClosed.brokerHost};
+    inherit
+      dummySecret
+      labTopology
+      labctl
+      lib
+      pkgs
+      ;
+  };
+  overrides = import ./overrides.nix {
+    inherit (failClosed) brokerHost configOf;
+    inherit
+      dummySecret
+      fixtures
+      identities
+      labTopology
+      ;
+  };
 
   perHost = [
     "endpoints"
@@ -57,25 +79,30 @@ let
       testScript,
     }:
     let
-      test = pkgs.testers.runNixOSTest {
+      base = pkgs.testers.runNixOSTest {
         name = "broker-lab-${name}";
         node.pkgsReadOnly = false;
         node.specialArgs = removeAttrs (hostSpecialArgs (lib.head (lib.attrNames hosts))) perHost;
         nodes = lib.mapAttrs (host: extra: hostNode phase host extra) hosts // others;
         inherit globalTimeout testScript;
       };
-      differences = lib.concatMap (
-        host:
-        parity.compare {
-          name = host;
-          production = productionAt phase host;
-          lab = test.nodes.${host};
-          allowed = allowedDifferences host;
-        }
-      ) (lib.attrNames hosts);
+      compared = map (host: {
+        name = host;
+        production = productionAt phase host;
+        lab = test.nodes.${host};
+        allowed = allowedDifferences host;
+      }) (lib.attrNames hosts);
+      differences = lib.concatMap parity.compare compared;
+      configs = lib.concatMap parity.configs compared;
+      sameConfigs = configParity configs;
+      test =
+        if hosts ? ${failClosed.brokerHost} then
+          base.overrideTestDerivation { inherit sameConfigs; }
+        else
+          base;
     in
     {
-      inherit differences test;
+      inherit differences sameConfigs;
       checked =
         if differences == [ ] then
           test
@@ -88,6 +115,7 @@ let
     (nixosConfigurations.${host}.extendModules { modules = [ (phaseSwitches phase host) ]; }).config;
 
   parityHosts = [
+    "minz-broker-0"
     "minz-obs-0"
     "minz-pki-0"
     "minz-unifi-0"
@@ -98,6 +126,21 @@ let
     hosts = lib.genAttrs parityHosts (_: { });
     testScript = "";
   };
+
+  twoNet =
+    phase:
+    import ./parts/2-net.nix {
+      inherit
+        dummySecret
+        fixtures
+        labTest
+        labTopology
+        lib
+        phase
+        pkgs
+        roles
+        ;
+    };
 
   tests = {
     "0-smoke" = import ./parts/0-smoke.nix {
@@ -112,6 +155,17 @@ let
         roles
         ;
     };
+    "2-app" = import ./parts/2-app.nix {
+      inherit
+        fixtures
+        labTest
+        labTopology
+        lib
+        pkgs
+        roles
+        ;
+    };
+    "2-net" = twoNet 2;
   };
 
   verdict =
@@ -214,7 +268,7 @@ in
         );
 
     broker-lab-parity = verdict "broker-lab-parity" (fleet.differences ++ negatives.parity) (
-      pkgs.runCommand "broker-lab-parity" { } "touch $out"
+      pkgs.runCommand "broker-lab-parity" { inherit (fleet) sameConfigs; } "touch $out"
     );
   };
 
@@ -223,6 +277,10 @@ in
     parts = lib.mapAttrs (_: t: t.checked) tests;
     phases = {
       "0" = [ "0-smoke" ];
+      "2" = [
+        "2-app"
+        "2-net"
+      ];
     };
   };
 }
