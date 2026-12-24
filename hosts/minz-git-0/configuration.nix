@@ -47,6 +47,8 @@ in
 
   system.stateVersion = "25.11";
 
+  homelab.internalCa.consumers = [ "forgejo" ];
+
   sops.secrets = {
     forgejo_oidc_client_secret = forgejoSecret;
     forgejo_smtp_password = forgejoSecret;

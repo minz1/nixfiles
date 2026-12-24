@@ -26,6 +26,7 @@ in
     ./backups.nix
     ./health.nix
     ./binary-cache.nix
+    ./internal-ca.nix
     ./internal-proxy.nix
     ../../common/wireguard.nix
   ];
@@ -35,16 +36,6 @@ in
   sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
 
   sops.defaultSopsFile = ../../secrets + "/${config.networking.hostName}.yaml";
-
-  security.pki.certificates = [
-    (builtins.readFile ../../hosts/minz-pki-0/root_ca.crt)
-  ];
-
-  # explicit file for services (e.g. Caddy client_authentication) that can't use the system PKI bundle
-  environment.etc."ssl/internal-ca.crt" = {
-    source = ../../hosts/minz-pki-0/root_ca.crt;
-    mode = "0444";
-  };
 
   networking.useNetworkd = true;
   networking.useDHCP = false;

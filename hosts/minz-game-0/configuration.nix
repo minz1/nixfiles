@@ -288,6 +288,8 @@ in
 
   system.stateVersion = "25.11";
 
+  homelab.internalCa.consumers = [ "minecraft-whitelist-sync" ];
+
   # Prevent JVM heap swapping into zram under I/O or page-cache pressure; 12G ZGC heap leaves ~6G headroom in 20G VM.
   zramSwap.enable = lib.mkForce false;
   boot.kernelParams = [ "transparent_hugepage_shmem=advise" ];

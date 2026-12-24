@@ -10,6 +10,7 @@ sops-edit node:
 
 setup-dev-ca:
     sudo cp "{{ justfile_directory() }}/hosts/minz-pki-0/root_ca.crt" /usr/local/share/ca-certificates/minz-pki-0-root.crt
+    sudo cp "{{ justfile_directory() }}/hosts/minz-pki-0/root_ca_2026_12.crt" /usr/local/share/ca-certificates/minz-pki-0-root-2026-12.crt
     sudo update-ca-certificates
 
 topology:

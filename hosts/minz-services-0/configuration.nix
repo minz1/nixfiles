@@ -20,6 +20,8 @@ in
 {
   system.stateVersion = "25.11";
 
+  homelab.internalCa.consumers = [ "mendarr" ];
+
   # Go caches the TLS cert pool at startup; try-reload-or-restart triggers a full restart for services without ExecReload, which is what we need after cert renewal.
   security.acme.certs."${hostName}.internal".reloadServices = [ "mendarr.service" ];
 

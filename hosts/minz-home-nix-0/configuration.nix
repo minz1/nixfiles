@@ -93,6 +93,7 @@ in
 {
   imports = [
     ./hardware-configuration.nix
+    ../../modules/nixos/wg-rot.nix
     ../../modules/nixos/secureboot.nix
     ./desktop-link.nix
     ./decypharr-cache.nix

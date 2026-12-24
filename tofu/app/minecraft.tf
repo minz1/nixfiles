@@ -99,8 +99,10 @@ output "minecraft_sync_token" {
 # ── Whitelist-sync webhook: notify game-0 on any user change ────────────────
 
 resource "authentik_certificate_key_pair" "internal_ca" {
-  name             = "homelab-internal-ca"
-  certificate_data = file("${path.module}/../../hosts/minz-pki-0/root_ca.crt")
+  name = "homelab-internal-ca"
+  certificate_data = join("", [
+    for f in ["root_ca.crt", "root_ca_2026_12.crt"] : file("${path.module}/../../hosts/minz-pki-0/${f}")
+  ])
 
   # cert-only: authentik never holds the CA key, so the provider's key_data read-back is noise
   lifecycle {

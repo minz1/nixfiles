@@ -25,6 +25,7 @@ in
 {
   imports = [
     ./hardware-configuration.nix
+    ../../modules/nixos/wg-rot.nix
   ];
 
   system.stateVersion = "23.11";

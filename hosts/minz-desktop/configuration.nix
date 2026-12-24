@@ -70,7 +70,7 @@ in
     publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICuFebCBbHqhnZCzFrebryLVfS8lyfRfLI27hQk5U7jc";
   };
 
-  security.pki.certificateFiles = [ ../minz-pki-0/root_ca.crt ];
+  security.pki.certificateFiles = import ../../common/internal-ca.nix;
 
   programs.nix-ld.enable = true;
 

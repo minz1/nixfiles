@@ -158,7 +158,9 @@ in
     sops.secrets = builtins.listToAttrs (
       lib.mapAttrsToList (networkName: _: {
         name = "wg_private_${networkName}";
-        value = { };
+        value = {
+          restartUnits = [ "systemd-networkd.service" ];
+        };
       }) wireguardNetworks
     );
 

@@ -17,6 +17,12 @@
 
   system.stateVersion = "25.11";
 
+  homelab.internalCa.consumers = [
+    "jellyfin"
+    "seerr"
+    "sonarr"
+  ];
+
   # lxc-container.nix disables programs.fuse, stripping the setuid fusermount3 wrapper rclone needs for non-root FUSE mounts — re-enable it explicitly.
   programs.fuse.enable = lib.mkForce true;
 

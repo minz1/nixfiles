@@ -225,6 +225,7 @@ in
 {
   imports = [
     ./hardware-configuration.nix
+    ../../modules/nixos/wg-rot.nix
     ./crowdsec-home-ip.nix
   ];
 

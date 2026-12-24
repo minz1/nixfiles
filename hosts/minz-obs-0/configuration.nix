@@ -103,6 +103,11 @@ in
 
   system.stateVersion = "25.11";
 
+  homelab.internalCa.consumers = [
+    "grafana"
+    "victoriametrics"
+  ];
+
   services.victoriametrics = {
     enable = true;
     listenAddress = ":${toString victoriaPort}";

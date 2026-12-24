@@ -34,7 +34,7 @@ read_device() {
             temperature: (first(.temperature.current | numeric) // null),
             wear: wear
           }' <<< "$report" || return 1
-    if (( rc & 7 )); then
+    if ((rc & 7)); then
         return 2
     fi
 }
