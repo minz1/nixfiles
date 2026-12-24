@@ -73,6 +73,29 @@
       };
     };
 
+    minz-laptop = {
+      kind = "device";
+      roles = [ "admin-client" ];
+      networks.mgmt = {
+        ip = "10.8.0.7";
+        role = "client";
+        publicKey = "9PPiCWzZGOcdP2PdGkSFTDY2tpp59Cu9+PGRrxZXUDY=";
+      };
+    };
+
+    minz-iphone = {
+      kind = "device";
+      allowedServices = [
+        "authentik-oidc"
+        "services-caddy"
+      ];
+      networks.mgmt = {
+        ip = "10.8.0.8";
+        role = "client";
+        publicKey = "JPWsbZE3xWUu2gbZm9dhg3yXS/VPum95PcDlUZgjWz4=";
+      };
+    };
+
     minz-obs-0 = {
       kind = "incus-vm";
       incus = {

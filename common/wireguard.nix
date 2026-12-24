@@ -93,6 +93,15 @@ let
   csv = lib.concatMapStringsSep ", " toString;
   wgInterfaces = lib.mapAttrsToList (_: n: n.interface) wireguardNetworks;
   allWgInterfaces = lib.unique (wgInterfaces ++ lib.attrNames config.networking.wireguard.interfaces);
+  restrictedSources = "iifname \"${networks.mgmt.interface}\" ip saddr { ${
+    lib.concatMapStringsSep ", " (d: d.ip) fleet.restrictedDevices
+  } }";
+  deviceAccept =
+    d:
+    lib.optionalString (d.endpoints != [ ])
+      "ip saddr ${d.ip} ip daddr . tcp dport { ${
+        lib.concatMapStringsSep ", " (e: "${e.ip} . ${toString e.port}") d.endpoints
+      } } accept";
   opens = c: port: lib.elem port (c.allowedTCPPorts or [ ]);
   openToAll = lib.filter (
     port: lib.any (c: opens c port) ([ fw ] ++ map (i: fw.interfaces.${i} or { }) allWgInterfaces)
@@ -187,6 +196,23 @@ in
     networking.firewall.extraInputRules = lib.mkIf (fleetPorts != [ ]) ''
       iifname "${topology.networks.mgmt.interface}" ip saddr { ${csv (fleet.fleetSourcesFor hostName)} } tcp dport { ${csv fleetPorts} } accept
     '';
+
+    networking.nftables.tables.restricted-devices =
+      lib.mkIf (currentNode.networks.mgmt.role or null == "server" && fleet.restrictedDevices != [ ])
+        {
+          family = "inet";
+          content = ''
+            chain input {
+              type filter hook input priority filter - 5; policy accept;
+              ${restrictedSources} counter drop
+            }
+            chain forward {
+              type filter hook forward priority filter - 5; policy accept;
+              ${lib.concatMapStringsSep "\n  " deviceAccept fleet.restrictedDevices}
+              ${restrictedSources} counter drop
+            }
+          '';
+        };
 
     assertions = [
       {

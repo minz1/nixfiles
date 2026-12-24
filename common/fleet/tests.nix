@@ -210,6 +210,41 @@ in
         "10.8.0.5"
       ];
     };
+    testRestrictedDevices = {
+      expr =
+        (mkFleet (with' {
+          topology.nodes.phone = {
+            kind = "device";
+            allowedServices = [ "svc" ];
+            networks.mgmt = {
+              ip = "10.8.0.2";
+              role = "client";
+            };
+          };
+          topology.nodes.tablet = {
+            kind = "device";
+            networks.mgmt = {
+              ip = "10.8.0.3";
+              role = "client";
+            };
+          };
+        })).restrictedDevices;
+      expected = [
+        {
+          ip = "10.8.0.2";
+          endpoints = [
+            {
+              ip = "10.10.0.2";
+              port = 443;
+            }
+          ];
+        }
+        {
+          ip = "10.8.0.3";
+          endpoints = [ ];
+        }
+      ];
+    };
     testTunnelEndpoints = {
       expr = f.tunnelEndpoints;
       expected = [
@@ -330,6 +365,23 @@ in
     {
       name = "unknown role";
       args = with' { topology.nodes.guest.roles = [ "nope" ]; };
+    }
+    {
+      name = "allowedServices names an unknown service";
+      args = with' {
+        topology.nodes.phone = {
+          kind = "device";
+          allowedServices = [ "nope" ];
+        };
+      };
+    }
+    {
+      name = "allowedServices on an admin-client";
+      args = with' { topology.nodes.desktop.allowedServices = [ "svc" ]; };
+    }
+    {
+      name = "allowedServices on a server";
+      args = with' { topology.nodes.guest.allowedServices = [ "svc" ]; };
     }
     {
       name = "no admin-client";

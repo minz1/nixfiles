@@ -53,6 +53,7 @@ let
   dupes = xs: unique (filter (x: length (filter (y: y == x) xs) > 1) xs);
   # shortcut: /24 only, upgrade if a non-/24 network is added
   prefixOf = subnet: lib.concatStringsSep "." (lib.take 3 (lib.splitString "." subnet));
+  isRestricted = n: n.kind == "device" && !lib.elem "admin-client" n.roles;
   isGuest = node: node.kind == "incus-vm" || node.kind == "incus-container";
   guests = filter (n: isGuest n && n.incus != null && n.incus.running) nodeList;
   incusHost = lib.findFirst (n: n.kind == "incus-host") null nodeList;
@@ -178,6 +179,9 @@ let
     ++ lib.optional (
       filter (n: lib.elem "admin-client" n.roles) nodeList == [ ]
     ) "no node has role admin-client"
+    ++ map (n: "${n.name}: allowedServices is only for a device without role admin-client") (
+      filter (n: n.allowedServices != [ ] && !isRestricted n) nodeList
+    )
     # shortcut: every guest counts against the one incus host, upgrade if a second incus host is added
     ++ lib.optionals (incusHost != null && incusHost.memory != null) (
       let
@@ -241,10 +245,15 @@ in
   fleetSourcesFor =
     host:
     filter (ip: ip != null) (
-      map (n: addressOf host n.name) (
-        filter (n: n.name != host && (n.kind != "device" || lib.elem "admin-client" n.roles)) nodeList
-      )
+      map (n: addressOf host n.name) (filter (n: n.name != host && !isRestricted n) nodeList)
     );
+  restrictedDevices = map (n: {
+    inherit (n.networks.mgmt) ip;
+    endpoints = map (s: {
+      ip = addressOf n.name services'.${s}.host;
+      inherit (services'.${s}) port;
+    }) n.allowedServices;
+  }) (filter (n: isRestricted n && n.networks ? mgmt) nodeList);
   tunnelEndpoints = lib.sort lib.lessThan (
     map (m: m.ip) (
       filter (

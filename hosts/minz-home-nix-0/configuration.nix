@@ -89,6 +89,12 @@ let
     "ip saddr ${mgmtIp name} ip daddr . tcp dport { ${
       lib.concatMapStringsSep ", " guestEndpoint allowed
     } } accept";
+  deviceForwardAccept =
+    d:
+    lib.optionalString (d.endpoints != [ ])
+      "ip saddr ${d.ip} ip daddr . tcp dport { ${
+        lib.concatMapStringsSep ", " (e: "${e.ip} . ${toString e.port}") d.endpoints
+      } } accept";
 in
 {
   imports = [
@@ -213,6 +219,7 @@ in
       chain new_from_wg {
         ip saddr { ${lib.concatMapStringsSep ", " mgmtIp (fleet.withRole "admin-client")} } accept
         ${lib.concatMapStringsSep "\n" vpsForwardAccept vpsNames}
+        ${lib.concatMapStringsSep "\n" deviceForwardAccept fleet.restrictedDevices}
         counter
         limit rate 5/second burst 50 packets log prefix "wg0-incus-unlisted "
       }

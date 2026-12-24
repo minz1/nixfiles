@@ -92,15 +92,12 @@
       system = "x86_64-linux";
       overlay = import ./pkgs;
       lib = nixpkgs.lib;
-      unenrolledHosts = [ "minz-laptop" ];
       fleet = import ./common/fleet {
         inherit lib;
         topology = import ./common/topology.nix;
         services = ./common/services.nix;
         contracts = ./common/contracts.nix;
-        hostDirs = lib.subtractLists unenrolledHosts (
-          builtins.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir ./hosts))
-        );
+        hostDirs = builtins.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir ./hosts));
       };
       topology = {
         inherit (fleet)
@@ -118,6 +115,7 @@
           withRole
           tunnelEndpoints
           fleetSourcesFor
+          restrictedDevices
           ;
       };
       inherit (fleet) isGuest;

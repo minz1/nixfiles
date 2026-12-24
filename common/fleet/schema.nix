@@ -140,6 +140,11 @@ let
           );
           default = [ ];
         };
+        allowedServices = mkOption {
+          type = types.listOf (types.enum (builtins.attrNames config.services));
+          default = [ ];
+          description = "Services a device without the admin-client role may reach over the mgmt WireGuard; the hub drops everything else from it.";
+        };
         hasConfig = mkOption {
           type = types.bool;
           default = builtins.elem name hostDirs;
