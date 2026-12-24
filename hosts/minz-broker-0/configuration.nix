@@ -123,6 +123,7 @@ in
     environmentFile = pkgs.writeText "broker-acme-env" ''
       DESEC_TTL=900
       DESEC_PROPAGATION_TIMEOUT=1500
+      LEGO_EXPERIMENTAL_NOT_FOUND_RETRY=true
     '';
     postRun = ''
       spki=$(${lib.getExe pkgs.openssl} x509 -noout -pubkey -in cert.pem | ${lib.getExe pkgs.openssl} pkey -pubin -outform DER | ${pkgs.coreutils}/bin/sha256sum)
