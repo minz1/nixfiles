@@ -61,8 +61,19 @@ in
   broker-pki-assertions = assertionCheck "broker-pki-assertions" host open {
     "needs homelab.brokerCa.jwk".homelab.brokerCa.jwk = lib.mkForce null;
     "may only hold the public fields".homelab.brokerCa.jwk.d = "x";
-    "must be an EC or OKP key".homelab.brokerCa.jwk.kty = lib.mkForce "RSA";
-    "must be an EC or OKP key with kid and x".homelab.brokerCa.jwk = lib.mkForce { };
+    "must be an EC or OKP key" = map (jwk: { homelab.brokerCa = { inherit jwk; }; }) (
+      [
+        (lib.mkForce { })
+        { kty = lib.mkForce "RSA"; }
+        (lib.mkForce (removeAttrs jwk [ "y" ]))
+      ]
+      ++ map (field: { ${field} = lib.mkForce ""; }) [
+        "crv"
+        "kid"
+        "x"
+        "y"
+      ]
+    );
     "names a device, a control-plane host".homelab.brokerCa.brokeredHosts = [ "minz-pki-0" ];
     "do nothing without enable".homelab.brokerCa = {
       enable = lib.mkForce false;

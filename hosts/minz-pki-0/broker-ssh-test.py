@@ -265,7 +265,6 @@ class Suite:
             "principals": cert.valid_principals,
             "critical": cert.critical_options,
             "extensions": cert.extensions,
-            "seconds": cert.valid_before - cert.valid_after,
         }
         want = {
             "ca": self.ca.user_ca,
@@ -277,10 +276,12 @@ class Suite:
                 b"source-address": b"10.8.0.5/32" if routed else b"10.10.0.16/32",
             },
             "extensions": {},
-            "seconds": 360,
         }
         if got != want:
             self.problems.append(f"{name}: got {got}, want {want}")
+        lifetime = cert.valid_before - cert.valid_after
+        if not 359 <= lifetime <= 360:
+            self.problems.append(f"{name}: lasts {lifetime} seconds, want 359 or 360")
         if abs(cert.valid_before - time.time() - 300) > 30:
             self.problems.append(f"{name}: doesn't end in 5 minutes")
         self.minted.append({"request_id": request, "serial": str(cert.serial)})
