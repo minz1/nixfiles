@@ -20,8 +20,8 @@ in
     options = lib.mkForce "--delete-older-than 3d";
   };
 
-  environment.etc."step-ca/certs/root_ca.crt".source = ./root_ca.crt;
-  environment.etc."step-ca/certs/intermediate_ca.crt".source = ./intermediate_ca.crt;
+  environment.etc."step-ca/certs/root_ca.crt".source = ./root_ca_2026_12.crt;
+  environment.etc."step-ca/certs/intermediate_ca.crt".source = ./intermediate_ca_2026_12.crt;
 
   sops.secrets.step_ca_password = {
     restartUnits = [
