@@ -167,7 +167,7 @@ resource "cloudflare_dns_record" "acme_zone_ds" {
     key_tag     = tonumber(split(" ", each.value.ds)[0])
     algorithm   = tonumber(split(" ", each.value.ds)[1])
     digest_type = tonumber(split(" ", each.value.ds)[2])
-    digest      = split(" ", each.value.ds)[3]
+    digest      = upper(split(" ", each.value.ds)[3])
   }
 
   depends_on = [cloudflare_dns_record.acme_zone_ns]
