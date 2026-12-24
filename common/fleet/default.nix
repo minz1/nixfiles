@@ -28,6 +28,7 @@ let
 
   nodeList = attrValues cfg.nodes;
   inherit (cfg.contracts) pki;
+  internalFqdns = map (h: lib.toLower h.fqdn) (attrValues cfg.contracts.internalHosts);
   localPorts = concatMap (
     h:
     mapAttrsToList (n: v: {
@@ -137,6 +138,16 @@ let
       s: v:
       lib.optionalString (cfg.nodes.${v.host}.kind == "device") "service ${s}: host ${v.host} is a device"
     ) cfg.services
+    ++ map (fqdn: "contracts: ${fqdn} is in both publicHosts and internalHosts") (
+      lib.intersectLists (map lib.toLower (attrValues cfg.contracts.publicHosts)) internalFqdns
+    )
+    ++ mapAttrsToList (
+      name: v:
+      lib.optionalString (
+        cfg.nodes.${v.host}.kind == "device"
+      ) "contracts.internalHosts.${name}: host ${v.host} is a device"
+    ) cfg.contracts.internalHosts
+    ++ map (fqdn: "contracts.internalHosts: duplicate ${fqdn}") (dupes internalFqdns)
     ++ map (h: "contracts.localPorts: ${h} is not a node") (
       filter (h: !(cfg.nodes ? ${h})) (attrNames cfg.contracts.localPorts)
     )

@@ -16,6 +16,7 @@ in
       bindery = "bindery.minz1.com";
       download = "download.minz1.com";
     };
+    internalHosts = { };
     oidc.grafana = {
       clientId = "grafana";
       redirectUris = [ "https://${hosts.grafana}/login/generic_oauth" ];

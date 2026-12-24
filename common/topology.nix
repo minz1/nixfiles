@@ -125,6 +125,7 @@
 
     minz-authentik-0 = {
       kind = "incus-vm";
+      roles = [ "control-plane" ];
       incus = {
         nix_gib = 30;
         total_gib = 100;
@@ -138,6 +139,7 @@
 
     minz-pki-0 = {
       kind = "incus-vm";
+      roles = [ "control-plane" ];
       incus = {
         nix_gib = 10;
         total_gib = 15;
@@ -175,6 +177,7 @@
 
     minz-attic-0 = {
       kind = "incus-vm";
+      roles = [ "control-plane" ];
       incus = {
         nix_gib = 20;
         total_gib = 100;
@@ -223,6 +226,7 @@
 
     minz-home-nix-0 = {
       kind = "incus-host";
+      roles = [ "control-plane" ];
       storage = {
         # 256GB NVMe — NixOS system disk
         disk = "/dev/disk/by-id/nvme-SAMSUNG_MZALQ256HAJD-000L1_S4YDNX0R638478";

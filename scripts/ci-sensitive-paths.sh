@@ -107,7 +107,13 @@ while IFS= read -r -d '' path; do
             modules/nixos/common.nix | modules/nixos/agent*.nix | modules/nixos/opkssh.nix | \
             modules/nixos/admin-ssh.nix | modules/nixos/auth-pin.nix | \
             modules/nixos/internal-proxy.nix | modules/lib/hardening.nix | \
-            tofu/infra/acls.tf | tofu/infra/vultr.tf | .forgejo/workflows/*)
+            hosts/minz-attic-0/* | hosts/minz-authentik-0/* | hosts/minz-broker-0/* | \
+            hosts/minz-home-nix-0/* | hosts/minz-pki-0/* | \
+            common/topology.nix | common/contracts.nix | common/services.nix | \
+            common/broker-passkeys.nix | common/ssh-host-keys.nix | common/release-signers | \
+            modules/nixos/broker-target.nix | pkgs/minz-broker/* | pkgs/deploy-txn/* | \
+            scripts/sops_policy_check.py | tofu/app/broker.tf | tofu/app/mfa.tf | tofu/app/opkssh.tf | \
+            tofu/infra/acls.tf | tofu/infra/dns.tf | tofu/infra/vultr.tf | .forgejo/workflows/*)
             found+=("sensitive path")
             ;;
     esac

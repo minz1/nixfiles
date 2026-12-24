@@ -136,6 +136,7 @@ let
             types.enum [
               "admin-client"
               "ci-runner"
+              "control-plane"
             ]
           );
           default = [ ];
@@ -205,11 +206,24 @@ let
     };
   };
 
+  internalHost = types.submodule {
+    options = {
+      fqdn = mkOption { type = types.str; };
+      host = mkOption { type = types.enum (builtins.attrNames config.nodes); };
+    };
+  };
+
   contracts = types.submodule {
     options = {
       publicHosts = mkOption {
         type = types.attrsOf types.str;
         default = { };
+        description = "Names that resolve to the edge; tofu makes a public A record for each.";
+      };
+      internalHosts = mkOption {
+        type = types.attrsOf internalHost;
+        default = { };
+        description = "Names served by one fleet host directly, never through the edge.";
       };
       oidc = mkOption {
         type = types.attrsOf oidcClient;

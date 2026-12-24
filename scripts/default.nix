@@ -135,6 +135,7 @@ let
         git
         gnugrep
         p.attic-push-local
+        p.check-secrets-encrypted
         p.deploy-retry
         p.deploy-wait-healthy
         p.fleet-cli

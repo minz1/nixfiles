@@ -127,6 +127,9 @@ let
 
   f = mkFleet base;
   withLocal = local: lib.recursiveUpdate base { contracts.contracts.localPorts = local; };
+  withHosts =
+    publicHosts: internalHosts:
+    lib.recursiveUpdate base { contracts.contracts = { inherit publicHosts internalHosts; }; };
   withPki = pki: lib.recursiveUpdate base { contracts.contracts = { inherit pki; }; };
   evaluates = args: (builtins.tryEval (builtins.deepSeq (mkFleet args) true)).success;
   with' = patch: lib.recursiveUpdate base patch;
@@ -291,6 +294,25 @@ in
         port = 8080;
         urlBase = null;
       };
+    };
+    testInternalHosts = {
+      expr =
+        (mkFleet (
+          withHosts { a = "a.example.com"; } {
+            b = {
+              fqdn = "b.example.com";
+              host = "guest";
+            };
+          }
+        )).contracts.internalHosts;
+      expected.b = {
+        fqdn = "b.example.com";
+        host = "guest";
+      };
+    };
+    testInternalHostsDefault = {
+      expr = f.contracts.internalHosts;
+      expected = { };
     };
     testPkiContract = {
       expr = f.contracts.pki;
@@ -567,6 +589,51 @@ in
           networks.incus_bridge.ip = "10.10.0.9";
         };
         hostDirs = base.hostDirs ++ [ "box" ];
+      };
+    }
+    {
+      name = "fqdn in both publicHosts and internalHosts";
+      args = withHosts { a = "a.example.com"; } {
+        b = {
+          fqdn = "a.example.com";
+          host = "guest";
+        };
+      };
+    }
+    {
+      name = "fqdn in both publicHosts and internalHosts in different case";
+      args = withHosts { a = "a.example.com"; } {
+        b = {
+          fqdn = "A.example.com";
+          host = "guest";
+        };
+      };
+    }
+    {
+      name = "two internalHosts with one fqdn";
+      args = withHosts { } (
+        lib.genAttrs [ "b" "c" ] (_: {
+          fqdn = "b.example.com";
+          host = "guest";
+        })
+      );
+    }
+    {
+      name = "internalHosts host is a device";
+      args = withHosts { } {
+        b = {
+          fqdn = "b.example.com";
+          host = "desktop";
+        };
+      };
+    }
+    {
+      name = "internalHosts host not a node";
+      args = withHosts { } {
+        b = {
+          fqdn = "b.example.com";
+          host = "nope";
+        };
       };
     }
     {

@@ -5,6 +5,19 @@ repo=$(git rev-parse --show-toplevel) || exit 1
 phases_out=$(fleet phases) || exit 1
 mapfile -t phases <<< "$phases_out"
 total="${#phases[@]}"
+control_plane_out=$(fleet hosts --role control-plane) || exit 1
+declare -A is_control_plane=()
+while IFS= read -r h; do
+    [ -n "$h" ] && is_control_plane[$h]=1
+done <<< "$control_plane_out"
+required_checks=(
+    sops-policy
+    sops-policy-test
+    wg-sources-assertions
+    internal-proxy-assertions
+    fleet-output
+    fleet-negative
+)
 want=("$@")
 for w in "$@"; do
     tr ' ' '\n' <<< "$phases_out" | grep -qxF -- "$w" || {
@@ -28,13 +41,18 @@ failed=()
 attic_host=$(fleet host attic) || exit 1
 
 selected=()
+skipped=()
 attic_phase=-1
 for ((i = 0; i < total; i++)); do
     read -ra hs <<< "${phases[$i]}"
     for h in "${hs[@]}"; do
         [ "$h" = "$attic_host" ] && attic_phase=$i
         if [ "${#want[@]}" -eq 0 ]; then
-            selected+=("$h")
+            if [[ -v is_control_plane[$h] ]]; then
+                skipped+=("$h")
+            else
+                selected+=("$h")
+            fi
         else
             for w in "${want[@]}"; do
                 [ "$h" = "$w" ] && {
@@ -45,6 +63,30 @@ for ((i = 0; i < total; i++)); do
         fi
     done
 done
+
+check_attrs=()
+for c in "${required_checks[@]}"; do
+    check_attrs+=("${repo}#checks.x86_64-linux.${c}")
+done
+if ! check-secrets-encrypted; then
+    echo "Security check failed: check-secrets-encrypted; nothing built or deployed." >&2
+    exit 1
+fi
+if ! nix build --option substituters "https://cache.nixos.org/" --no-link "${check_attrs[@]}"; then
+    echo "Security checks failed (${required_checks[*]}); nothing built or deployed." >&2
+    exit 1
+fi
+
+report_skipped() {
+    [ "${#skipped[@]}" -eq 0 ] && return 0
+    echo "Skipped control-plane hosts (deploy each with 'just deploy node <host>'): ${skipped[*]}"
+}
+
+if [ "${#selected[@]}" -eq 0 ]; then
+    echo "No hosts selected; nothing built or deployed." >&2
+    report_skipped
+    exit 1
+fi
 
 attrs=()
 for h in "${selected[@]}"; do
@@ -149,6 +191,7 @@ for ((i = 0; i < total; i++)); do
     fi
 done
 
+report_skipped
 if [ "${#failed[@]}" -gt 0 ]; then
     echo "Failed: ${failed[*]}" >&2
     exit 1

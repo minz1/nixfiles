@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    echo "usage: fleet hosts [--kind <kind>] | phases | target <host> | address <node> | host <service>" >&2
+    echo "usage: fleet hosts [--kind <kind> | --role <role>] | phases | target <host> | address <node> | host <service>" >&2
     exit 2
 }
 
@@ -18,8 +18,11 @@ case "${1:-}" in
         case "$#" in
             1) jq -r '.targets | keys[]' "$FLEET_JSON" ;;
             3)
-                [ "$2" = --kind ] || usage
-                jq -r --arg k "$3" '.nodes as $n | .targets | keys[] | select($n[.].kind == $k)' "$FLEET_JSON"
+                case "$2" in
+                    --kind) jq -r --arg k "$3" '.nodes as $n | .targets | keys[] | select($n[.].kind == $k)' "$FLEET_JSON" ;;
+                    --role) jq -r --arg r "$3" '.nodes as $n | .targets | keys[] | select($n[.].roles | index($r))' "$FLEET_JSON" ;;
+                    *) usage ;;
+                esac
                 ;;
             *) usage ;;
         esac
