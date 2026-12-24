@@ -49,30 +49,58 @@ let
   forbidden = unit: lib.elem (baseName unit) forbiddenUnits || lib.hasPrefix "broker-" unit;
   declared = unit: config.systemd.services ? ${lib.removeSuffix ".service" unit};
 
-  inherit (config.services.openssh) settings;
-  sshdText = lib.toLower config.services.openssh.extraConfig;
-  namedOnce = keyword: lib.length (lib.splitString keyword sshdText) == 2;
+  matchBlock = ''
+    Match User ${lib.concatStringsSep "," names}
+      TrustedUserCAKeys ${caFile}
+      AuthorizedPrincipalsFile ${principals}
+      AuthorizedKeysFile none
+      AuthorizedKeysCommand none
+      AuthenticationMethods publickey
+      KbdInteractiveAuthentication no
+      PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com
+      AcceptEnv none
+      DisableForwarding yes
+      PermitTTY no
+      PermitUserRC no
+      MaxSessions 1
+    Match all
+  '';
+  inherit (config.services.openssh) extraConfig settings;
+  once = needle: text: lib.length (lib.splitString needle text) == 2;
+  trustKeywords = [
+    "authorizedprincipalsfile"
+    "trustedusercakeys"
+  ];
+  globalTrust = lib.filter (
+    key:
+    lib.elem (lib.toLower key) trustKeywords
+    && !lib.elem settings.${key} [
+      null
+      "none"
+    ]
+  ) (lib.attrNames settings);
 
+  tokens = lib.concatMap (
+    entry: if lib.isString entry then map lib.trim (lib.splitString "," entry) else [ entry ]
+  );
   rulesNaming =
     name:
     let
       inherit (accounts.${name}) id;
-      asGroup = [
+      subjects = [
+        "ALL"
         name
+        "%${name}"
         id
         "#${toString id}"
+        "%#${toString id}"
       ];
-      asUser =
-        asGroup
-        ++ [ "ALL" ]
-        ++ map (group: "%${group}") [
-          name
-          "#${toString id}"
-        ];
-      covers = rule: lib.intersectLists asUser rule.users ++ lib.intersectLists asGroup rule.groups;
     in
     lib.concatMap (
-      rule: lib.optionals (covers rule != [ ]) rule.commands
+      rule:
+      lib.optionals (
+        lib.intersectLists subjects (tokens (rule.users ++ rule.groups)) != [ ]
+      ) rule.commands
     ) config.security.sudo.extraRules;
   commandOf = c: if lib.isString c then c else c.command;
   sudoText = config.security.sudo.extraConfig;
@@ -149,10 +177,9 @@ in
       }
       {
         assertion =
-          (settings.TrustedUserCAKeys or null) == null
-          && settings.AuthorizedPrincipalsFile == "none"
-          && namedOnce "trustedusercakeys"
-          && namedOnce "authorizedprincipalsfile";
+          globalTrust == [ ]
+          && once "\n${matchBlock}" "\n${extraConfig}\n"
+          && lib.all (keyword: once keyword (lib.toLower extraConfig)) trustKeywords;
         message = "homelab.brokerTarget: TrustedUserCAKeys or AuthorizedPrincipalsFile is set outside the broker's Match block.";
       }
       {
@@ -164,7 +191,11 @@ in
         message = "homelab.brokerTarget: each of the broker's users may run exactly one program with sudo.";
       }
       {
-        assertion = onlyDefaults && !lib.any (name: lib.hasInfix name sudoText) names;
+        assertion =
+          onlyDefaults
+          && !lib.any (needle: lib.hasInfix needle sudoText) (
+            names ++ map (a: toString a.id) (lib.attrValues accounts)
+          );
         message = "homelab.brokerTarget: security.sudo.extraConfig may only hold Defaults that don't name the broker's users.";
       }
       {
@@ -219,22 +250,7 @@ in
       }
     ) accounts;
 
-    services.openssh.extraConfig = lib.mkAfter ''
-      Match User ${lib.concatStringsSep "," names}
-        TrustedUserCAKeys ${caFile}
-        AuthorizedPrincipalsFile ${principals}
-        AuthorizedKeysFile none
-        AuthorizedKeysCommand none
-        AuthenticationMethods publickey
-        KbdInteractiveAuthentication no
-        PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com
-        AcceptEnv none
-        DisableForwarding yes
-        PermitTTY no
-        PermitUserRC no
-        MaxSessions 1
-      Match all
-    '';
+    services.openssh.extraConfig = lib.mkAfter matchBlock;
 
     networking.firewall.extraInputRules = lib.mkIf (node.networks ? mgmt) ''
       iifname "${topology.networks.mgmt.interface}" ip saddr ${topology.nodes.minz-home-nix-0.networks.mgmt.ip} tcp dport 22 accept

@@ -521,26 +521,55 @@ let
     "services.openssh.settings.trustedUserCaKeys must be spelled TrustedUserCAKeys"
   ];
 
-  targetHost =
-    extraConfig:
-    with' baseHost {
-      homelab.brokerTarget = {
-        enable = true;
-        caPublicKey = plantedFiles.authority;
-      };
-      services.openssh = { inherit extraConfig; };
+  targetHost = with' baseHost {
+    homelab.brokerTarget = {
+      enable = true;
+      caPublicKey = plantedFiles.authority;
     };
-  targetTrust = extraConfig: authorities.hiddenTrust { ${baseHost} = targetHost extraConfig; };
-  targetCases =
-    spurious "the broker's Match block" (targetTrust "")
-    ++ missing "trust for every user" (targetTrust "TrustedUserCAKeys /etc/ssh/broker_ca/user_ca.pub") [
-      "services.openssh.extraConfig names TrustedUserCAKeys"
-    ]
-    ++ missing "the Match block of a disabled target" (authorities.hiddenTrust {
-      ${baseHost} = with' baseHost {
-        services.openssh.extraConfig = (targetHost "").config.services.openssh.extraConfig;
+  };
+  targetText = targetHost.config.services.openssh.extraConfig;
+  brokerCa = "/etc/ssh/broker_ca/user_ca.pub";
+  targetTrust =
+    enable: extraConfig:
+    authorities.hiddenTrust {
+      planted.config = {
+        homelab.brokerTarget = { inherit enable; };
+        services.openssh = {
+          inherit extraConfig;
+          settings = { };
+        };
       };
-    }) [ "services.openssh.extraConfig names TrustedUserCAKeys" ];
+    };
+  changed = from: to: builtins.replaceStrings [ from ] [ to ] targetText;
+  targetCases =
+    spurious "the broker's target" (
+      authorities.hiddenTrust { ${baseHost} = targetHost; }
+      ++ authorities.unreadable { ${baseHost} = targetHost; }
+    )
+    ++
+      lib.concatMap
+        ({ kind, said }: missing kind said [ "services.openssh.extraConfig names TrustedUserCAKeys" ])
+        (
+          lib.mapAttrsToList (kind: said: { inherit kind said; }) {
+            "Match block of a disabled target" = targetTrust false targetText;
+            "Match block for more users" = targetTrust true (changed "broker-ops\n" "broker-ops,minz1\n");
+            "Match block without an end" = targetTrust true (changed "Match all" "");
+            "commented Match line" = targetTrust true (changed "Match User" "# Match User");
+            "commented Match line alone" =
+              targetTrust true "# Match User broker-deploy,broker-ops\n  TrustedUserCAKeys ${brokerCa}\n";
+            "commented copy of the Match block" = targetTrust true (
+              targetText + changed "Match User" "# Match User"
+            );
+            "second Match block" = targetTrust true (targetText + targetText);
+            "second Match block further down" = targetTrust true "${targetText}\n${targetText}";
+            "trust for every user" = targetTrust true "TrustedUserCAKeys ${brokerCa}\n${targetText}";
+          }
+        )
+    ++ missing "unmanaged CA file" (authorities.unreadable {
+      ${baseHost} = targetHost.extendModules {
+        modules = [ { environment.etc."ssh/broker_ca/user_ca.pub".enable = lib.mkForce false; } ];
+      };
+    }) [ "the key file ${brokerCa} isn't in the Nix store" ];
 
   trusting = path: {
     planted.config = {

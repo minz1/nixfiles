@@ -448,7 +448,14 @@
                       }).config.assertions
                   );
                 hits = msg: m: lib.any (lib.hasInfix msg) (failing m);
-                missed = lib.attrNames (lib.filterAttrs (msg: m: !hits msg m) fixtures);
+                missed = lib.concatLists (
+                  lib.mapAttrsToList (
+                    msg: cases:
+                    lib.concatLists (
+                      lib.imap1 (i: m: lib.optional (!hits msg m) "${msg} (case ${toString i})") (lib.toList cases)
+                    )
+                  ) fixtures
+                );
                 spurious = lib.attrNames (
                   lib.filterAttrs (msg: _: lib.any (lib.hasInfix msg) (failing { })) fixtures
                 );

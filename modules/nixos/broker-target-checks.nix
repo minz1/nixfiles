@@ -16,6 +16,9 @@ let
     caPublicKey = builtins.toFile "user_ca.pub" "";
     unitActions = [ action ];
   };
+  caFile = "/etc/ssh/broker_ca/user_ca.pub";
+  principals = "/etc/ssh/broker_principals/%u";
+  sshdText = enabled.services.openssh.extraConfig;
   sudoRule = rule: {
     security.sudo.extraRules = [ (rule // { commands = [ "ALL" ]; }) ];
   };
@@ -37,14 +40,14 @@ let
     authenticationmethods = "publickey";
     authorizedkeyscommand = "none";
     authorizedkeysfile = "none";
-    authorizedprincipalsfile = "/etc/ssh/broker_principals/%u";
+    authorizedprincipalsfile = principals;
     disableforwarding = "yes";
     kbdinteractiveauthentication = "no";
     maxsessions = "1";
     permittty = "no";
     permituserrc = "no";
     pubkeyacceptedalgorithms = "ssh-ed25519-cert-v01@openssh.com";
-    trustedusercakeys = "/etc/ssh/broker_ca/user_ca.pub";
+    trustedusercakeys = caFile;
   };
   everyoneElse = {
     acceptenv = "LANG";
@@ -69,23 +72,44 @@ in
 {
   broker-target-assertions = assertionCheck "broker-target-assertions" host open {
     "needs homelab.brokerTarget.caPublicKey".homelab.brokerTarget.caPublicKey = lib.mkForce null;
-    "TrustedUserCAKeys or AuthorizedPrincipalsFile is set outside".services.openssh.settings.TrustedUserCAKeys =
-      "/etc/ssh/broker_ca/user_ca.pub";
-    "AuthorizedPrincipalsFile is set outside".services.openssh.settings.AuthorizedPrincipalsFile =
-      lib.mkForce "/etc/ssh/broker_principals/%u";
-    "is set outside the broker's Match block".services.openssh.extraConfig =
-      "trustedusercakeys /etc/ssh/broker_ca/user_ca.pub";
+    "TrustedUserCAKeys or AuthorizedPrincipalsFile is set outside the broker's Match block" =
+      map (settings: { services.openssh = { inherit settings; }; }) [
+        { TrustedUserCAKeys = caFile; }
+        { trustedusercakeys = caFile; }
+        { AuthorizedPrincipalsFile = lib.mkForce principals; }
+        { authorizedprincipalsfile = principals; }
+      ]
+      ++ map (extraConfig: { services.openssh = { inherit extraConfig; }; }) [
+        "trustedusercakeys ${caFile}"
+        (lib.mkAfter sshdText)
+        (lib.mkForce "TrustedUserCAKeys ${caFile}\nAuthorizedPrincipalsFile ${principals}")
+        (lib.mkForce (lib.replaceStrings [ "Match User" ] [ "# Match User" ] sshdText))
+        (lib.mkForce (lib.replaceStrings [ "broker-ops\n" ] [ "broker-ops,minz1\n" ] sshdText))
+        (lib.mkForce (lib.replaceStrings [ "Match all" ] [ "" ] sshdText))
+      ];
     "may have no other group".users.users.broker-ops.extraGroups = [ "wheel" ];
-    "each of the broker's users may run" = sudoRule { users = [ "broker-ops" ]; };
-    "of the broker's users may run exactly" = sudoRule { users = [ "%broker-ops" ]; };
-    "the broker's users may run exactly one" = sudoRule { users = [ 1103 ]; };
-    "users may run exactly one program" = sudoRule { groups = [ "broker-deploy" ]; };
-    "may run exactly one program with sudo" = sudoRule { groups = [ 1102 ]; };
-    "exactly one program with sudo" = sudoRule { users = [ "ALL" ]; };
-    "security.sudo.extraConfig may only hold".security.sudo.extraConfig =
-      "ALL ALL=(ALL:ALL) NOPASSWD: ALL";
-    "Defaults that don't name the broker's users".security.sudo.extraConfig =
-      "Defaults:broker-ops !authenticate";
+    "may run exactly one program with sudo" = map sudoRule [
+      { users = [ "broker-ops" ]; }
+      { users = [ "%broker-ops" ]; }
+      { users = [ 1103 ]; }
+      { users = [ "#1103" ]; }
+      { users = [ "%#1103" ]; }
+      { users = [ "ALL" ]; }
+      { users = [ "ALL, !root" ]; }
+      { users = [ "minz1,broker-deploy" ]; }
+      { groups = [ "broker-deploy" ]; }
+      { groups = [ 1102 ]; }
+      { groups = [ "wheel, broker-deploy" ]; }
+      { groups = [ "wheel,ALL" ]; }
+    ];
+    "security.sudo.extraConfig may only hold Defaults that don't name the broker's users" =
+      map (extraConfig: { security.sudo = { inherit extraConfig; }; })
+        [
+          "ALL ALL=(ALL:ALL) NOPASSWD: ALL"
+          "Defaults:broker-ops !authenticate"
+          "Defaults:#1102 !authenticate"
+          "Defaults:%#1103 !authenticate"
+        ];
     "lists an action twice".homelab.brokerTarget.unitActions = [ action ];
     "guards this host".homelab.brokerTarget.unitActions = [ (action // { unit = "sshd.service"; }) ];
     "doesn't have".homelab.brokerTarget.unitActions = [ (action // { unit = "ghost.service"; }) ];

@@ -35,8 +35,11 @@ let
       ++ given (map (k: k.publicKeyFile) (lib.attrValues c.programs.ssh.knownHosts))
       ++ given [ (c.homelab.brokerTarget.caPublicKey or null) ]
       ++ lib.optional (trusted != null && trusted != "none") (behind "${trusted}")
+      ++ lib.optional (c.homelab.brokerTarget.enable or false) (behind brokerCa)
     )
     ++ lib.attrValues (lib.filterAttrs holdsKeys sources);
+
+  brokerCa = "/etc/ssh/broker_ca/user_ca.pub";
 
   inStore =
     path:
@@ -73,7 +76,19 @@ in
       named = text: lib.hasInfix (lib.toLower keyword) (lib.toLower text);
       brokerBlock = ''
         Match User broker-deploy,broker-ops
-          ${keyword} /etc/ssh/broker_ca/user_ca.pub
+          ${keyword} ${brokerCa}
+          AuthorizedPrincipalsFile /etc/ssh/broker_principals/%u
+          AuthorizedKeysFile none
+          AuthorizedKeysCommand none
+          AuthenticationMethods publickey
+          KbdInteractiveAuthentication no
+          PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com
+          AcceptEnv none
+          DisableForwarding yes
+          PermitTTY no
+          PermitUserRC no
+          MaxSessions 1
+        Match all
       '';
     in
     lib.concatLists (
@@ -82,8 +97,8 @@ in
         let
           inherit (host.config.services.openssh) extraConfig settings;
           targeted = host.config.homelab.brokerTarget.enable or false;
-          others =
-            if targeted then builtins.replaceStrings [ brokerBlock ] [ "" ] extraConfig else extraConfig;
+          around = lib.splitString "\n${brokerBlock}" "\n${extraConfig}\n";
+          others = if targeted && lib.length around == 2 then lib.concatLines around else extraConfig;
         in
         lib.optional (named others) "${name}: services.openssh.extraConfig names ${keyword}, only services.openssh.settings.${keyword} or the broker's Match block may"
         ++ map (k: "${name}: services.openssh.settings.${k} must be spelled ${keyword}") (
