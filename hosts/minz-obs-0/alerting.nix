@@ -18,6 +18,7 @@ let
   criticalRe = lib.concatStringsSep "|" criticalInstances;
   homeNixInstance = "${fleet.addressOf topology.services.loki.host "minz-home-nix-0"}:${toString topology.hostPorts.node-exporter}";
   vultrHubInstance = "${fleet.addressOf topology.services.loki.host "minz-vultr-nix-0"}:${toString topology.hostPorts.node-exporter}";
+  gameInstance = "${fleet.addressOf topology.services.loki.host "minz-game-0"}:${toString topology.hostPorts.node-exporter}";
   memoryAvailablePercent =
     selector:
     "node_memory_MemAvailable_bytes{${selector}} / node_memory_MemTotal_bytes{${selector}} * 100";
@@ -366,6 +367,16 @@ in
               for = "5m";
               severity = "critical";
               summary = "{{ $labels.instance }} /var/lib/rustfs is missing from node_exporter while the host is up — RustFS block volume may be unmounted";
+            })
+            (mkThresholdRule {
+              uid = "game-disk-write-latency";
+              title = "game-0 disk write latency high";
+              expr = ''1000 * rate(node_disk_write_time_seconds_total{instance="${gameInstance}", device!~"loop.*|zram.*"}[5m]) / (rate(node_disk_writes_completed_total{instance="${gameInstance}", device!~"loop.*|zram.*"}[5m]) > 0)'';
+              evaluatorType = "gt";
+              evaluatorParams = [ 250 ];
+              for = "5m";
+              severity = "warning";
+              summary = "{{ $labels.device }} on {{ $labels.instance }} average disk write latency exceeded 250 ms";
             })
             (mkThresholdRule {
               uid = "forgejo-update-available";
