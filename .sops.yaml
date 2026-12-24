@@ -125,6 +125,11 @@ creation_rules:
       - age:
           - *minz-desktop
 
+  - path_regex: secrets/attic-push\.env$
+    key_groups:
+      - age:
+          - *minz-desktop
+
   - path_regex: secrets/incus-client\.yaml$
     key_groups:
       - age:

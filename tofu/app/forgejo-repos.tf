@@ -9,10 +9,6 @@ variable "forgejo_api_token" {
   sensitive   = true
 }
 
-ephemeral "sops_file" "forgejo" {
-  source_file = "${path.root}/../../secrets/shared/forgejo.yaml"
-}
-
 locals {
   forgejo_repos = {
     nixfiles             = { private = false, description = null }
@@ -37,12 +33,4 @@ resource "forgejo_repository" "repo" {
     # auto_init forces replacement; nixfiles was created with the default before it was set
     ignore_changes = [auto_init]
   }
-}
-
-resource "forgejo_repository_action_secret" "attic_push_token" {
-  repository_id = forgejo_repository.repo["nixfiles"].id
-  name          = "ATTIC_PUSH_TOKEN"
-  data_wo       = ephemeral.sops_file.forgejo.data["attic_push_token"]
-  # bump whenever attic_push_token is rotated in sops; write-only values aren't diffed
-  data_wo_version = 2
 }
