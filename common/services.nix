@@ -86,6 +86,10 @@ with config.nodes;
       host = minz-unifi-0.name;
       port = 443;
     };
+    broker-ui = {
+      host = minz-broker-0.name;
+      port = 443;
+    };
   };
   hostPorts.node-exporter = 9100;
 }

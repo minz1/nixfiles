@@ -100,6 +100,9 @@ let
     "https://git.minz1.com"
   ];
 
+  inherit (topology.contracts.internalHosts) broker;
+  brokerIp = topology.nodes.${broker.host}.networks.incus_bridge.ip;
+
   edgePublicIp = lib.head (
     lib.splitString ":" topology.nodes.minz-vultr-nix-1.networks.edge.endpoint
   );
@@ -107,6 +110,7 @@ let
     127.0.0.1 localhost
     ::1 localhost
     ${edgePublicIp} ${ph.auth}
+    ${brokerIp} ${broker.fqdn}
   '';
 
   blackboxConfig = pkgs.writeText "blackbox.yml" (
@@ -139,6 +143,7 @@ in
 {
   imports = [
     ./alerting.nix
+    ./broker-cert-watch.nix
     ./grafana.nix
   ];
 
@@ -174,7 +179,7 @@ in
         job_name = "blackbox";
         metrics_path = "/probe";
         params.module = [ "http_2xx" ];
-        static_configs = [ { targets = publicVhosts; } ];
+        static_configs = [ { targets = publicVhosts ++ [ "https://${broker.fqdn}/healthz" ]; } ];
         relabel_configs = [
           {
             source_labels = [ "__address__" ];
@@ -290,6 +295,11 @@ in
             selector = ''{job="adguard-querylog"}'';
             priority = 1;
             period = "30d";
+          }
+          {
+            selector = ''{host="${broker.host}", unit="acme-order-renew-${broker.fqdn}.service"}'';
+            priority = 2;
+            period = "120d";
           }
         ];
         # retention still runs via the compactor; this only closes the delete API

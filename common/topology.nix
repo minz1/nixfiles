@@ -88,6 +88,7 @@
       allowedServices = [
         "authentik-oidc"
         "services-caddy"
+        "broker-ui"
       ];
       networks.mgmt = {
         ip = "10.8.0.8";
@@ -222,6 +223,18 @@
         incus_bridge.ip = "10.10.0.15";
         home_lan.ip = "192.168.0.6";
       };
+    };
+
+    minz-broker-0 = {
+      kind = "incus-vm";
+      roles = [ "control-plane" ];
+      incus = {
+        nix_gib = 10;
+        total_gib = 15;
+        cpus = 1;
+        memory_gib = 1;
+      };
+      networks.incus_bridge.ip = "10.10.0.16";
     };
 
     minz-home-nix-0 = {

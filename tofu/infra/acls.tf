@@ -97,6 +97,7 @@ locals {
     "minz-attic-0"     = incus_network_acl.attic.name
     "minz-git-0"       = incus_network_acl.forgejo.name
     "minz-unifi-0"     = incus_network_acl.unifi.name
+    "minz-broker-0"    = incus_network_acl.broker.name
     }, {
     for n, v in local.all_nodes : n => incus_network_acl.runner.name if contains(v.roles, "ci-runner")
   })
@@ -663,6 +664,127 @@ resource "incus_network_acl" "unifi" {
       destination_port = "443"
       protocol         = "tcp"
       description      = "HTTPS egress for Ubiquiti AP firmware updates"
+      state            = "enabled"
+    },
+  ])
+}
+
+resource "incus_network_acl" "broker" {
+  name        = "broker"
+  description = "minz-broker-0: approval UI for admin clients and the phone, no bridge-wide rule"
+
+  ingress = [
+    {
+      action           = "allow"
+      source           = local.admin_ips
+      destination_port = "22"
+      protocol         = "tcp"
+      description      = "SSH from admin clients"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      source           = join(",", [local.admin_ips, local.all_nodes["minz-iphone"].networks.mgmt.ip])
+      destination_port = local.ports["broker-ui"]
+      protocol         = "tcp"
+      description      = "Approval UI over WireGuard"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      source           = "${local.all_nodes[var.fleet.services.loki.host].networks.incus_bridge.ip}/32"
+      destination_port = local.ports["broker-ui"]
+      protocol         = "tcp"
+      description      = "Blackbox health probe from minz-obs-0"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      source           = "${local.pki_ip}/32"
+      destination_port = "80"
+      protocol         = "tcp"
+      description      = "ACME HTTP-01 challenge for the internal cert"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      source           = "${local.all_nodes[var.fleet.services.loki.host].networks.incus_bridge.ip}/32"
+      destination_port = tostring(var.fleet.hostPorts["node-exporter"])
+      protocol         = "tcp"
+      description      = "node_exporter scraping from minz-obs-0"
+      state            = "enabled"
+    },
+    {
+      action      = "reject"
+      protocol    = "icmp6"
+      icmp_type   = "143"
+      description = "Suppress MLDv2 multicast listener reports (unlogged)"
+      state       = "enabled"
+    },
+  ]
+
+  egress = concat(local.ipv4_only_https_egress, [
+    {
+      action      = "reject"
+      protocol    = "icmp6"
+      icmp_type   = "143"
+      description = "Suppress MLDv2 multicast listener reports (unlogged)"
+      state       = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "${local.all_nodes["minz-home-nix-0"].networks.incus_bridge.ip}/32"
+      destination_port = "123"
+      protocol         = "udp"
+      description      = "NTP from the Incus host"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "${local.pki_ip}/32"
+      destination_port = local.ports["step-ca"]
+      protocol         = "tcp"
+      description      = "ACME for the internal cert (step-ca)"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "${local.authentik_ip}/32"
+      destination_port = local.ports["authentik-oidc"]
+      protocol         = "tcp"
+      description      = "OIDC backchannel"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "${local.services_ip}/32"
+      destination_port = local.ports["services-caddy"]
+      protocol         = "tcp"
+      description      = "ntfy publish"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "${local.all_nodes[var.fleet.services.loki.host].networks.incus_bridge.ip}/32"
+      destination_port = local.ports.loki
+      protocol         = "tcp"
+      description      = "Alloy log push to Loki"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = "${local.all_nodes[var.fleet.services.attic.host].networks.incus_bridge.ip}/32"
+      destination_port = local.ports.attic
+      protocol         = "tcp"
+      description      = "Nix substituter (Attic)"
+      state            = "enabled"
+    },
+    {
+      action           = "allow"
+      destination      = join(",", local.public_ipv4)
+      destination_port = "443"
+      protocol         = "tcp"
+      description      = "ACME and the challenge DNS API"
       state            = "enabled"
     },
   ])

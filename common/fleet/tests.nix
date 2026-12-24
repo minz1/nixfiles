@@ -306,6 +306,8 @@ in
           }
         )).contracts.internalHosts;
       expected.b = {
+        acmeAccount = null;
+        acmeDelegation = null;
         fqdn = "b.example.com";
         host = "guest";
       };

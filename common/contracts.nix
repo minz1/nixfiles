@@ -1,6 +1,7 @@
 { config, ... }:
 let
   hosts = config.contracts.publicHosts;
+  internal = config.contracts.internalHosts;
 in
 {
   contracts = {
@@ -16,7 +17,18 @@ in
       bindery = "bindery.minz1.com";
       download = "download.minz1.com";
     };
-    internalHosts = { };
+    internalHosts.broker = {
+      fqdn = "broker.minz1.com";
+      host = "minz-broker-0";
+      acmeDelegation = {
+        zone = "acme-broker.minz1.com";
+        nameservers = [
+          "ns1.desec.io"
+          "ns2.desec.org"
+        ];
+        ds = "51992 13 2 416e81c956c79189a4166d67071cc3219608966d0d353c398b1ba3dbc38c1009";
+      };
+    };
     oidc.grafana = {
       clientId = "grafana";
       redirectUris = [ "https://${hosts.grafana}/login/generic_oauth" ];
@@ -36,6 +48,11 @@ in
     oidc.bindery = {
       clientId = "bindery";
       redirectUris = [ "https://${hosts.bindery}/api/v1/auth/oidc/authentik/callback" ];
+    };
+    oidc.broker = {
+      clientId = "broker";
+      redirectUris = [ "https://${internal.broker.fqdn}/auth/callback" ];
+      adminGroup = "broker-approvers";
     };
     oidc.opkssh = {
       clientId = "opkssh";

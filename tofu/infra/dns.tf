@@ -80,3 +80,95 @@ resource "cloudflare_dns_record" "resend_dkim" {
   ttl     = 3600
   proxied = false
 }
+
+locals {
+  internal_hosts = var.fleet.contracts.internalHosts
+  acme_zones     = { for k, v in local.internal_hosts : k => v.acmeDelegation if v.acmeDelegation != null }
+
+  acme_nameservers = merge([
+    for k, v in local.acme_zones : {
+      for ns in v.nameservers : "${k}-${ns}" => { zone = v.zone, ns = ns }
+    }
+  ]...)
+
+  internal_caa = merge([
+    for k, v in local.internal_hosts : {
+      "${k}-issue" = {
+        name  = v.fqdn
+        tag   = "issue"
+        value = "letsencrypt.org;validationmethods=dns-01;accounturi=${v.acmeAccount}"
+      }
+      "${k}-issuewild" = {
+        name  = v.fqdn
+        tag   = "issuewild"
+        value = ";"
+      }
+    } if v.acmeAccount != null
+  ]...)
+}
+
+resource "cloudflare_dns_record" "internal" {
+  for_each = local.internal_hosts
+
+  zone_id = local.zone_id
+  name    = each.value.fqdn
+  type    = "A"
+  content = local.all_nodes[each.value.host].networks.incus_bridge.ip
+  ttl     = 300
+  proxied = false
+}
+
+resource "cloudflare_dns_record" "internal_acme" {
+  for_each = local.acme_zones
+
+  zone_id = local.zone_id
+  name    = "_acme-challenge.${local.internal_hosts[each.key].fqdn}"
+  type    = "CNAME"
+  content = "_acme-challenge.${each.value.zone}"
+  ttl     = 300
+  proxied = false
+}
+
+resource "cloudflare_dns_record" "internal_caa" {
+  for_each = local.internal_caa
+
+  zone_id = local.zone_id
+  name    = each.value.name
+  type    = "CAA"
+  ttl     = 300
+  proxied = false
+  data = {
+    flags = 0
+    tag   = each.value.tag
+    value = each.value.value
+  }
+}
+
+resource "cloudflare_dns_record" "acme_zone_ns" {
+  for_each = local.acme_nameservers
+
+  zone_id = local.zone_id
+  name    = each.value.zone
+  type    = "NS"
+  content = each.value.ns
+  ttl     = 3600
+  proxied = false
+}
+
+resource "cloudflare_dns_record" "acme_zone_ds" {
+  for_each = local.acme_zones
+
+  zone_id = local.zone_id
+  name    = each.value.zone
+  type    = "DS"
+  ttl     = 3600
+  proxied = false
+  data = {
+    key_tag     = tonumber(split(" ", each.value.ds)[0])
+    algorithm   = tonumber(split(" ", each.value.ds)[1])
+    digest_type = tonumber(split(" ", each.value.ds)[2])
+    digest      = split(" ", each.value.ds)[3]
+  }
+
+  depends_on = [cloudflare_dns_record.acme_zone_ns]
+}

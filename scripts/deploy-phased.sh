@@ -20,6 +20,8 @@ required_checks=(
     minz-broker
     minz-broker-lint
     minz-broker-race
+    broker-ceiling
+    broker-firewall-assertions
 )
 want=("$@")
 for w in "$@"; do

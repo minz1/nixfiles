@@ -377,6 +377,20 @@ in
           touch $out
         '';
 
+    broker-cert-watch-test =
+      pkgs.runCommand "broker-cert-watch-test"
+        {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.flake8 ])) ];
+        }
+        ''
+          cp -r ${./.} scripts
+          chmod -R u+w scripts
+          cd scripts
+          flake8 --extend-ignore E501 broker_cert_watch.py broker_cert_watch_test.py
+          python3 -W error::ResourceWarning -m unittest broker_cert_watch_test
+          touch $out
+        '';
+
     jellyfin-reconcile-test =
       pkgs.runCommand "jellyfin-reconcile-test"
         {

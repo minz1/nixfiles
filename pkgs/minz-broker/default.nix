@@ -39,6 +39,8 @@ buildGoModule (finalAttrs: {
 
   vendorHash = "sha256-xtYvoC+1d3DL+ruJZWlJYQi2e5c1vTuUWGMvqbehmqc=";
 
+  subPackages = [ "cmd/minz-broker" ];
+
   env.CGO_ENABLED = 0;
 
   ldflags = [
@@ -46,6 +48,8 @@ buildGoModule (finalAttrs: {
     "-w"
     "-X main.version=${finalAttrs.version}"
   ];
+
+  preCheck = "unset subPackages";
 
   passthru.tests = {
     lint = finalAttrs.finalPackage.overrideAttrs (old: {

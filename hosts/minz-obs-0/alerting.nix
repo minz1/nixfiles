@@ -408,6 +408,102 @@ in
               summary = "No successful Forgejo release and advisory check in 24h; see journalctl -u forgejo-advisory-check on obs-0";
             })
             (mkLogCountRule {
+              uid = "broker-silent";
+              title = "Broker heartbeat missing";
+              datasourceUid = "loki-broker";
+              logql = ''absent_over_time({unit="broker.service"} |= `"event":"heartbeat"` [15m])'';
+              threshold = 0;
+              from = 900;
+              for = "0s";
+              summary = "No heartbeat from the broker in 15m; check broker.service and alloy on minz-broker-0";
+            })
+            (mkLogCountRule {
+              uid = "broker-passkey-failed";
+              title = "Broker approval failed a passkey check";
+              datasourceUid = "loki-broker";
+              logql = ''sum by (host) (count_over_time({unit="broker.service"} |= `"event":"passkey_failed"` [10m]))'';
+              threshold = 0;
+              for = "0s";
+              severity = "critical";
+              summary = "An approval on minz-broker-0 failed its passkey check; if that was not you, freeze the agents and read the broker log";
+            })
+            (mkLogCountRule {
+              uid = "broker-agent-frozen";
+              title = "Broker froze an agent";
+              datasourceUid = "loki-broker";
+              logql = ''sum by (host) (count_over_time({unit="broker.service"} |= `"event":"agent_frozen"` [10m]))'';
+              threshold = 0;
+              for = "0s";
+              severity = "warning";
+              summary = "minz-broker-0 froze an agent; unfreezing needs a passkey";
+            })
+            (mkLogCountRule {
+              uid = "broker-denied-tier";
+              title = "Broker request for a denied host";
+              datasourceUid = "loki-broker";
+              logql = ''sum by (host) (count_over_time({unit="broker.service"} |= `"event":"denied_tier"` [10m]))'';
+              threshold = 0;
+              for = "0s";
+              severity = "warning";
+              summary = "An agent asked minz-broker-0 for a host or file that is never allowed";
+            })
+            (mkLogCountRule {
+              uid = "broker-cert-rejected";
+              title = "Broker refused its certificate";
+              datasourceUid = "loki-broker";
+              logql = ''sum by (host) (count_over_time({unit="broker.service"} |= `"event":"certificate_rejected"` [10m]))'';
+              threshold = 0;
+              for = "0s";
+              severity = "warning";
+              summary = "minz-broker-0 refused to load its certificate for the approval page; expected only while it issues from the staging directory";
+            })
+            (mkThresholdRule {
+              uid = "broker-cert-unexpected";
+              title = "Broker certificate nobody ordered";
+              expr = ''broker_ct_unexpected_certificates{job="node",pushed_by=""}'';
+              evaluatorType = "gt";
+              evaluatorParams = [ 0 ];
+              severity = "critical";
+              summary = "Certificate transparency shows a certificate for ${topology.contracts.internalHosts.broker.fqdn} that minz-broker-0 did not order; see journalctl -u broker-cert-watch on obs-0";
+            })
+            (mkThresholdRule {
+              uid = "broker-dns-changed";
+              title = "Broker DNS record changed";
+              expr = ''broker_dns_record_ok{job="node",pushed_by=""}'';
+              evaluatorType = "lt";
+              evaluatorParams = [ 1 ];
+              severity = "critical";
+              summary = "{{ $labels.type }} of {{ $labels.name }} is not what this repo declares; see journalctl -u broker-cert-watch on obs-0";
+            })
+            (mkThresholdRule {
+              uid = "broker-wildcard-cert";
+              title = "New wildcard certificate covers the broker";
+              expr = ''time() - (broker_ct_newest_wildcard_timestamp_seconds{job="node",pushed_by=""} > 0)'';
+              evaluatorType = "lt";
+              evaluatorParams = [ 172800 ];
+              summary = "A wildcard certificate that covers ${topology.contracts.internalHosts.broker.fqdn} was issued in the last 2 days; Cloudflare Universal SSL does this on its own, anything else is an attack";
+            })
+            (mkThresholdRule {
+              uid = "broker-cert-watch-stale-dns";
+              title = "Broker DNS record watch stale";
+              expr = ''time() - broker_cert_watch_last_success_timestamp_seconds{check="dns",job="node",pushed_by=""}'';
+              evaluatorType = "gt";
+              evaluatorParams = [ 21600 ];
+              for = "30m";
+              noDataState = "Alerting";
+              summary = "The broker's DNS record check has not succeeded in 6h; see journalctl -u broker-cert-watch on obs-0";
+            })
+            (mkThresholdRule {
+              uid = "broker-cert-watch-stale-ct";
+              title = "Broker certificate transparency watch stale";
+              expr = ''time() - broker_cert_watch_last_success_timestamp_seconds{check="ct",job="node",pushed_by=""}'';
+              evaluatorType = "gt";
+              evaluatorParams = [ 21600 ];
+              for = "30m";
+              noDataState = "Alerting";
+              summary = "The broker's certificate transparency check has not succeeded in 6h; see journalctl -u broker-cert-watch on obs-0";
+            })
+            (mkLogCountRule {
               uid = "oom-kill";
               title = "Kernel OOM kill";
               logql = ''sum by (host, memcg, task) (count_over_time({transport="kernel"} |= "oom-kill:" | regexp "task_memcg=(?P<memcg>[^,]+),task=(?P<task>[^,]+)" [10m]))'';

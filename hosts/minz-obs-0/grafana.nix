@@ -20,6 +20,10 @@ let
     name = "Loki";
     tenants = import ./log-senders.nix { inherit lib topology; } ++ [ "fake" ];
   };
+  lokiSources.loki-broker = {
+    name = "Loki broker";
+    tenants = [ topology.services.broker-ui.host ];
+  };
   lokiDatasources = lib.mapAttrsToList (uid: s: {
     inherit uid;
     inherit (s) name;
@@ -107,6 +111,10 @@ in
           }
           {
             name = "Loki";
+            orgId = 1;
+          }
+          {
+            name = "Loki broker";
             orgId = 1;
           }
         ];

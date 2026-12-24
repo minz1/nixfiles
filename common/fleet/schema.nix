@@ -210,6 +210,27 @@ let
     options = {
       fqdn = mkOption { type = types.str; };
       host = mkOption { type = types.enum (builtins.attrNames config.nodes); };
+      acmeDelegation = mkOption {
+        type = types.nullOr (
+          types.submodule {
+            options = {
+              zone = mkOption { type = types.str; };
+              nameservers = mkOption { type = types.nonEmptyListOf types.str; };
+              ds = mkOption {
+                type = types.strMatching "[0-9]+ [0-9]+ [0-9]+ [0-9a-f]+";
+                description = "DS record data: key tag, algorithm, digest type and digest.";
+              };
+            };
+          }
+        );
+        default = null;
+        description = "Delegated zone that answers the DNS-01 challenge for fqdn.";
+      };
+      acmeAccount = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "URI of the only ACME account the CAA record lets issue for fqdn; null publishes no CAA record.";
+      };
     };
   };
 
