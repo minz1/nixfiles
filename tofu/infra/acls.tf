@@ -77,6 +77,17 @@ locals {
     },
   ]
 
+  ipv4_only_https_egress = [
+    {
+      action           = "reject"
+      destination      = "2000::/3"
+      destination_port = "443"
+      protocol         = "tcp"
+      description      = "Suppress global IPv6 HTTPS attempts from IPv4-only guests (unlogged)"
+      state            = "enabled"
+    },
+  ]
+
   vm_acl_map = merge({
     "minz-pki-0"       = incus_network_acl.pki.name
     "minz-obs-0"       = incus_network_acl.obs.name
@@ -201,7 +212,7 @@ resource "incus_network_acl" "services" {
     },
   ])
 
-  egress = concat(local.common_egress, [
+  egress = concat(local.common_egress, local.ipv4_only_https_egress, [
     {
       action           = "allow"
       destination      = "0.0.0.0/0"
@@ -252,7 +263,7 @@ resource "incus_network_acl" "obs" {
     },
   ])
 
-  egress = concat(local.common_egress, [
+  egress = concat(local.common_egress, local.ipv4_only_https_egress, [
     {
       action           = "allow"
       destination      = "${local.edge_public_ip}/32"
@@ -370,7 +381,7 @@ resource "incus_network_acl" "runner" {
 
   ingress = local.common_ingress
 
-  egress = concat(local.common_egress, [
+  egress = concat(local.common_egress, local.ipv4_only_https_egress, [
     {
       action           = "allow"
       destination      = "0.0.0.0/0"
@@ -637,7 +648,7 @@ resource "incus_network_acl" "unifi" {
     },
   ])
 
-  egress = concat(local.common_egress, [
+  egress = concat(local.common_egress, local.ipv4_only_https_egress, [
     {
       action           = "allow"
       destination      = local.mgmt_subnet
