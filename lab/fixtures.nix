@@ -1,0 +1,32 @@
+{
+  pkgs,
+  labctl,
+  identities,
+}:
+pkgs.runCommand "broker-lab-fixtures"
+  {
+    nativeBuildInputs = [
+      labctl
+      pkgs.age
+      pkgs.nix
+      pkgs.openssh
+      pkgs.openssl
+    ];
+    inherit (identities) age cache_key;
+  }
+  ''
+    labctl fixtures $out
+    if ! cmp $out/identities.json ${./identities.json}; then
+      echo "lab/identities.json is stale, run 'just lab fixtures'" >&2
+      exit 1
+    fi
+    for key in client release user-ca; do
+      [ "$(ssh-keygen -y -f $out/ssh-$key | cut -d ' ' -f 1,2)" = "$(cat $out/ssh-$key.pub)" ]
+    done
+    [ "$(age-keygen -y $out/age.txt)" = "$age" ]
+    [ "$(nix --extra-experimental-features nix-command key convert-secret-to-public < $out/cache.secret)" = "$cache_key" ]
+    openssl verify -CAfile $out/root.crt $out/intermediate.crt
+    openssl verify -CAfile $out/root.crt -untrusted $out/intermediate.crt $out/services.crt
+    openssl verify -CAfile $out/ui-ca.crt $out/ui.crt
+    chmod -R a+rX $out
+  ''

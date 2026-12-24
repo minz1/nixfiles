@@ -1,0 +1,228 @@
+{
+  broker-lab,
+  hostModules,
+  hostSpecialArgs,
+  lib,
+  nixosConfigurations,
+  pkgs,
+  source,
+  topology,
+}:
+let
+  rollout = import ../common/broker-rollout.nix;
+  passkeysFile = ../common/broker-passkeys.nix;
+
+  identities = import ./identities.nix { inherit lib; };
+  labTopology = import ./topology.nix { inherit lib topology; };
+  labctl = pkgs.callPackage ./labctl { };
+  fixtures = import ./fixtures.nix { inherit identities labctl pkgs; };
+  phaseSwitches = import ./phases.nix { inherit lib; };
+  allowedDifferences = import ./allowed.nix { inherit lib; };
+  parity = import ./parity.nix { inherit lib; };
+  authorities = import ./authorities.nix { inherit lib; };
+  isolation = import ./isolation.nix { inherit authorities lib; };
+  failClosed = import ./fail-closed.nix {
+    inherit
+      authorities
+      lib
+      pkgs
+      topology
+      ;
+  };
+  roles = import ./nodes.nix { inherit labTopology labctl lib; };
+  overrides = import ./overrides.nix { inherit fixtures identities labTopology; };
+
+  perHost = [
+    "endpoints"
+    "hostName"
+    "node"
+  ];
+
+  hostNode = phase: host: extra: {
+    imports = hostModules host ++ [
+      { _module.args = lib.getAttrs perHost (hostSpecialArgs host); }
+      (phaseSwitches phase host)
+      overrides
+      extra
+    ];
+  };
+
+  labTest =
+    {
+      name,
+      phase,
+      hosts,
+      others ? { },
+      globalTimeout ? 240,
+      testScript,
+    }:
+    let
+      test = pkgs.testers.runNixOSTest {
+        name = "broker-lab-${name}";
+        node.pkgsReadOnly = false;
+        node.specialArgs = removeAttrs (hostSpecialArgs (lib.head (lib.attrNames hosts))) perHost;
+        nodes = lib.mapAttrs (host: extra: hostNode phase host extra) hosts // others;
+        inherit globalTimeout testScript;
+      };
+      differences = lib.concatMap (
+        host:
+        parity.compare {
+          name = host;
+          production = productionAt phase host;
+          lab = test.nodes.${host};
+          allowed = allowedDifferences host;
+        }
+      ) (lib.attrNames hosts);
+    in
+    {
+      inherit differences test;
+      checked =
+        if differences == [ ] then
+          test
+        else
+          throw "broker-lab ${name}: the lab isn't production:\n${lib.concatStringsSep "\n" differences}";
+    };
+
+  productionAt =
+    phase: host:
+    (nixosConfigurations.${host}.extendModules { modules = [ (phaseSwitches phase host) ]; }).config;
+
+  parityHosts = [
+    "minz-obs-0"
+    "minz-pki-0"
+    "minz-unifi-0"
+  ];
+  fleet = labTest {
+    name = "fleet";
+    phase = 7;
+    hosts = lib.genAttrs parityHosts (_: { });
+    testScript = "";
+  };
+
+  tests = {
+    "0-smoke" = import ./parts/0-smoke.nix {
+      inherit
+        fixtures
+        identities
+        labTest
+        labTopology
+        labctl
+        lib
+        pkgs
+        roles
+        ;
+    };
+  };
+
+  verdict =
+    name: problems: ok:
+    if problems == [ ] then ok else throw "${name}:\n${lib.concatStringsSep "\n" problems}";
+
+  negatives = import ./negatives.nix {
+    inherit
+      authorities
+      failClosed
+      identities
+      isolation
+      lib
+      nixosConfigurations
+      parity
+      ;
+  };
+
+  settledFiles = {
+    inherit rollout;
+    passkeys = if builtins.pathExists passkeysFile then import passkeysFile else [ ];
+    sopsPolicy = builtins.readFile ../scripts/sops_policy_check.py;
+    sopsRules = builtins.readFile ../.sops.yaml;
+    agentCa = builtins.pathExists ../hosts/minz-pki-0/broker_agent_ca.crt;
+  };
+in
+{
+  checks = {
+    inherit labctl;
+    labctl-lint = labctl.tests.lint;
+    labctl-race = labctl.tests.race;
+    broker-lab-fixtures = fixtures;
+
+    broker-fail-closed =
+      verdict "broker-fail-closed"
+        (
+          failClosed.violations {
+            inherit rollout;
+            hosts = nixosConfigurations;
+          }
+          ++ failClosed.fileViolations settledFiles
+          ++ negatives.failClosed
+        )
+        (
+          failClosed.check {
+            inherit rollout source;
+            hosts = nixosConfigurations;
+            planted = negatives.keyFiles;
+          }
+        );
+
+    broker-lab-isolation =
+      verdict "broker-lab-isolation" (isolation.violations nixosConfigurations ++ negatives.isolation)
+        (
+          pkgs.runCommand "broker-lab-isolation"
+            {
+              nativeBuildInputs = [ broker-lab ];
+              material = lib.mapAttrs (_: isolation.material) nixosConfigurations;
+              files = isolation.authorityFiles nixosConfigurations;
+              planted = negatives.keyFiles;
+              __structuredAttrs = true;
+            }
+            ''
+              ${authorities.collect}
+              mkdir -p evaluated/hosts
+              for host in "''${!material[@]}"; do
+                printf '%s\n' "''${material[$host]}" > "evaluated/hosts/$host.json"
+              done
+              collect evaluated/authorities "''${files[@]}"
+              [ "$(ls evaluated/hosts | wc -l)" -eq ${toString (lib.length (lib.attrNames nixosConfigurations))} ]
+              broker-lab scan evaluated
+              broker-lab scan ${source}
+
+              noticed() {
+                if broker-lab scan "$1" 2> said || ! grep -q "^Lab identity outside the lab" said; then
+                  cat said >&2
+                  echo "a lab key went unnoticed: $2" >&2
+                  exit 1
+                fi
+              }
+              mkdir planted
+              printf '%s\n' ${lib.escapeShellArg negatives.labMaterial} > planted/host.json
+              noticed planted "on a host"
+              [ "''${#planted[@]}" -gt 0 ]
+              for file in "''${planted[@]}"; do
+                rm -rf one
+                collect one "$file"
+                noticed one "$file"
+              done
+
+              mkdir a b
+              echo first > a/root.crt
+              echo second > b/root.crt
+              chmod a-w a/root.crt b/root.crt
+              collect twins a/root.crt b/root.crt
+              grep -qx first twins/0-root.crt
+              grep -qx second twins/1-root.crt
+              touch "$out"
+            ''
+        );
+
+    broker-lab-parity = verdict "broker-lab-parity" (fleet.differences ++ negatives.parity) (
+      pkgs.runCommand "broker-lab-parity" { } "touch $out"
+    );
+  };
+
+  brokerLab = {
+    inherit fixtures labctl;
+    parts = lib.mapAttrs (_: t: t.checked) tests;
+    phases = {
+      "0" = [ "0-smoke" ];
+    };
+  };
+}

@@ -198,6 +198,7 @@
         inherit pkgs lib fleetJson;
         deploy-rs = deployPkgs.deploy-rs.deploy-rs;
         nixos-anywhere = nixos-anywhere.packages.${system}.nixos-anywhere;
+        labMarks = (import ./lab/identities.nix { inherit lib; }).banned;
       };
 
       # nixpkgs' deploy-rs is in cache.nixos.org; the overlay's source build is not
@@ -237,9 +238,32 @@
         ];
       };
 
-      fleetNixosConfigurations = builtins.mapAttrs (
-        name: node:
+      hostSpecialArgs =
+        name:
         let
+          node = configurableNodes.${name};
+        in
+        {
+          hostName = name;
+          incusGatewayIp = topology.nodes.${incusHostName}.networks.incus_bridge.ip;
+          fleet = fleetArgs;
+          endpoints = fleet.endpointsFor name;
+          inherit
+            lanzaboote
+            authentik-nix
+            topology
+            node
+            mkHardened
+            home-manager
+            llm-agents
+            rex
+            ;
+        };
+
+      hostModules =
+        name:
+        let
+          node = configurableNodes.${name};
           isContainer = node.kind == "incus-container";
           isVm = node.kind == "incus-vm";
           isBareMetal = node.kind == "vps" || node.kind == "incus-host";
@@ -272,50 +296,39 @@
             else
               [ ];
         in
+        [
+          sops-nix.nixosModules.sops
+          quadlet-nix.nixosModules.quadlet
+          decypharr.nixosModules.default
+          mendarr.nixosModules.mendarr
+          mendarr.nixosModules.mendarr-agent
+          whitelist-sync.nixosModules.default
+          robloxassetpreviewer.nixosModules.default
+          {
+            networking.hostName = name;
+            services.mendarr.package = mendarr.packages.${system}.mendarr;
+            services.mendarr-agent.package = mendarr.packages.${system}.mendarr-agent;
+            services.minecraft-whitelist-sync.package =
+              whitelist-sync.packages.${system}.minecraft-whitelist-sync;
+            services.robloxassetpreviewer.package = robloxassetpreviewer.packages.${system}.default;
+          }
+          nix-topology.nixosModules.default
+          ./modules/nixos/base.nix
+        ]
+        ++ vmModule
+        ++ containerModule
+        ++ baremetalModule
+        ++ [
+          (./hosts + "/${name}/configuration.nix")
+          { nixpkgs.overlays = overlays; }
+        ];
+
+      fleetNixosConfigurations = builtins.mapAttrs (
+        name: _:
         nixpkgs.lib.nixosSystem {
           inherit system;
-          specialArgs = {
-            hostName = name;
-            incusGatewayIp = topology.nodes.${incusHostName}.networks.incus_bridge.ip;
-            fleet = fleetArgs;
-            endpoints = fleet.endpointsFor name;
-            inherit
-              lanzaboote
-              authentik-nix
-              topology
-              node
-              mkHardened
-              home-manager
-              llm-agents
-              rex
-              ;
-          };
-          modules = [
-            sops-nix.nixosModules.sops
-            quadlet-nix.nixosModules.quadlet
-            decypharr.nixosModules.default
-            mendarr.nixosModules.mendarr
-            mendarr.nixosModules.mendarr-agent
-            whitelist-sync.nixosModules.default
-            robloxassetpreviewer.nixosModules.default
-            {
-              networking.hostName = name;
-              services.mendarr.package = mendarr.packages.${system}.mendarr;
-              services.mendarr-agent.package = mendarr.packages.${system}.mendarr-agent;
-              services.minecraft-whitelist-sync.package =
-                whitelist-sync.packages.${system}.minecraft-whitelist-sync;
-              services.robloxassetpreviewer.package = robloxassetpreviewer.packages.${system}.default;
-            }
-            nix-topology.nixosModules.default
-            ./modules/nixos/base.nix
-          ]
-          ++ vmModule
-          ++ containerModule
-          ++ baremetalModule
-          ++ [
-            (./hosts + "/${name}/configuration.nix")
-            { nixpkgs.overlays = overlays; }
-          ];
+          specialArgs = hostSpecialArgs name;
+          modules = hostModules name;
         }
       ) configurableNodes;
 
@@ -343,6 +356,19 @@
           "minz-desktop"
           "minz-laptop"
         ] mkWslHost;
+
+      lab = import ./lab {
+        inherit
+          hostModules
+          hostSpecialArgs
+          lib
+          nixosConfigurations
+          pkgs
+          topology
+          ;
+        inherit (scripts.packages) broker-lab;
+        source = self;
+      };
 
     in
     {
@@ -602,7 +628,10 @@
                   "plain per-interface firewall ports".networking.firewall.interfaces.wg0.allowedTCPPorts = [ 22 ];
                 };
           }
-        );
+        )
+        // lab.checks;
+
+      legacyPackages.${system} = { inherit (lab) brokerLab; };
 
       deploy.nodes = builtins.mapAttrs (name: node: {
         hostname = deployHostname name node;

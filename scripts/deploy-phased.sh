@@ -17,6 +17,8 @@ required_checks=(
     internal-proxy-assertions
     fleet-output
     fleet-negative
+    broker-fail-closed
+    broker-lab-isolation
     minz-broker
     minz-broker-lint
     minz-broker-race

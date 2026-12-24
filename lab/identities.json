@@ -1,0 +1,94 @@
+{
+  "seed": "minz-broker-simulation-lab-seed-1",
+  "certificates": {
+    "agent-ca": {
+      "subject": "minz-broker lab agent-ca",
+      "sha256": "a238b79c7c80a4f874b6256733571fed93195d579309847e753c20c6b4be8b6e",
+      "pem": "-----BEGIN CERTIFICATE-----\nMIIBiTCCAS+gAwIBAgIQTAGIlZjsXxJa2ixT/W2leDAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhtaW56LWJyb2tlciBsYWIgYWdlbnQtY2EwHhcNMjYwMTAxMDAwMDAw\nWhcNNDYwMTAxMDAwMDAwWjAjMSEwHwYDVQQDExhtaW56LWJyb2tlciBsYWIgYWdl\nbnQtY2EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATeKFPg55SnEuhmM5AB+wXq\nrrV+6etZG/NKvFQQ+vhm6dE7/E2EU7QXLAY2xiwLrdEAuht2WGNxqesjvYqds0vc\no0UwQzAOBgNVHQ8BAf8EBAMCAQYwEgYDVR0TAQH/BAgwBgEB/wIBADAdBgNVHQ4E\nFgQUQYw4yrHrQ8Ci0t6WsK/rSgLNX3QwCgYIKoZIzj0EAwIDSAAwRQIgQn88qA2S\nYb6nxTQXrx1no19uvoy++DeLFAWhx/6oSYkCIQCxmwhzLM7DHL2Gg0FBjnPeKj5Q\ne7/AegFqdwSAI6IAnQ==\n-----END CERTIFICATE-----\n"
+    },
+    "intermediate": {
+      "subject": "minz-broker lab intermediate",
+      "sha256": "dcad565f1c30284a02a7d8456b9081e84d49deaa4b443cef721479574cdf27c0",
+      "pem": "-----BEGIN CERTIFICATE-----\nMIIBqjCCAVCgAwIBAgIQTD+P7BJaedssj38WH7jIATAKBggqhkjOPQQDAjAfMR0w\nGwYDVQQDExRtaW56LWJyb2tlciBsYWIgcm9vdDAeFw0yNjAxMDEwMDAwMDBaFw00\nNjAxMDEwMDAwMDBaMCcxJTAjBgNVBAMTHG1pbnotYnJva2VyIGxhYiBpbnRlcm1l\nZGlhdGUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASltKIVGcD6dzH1AmGPhzqb\nmsZ+cM5hHcvMWb9WPt+HA6BtElHr44tNC5qrMqwzneLkhxY/Bo0jmrjR6WuY/3nB\no2YwZDAOBgNVHQ8BAf8EBAMCAQYwEgYDVR0TAQH/BAgwBgEB/wIBADAdBgNVHQ4E\nFgQUhDWWoP0tePS1nhfkxXPRXCFJG54wHwYDVR0jBBgwFoAUMKY0t20Az37GoMPv\n+OaKO2q3IXIwCgYIKoZIzj0EAwIDSAAwRQIgX5OYT+hNNsnglkjgo7jAhsvZGidp\n21DoYi1yb5RN0eICIQC1znC4rlz4If6BQacIbhVnqNoTe5w2/KkJBxyybJPkqg==\n-----END CERTIFICATE-----\n"
+    },
+    "root": {
+      "subject": "minz-broker lab root",
+      "sha256": "45220e5ed0e5013e2ed167da6709609ef82cedf499cf1b449d98e25f4243917c",
+      "pem": "-----BEGIN CERTIFICATE-----\nMIIBgjCCASegAwIBAgIQTCDUrNvidMR1gzJiZzl13DAKBggqhkjOPQQDAjAfMR0w\nGwYDVQQDExRtaW56LWJyb2tlciBsYWIgcm9vdDAeFw0yNjAxMDEwMDAwMDBaFw00\nNjAxMDEwMDAwMDBaMB8xHTAbBgNVBAMTFG1pbnotYnJva2VyIGxhYiByb290MFkw\nEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhKHSWw7oEEW/C6Q0shvfbW0MrwAd022g\n3Szn7eviQw8pUTicKEKYCjIeU4c5sfZHJmI2hHvDXrCqWiplSwcx8KNFMEMwDgYD\nVR0PAQH/BAQDAgEGMBIGA1UdEwEB/wQIMAYBAf8CAQEwHQYDVR0OBBYEFDCmNLdt\nAM9+xqDD7/jmijtqtyFyMAoGCCqGSM49BAMCA0kAMEYCIQDoQCf7zO03hORMH35w\nVfyLk0gWXuwD4Xn8Ksb3UN3WVwIhAJl1FX4QnnTneshxnjZ+7mThRPhl5EJoFHQe\niGTTBmBO\n-----END CERTIFICATE-----\n"
+    },
+    "services": {
+      "subject": "auth.minz1.com",
+      "sha256": "77ea735c032d0b4b370f065d38367a61ae44f9171e3f38e4990d220474375ac6",
+      "pem": "-----BEGIN CERTIFICATE-----\nMIIBuzCCAWGgAwIBAgIQTBP7wPAU5+zP7bqrBWi/xTAKBggqhkjOPQQDAjAnMSUw\nIwYDVQQDExxtaW56LWJyb2tlciBsYWIgaW50ZXJtZWRpYXRlMB4XDTI2MDEwMTAw\nMDAwMFoXDTQ2MDEwMTAwMDAwMFowGTEXMBUGA1UEAxMOYXV0aC5taW56MS5jb20w\nWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAT/z4l1e7lVqnyhUROeHPeEA44+X0Up\nDCImeNNJy+DcWNePSASRBr5dgFyxRmY1Nei4quY66dR/wrEvlup5jE4Qo30wezAO\nBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwEwHwYDVR0jBBgwFoAU\nhDWWoP0tePS1nhfkxXPRXCFJG54wMwYDVR0RBCwwKoIOYXV0aC5taW56MS5jb22C\nGG1pbnotc2VydmljZXMtMC5pbnRlcm5hbDAKBggqhkjOPQQDAgNIADBFAiB9/pV4\nFOGwZ84GN+v3pwT8SLDL4rGmKRasYh+hIsBnxAIhAKqm4uhHL8ZrNANAEsiTaeIi\n1W/iA7qlu8K0idtLvwlr\n-----END CERTIFICATE-----\n"
+    },
+    "ui": {
+      "subject": "broker.minz1.com",
+      "sha256": "958072b908dc9becf0c20d0933dfc1d244ab48b6735db60ec1a8e63e251f401f",
+      "pem": "-----BEGIN CERTIFICATE-----\nMIIBtjCCAVygAwIBAgIQTH7MT5KCGi5/lIm0p1KN/zAKBggqhkjOPQQDAjA4MRYw\nFAYDVQQKEw1MZXQncyBFbmNyeXB0MR4wHAYDVQQDExVtaW56LWJyb2tlciBsYWIg\ndWktY2EwHhcNMjYwMTAxMDAwMDAwWhcNNDYwMTAxMDAwMDAwWjAbMRkwFwYDVQQD\nExBicm9rZXIubWluejEuY29tMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIJku\nZdVBlKz4UMDqn+P8zFM2Ol/iKRIccftPm8ftIETGXS/XvlZ/uV7xBbVfaZmruHr9\nu+bexwn7Q5uef8JVlKNlMGMwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsG\nAQUFBwMBMB8GA1UdIwQYMBaAFAXIjQ6j938KZ64HuP98PIir6DQkMBsGA1UdEQQU\nMBKCEGJyb2tlci5taW56MS5jb20wCgYIKoZIzj0EAwIDSAAwRQIhAKpsnif9jk7Q\nssXfBwAFHlQHgS7TGDSrSEZxrs3Pej5qAiB6rVZV6XbF0LvE9E+nucyDq838dE5j\nVwxMwkLtQNNnLQ==\n-----END CERTIFICATE-----\n"
+    },
+    "ui-ca": {
+      "subject": "minz-broker lab ui-ca",
+      "sha256": "6651768f05234bea60b771bbcc76bcc512ec88460580c5511b70435710aec749",
+      "pem": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIQTGllNc47UjLKPz2lpVKnfjAKBggqhkjOPQQDAjA4MRYw\nFAYDVQQKEw1MZXQncyBFbmNyeXB0MR4wHAYDVQQDExVtaW56LWJyb2tlciBsYWIg\ndWktY2EwHhcNMjYwMTAxMDAwMDAwWhcNNDYwMTAxMDAwMDAwWjA4MRYwFAYDVQQK\nEw1MZXQncyBFbmNyeXB0MR4wHAYDVQQDExVtaW56LWJyb2tlciBsYWIgdWktY2Ew\nWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQT1diTwppz4A1fWcfHZiqnKdrmYgu6\nADjEi85aOgbRwDQVImRCqy3cmbcW3891tmrZWT/IQmUuUaHWXJWy8DM+o0UwQzAO\nBgNVHQ8BAf8EBAMCAQYwEgYDVR0TAQH/BAgwBgEB/wIBADAdBgNVHQ4EFgQUBciN\nDqP3fwpnrge4/3w8iKvoNCQwCgYIKoZIzj0EAwIDSAAwRQIgdgG6l5rnRk+o0o6e\nXqCEIEBmnVi0TbZQQBl1fRlzJSkCIQDeEzEQPGRuFzU0QVZ9zYNqisU0TmW+MwtD\n14cR4vA2oA==\n-----END CERTIFICATE-----\n"
+    }
+  },
+  "ssh": {
+    "client": {
+      "public": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExlX49Qx6RacrOuBN9eAMwQb6FglU/FBr4PtSqLogRj",
+      "fingerprint": "SHA256:OSYVLGeADZOto9GhtGNwuwwgo7rEsNU5ldgrxLPN6uY"
+    },
+    "release": {
+      "public": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOp1QvVt+lHF6f4p0rJ0h4NzX0/40PrdYWPHl9P4tGsU",
+      "fingerprint": "SHA256:Y9iOoILTlGP2mXpuPbzdSSXTCSlk62G3y48hJhcBcJo"
+    },
+    "user-ca": {
+      "public": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMV5gu2YGVeO2uToS9McyX3PCH8FHgwVoovLxx9OjepR",
+      "fingerprint": "SHA256:wOEOiDvNCgfPPJk/DzezXXo/OafocCF4BpBXlfQ/tFI"
+    }
+  },
+  "passkeys": {
+    "phone": {
+      "label": "lab phone",
+      "credential_id": "cxs2PHiaeo77e7RYs97KeK7MUKQ",
+      "public_key": "pQECAyYgASFYIK--wuZFtfho_hXl1SGdZluhb-uomDfUpQ0jLakqki7uIlggHjks4o2fJJtXJZ38S46xZ8gFp2pAytvt7IBZbEdJf1I",
+      "aaguid": "00000000-0000-0000-0000-000000000000",
+      "backup_eligible": true
+    },
+    "stranger": {
+      "label": "lab stranger",
+      "credential_id": "rwDPFVjSON1I-yEy15u7rAgDzIM",
+      "public_key": "pQECAyYgASFYIBxX_1-TF0topWEts_VUd-HhvAa065Im5nZwY_mlk-ZoIlggeE0ViqY5Tpi65mO0DQa05envx4mc05KJKGGEAioBuSc",
+      "aaguid": "00000000-0000-0000-0000-000000000000",
+      "backup_eligible": true
+    },
+    "yubikey": {
+      "label": "lab yubikey",
+      "credential_id": "kRv4-ezEwg8DXRzS2g63Vmv4jDM",
+      "public_key": "pQECAyYgASFYIBjSuMTV1cdL6pdVa06MKGGajvNZKhA4Pr_I0v8BN62ZIlggdivFlQ32XFX4OwXm-M6ciiJ-DUv6X6XR0WgSGWa9PMM",
+      "aaguid": "00000000-0000-0000-0000-000000000000",
+      "backup_eligible": false
+    }
+  },
+  "jwks": {
+    "broker-ssh": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "T6ZMNGCHhYES6jwNbwRVqAfAY4pCW5rnaEsmi10sv0E",
+      "y": "ei2N1F4x9ce9l4pqH8wkVbR021TV7VIICw0oaaBgZMM",
+      "kid": "HcoRYuCKcDB_I2AKha3k0sO_BSZqx2w3q8AcFtpjuKA",
+      "alg": "ES256",
+      "use": "sig"
+    },
+    "idp": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "FqShEFI2btzX911v41cdqwUOXshH00IURMKJYbHz5nk",
+      "y": "dey9M0eqYKeH_SAo85Z5-mMdH3oIcv4wHgCiAVQgslo",
+      "kid": "2B3LwdICZOT9V4mbl43b258E4wFvx9jAZcmAgIpf31M",
+      "alg": "ES256",
+      "use": "sig"
+    }
+  },
+  "cache_key": "minz-broker-lab-1:wEMl3soyRg+xC+c7C+HZm2ZdXtMkSYFmaN7RK8cfWWs=",
+  "age": "age1p3wruktg8yhzgx29n0saw3kwezdghfsjnram6908f7gsud8ce9jqgg52tj"
+}

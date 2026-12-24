@@ -269,6 +269,9 @@ done
 [[ "$checks_line" == *"--option substituters https://cache.nixos.org/ "* ]] || fail "case 30: checks may be substituted from Attic"
 before "check-secrets-encrypted" "$checks_line" || fail "case 30: secrets check did not run"
 before "$checks_line" "$(grep '^nix build' "$log")" || fail "case 30: checks not before the host build"
+for lab_check in broker-fail-closed broker-lab-isolation; do
+    [[ "$checks_line " == *" ${work}#checks.x86_64-linux.$lab_check "* ]] || fail "case 30: $lab_check not built"
+done
 
 if STUB_ROLE_RC=1 run; then fail "case 31: unknown control-plane set not fatal"; fi
 [ "$(count '^nix')" = 0 ] || fail "case 31: built without knowing the control-plane hosts"

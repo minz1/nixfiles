@@ -1,0 +1,100 @@
+{ lib }:
+let
+  directories = [
+    "pki/"
+    "ssh/"
+    "ssl/"
+    "step-ca/"
+  ];
+  endings = [
+    ".cer"
+    ".crt"
+    ".pem"
+    ".pub"
+  ];
+  holdsKeys =
+    name: source:
+    lib.any (d: lib.hasPrefix d name) directories
+    || lib.any (e: lib.hasSuffix e name || lib.hasSuffix e source) endings;
+  given = lib.filter (f: f != null);
+
+  filesOf =
+    host:
+    let
+      c = host.config;
+      trusted = c.services.openssh.settings.TrustedUserCAKeys or null;
+      sources = lib.mapAttrs' (_: e: lib.nameValuePair e.target "${e.source}") (
+        lib.filterAttrs (_: e: e.enable) c.environment.etc
+      );
+      behind =
+        path: if lib.hasPrefix "/etc/" path then sources.${lib.removePrefix "/etc/" path} or path else path;
+    in
+    map (f: "${f}") (
+      c.security.pki.certificateFiles
+      ++ lib.concatMap (u: u.openssh.authorizedKeys.keyFiles) (lib.attrValues c.users.users)
+      ++ given (map (k: k.publicKeyFile) (lib.attrValues c.programs.ssh.knownHosts))
+      ++ given [ (c.homelab.brokerTarget.caPublicKey or null) ]
+      ++ lib.optional (trusted != null && trusted != "none") (behind "${trusted}")
+    )
+    ++ lib.attrValues (lib.filterAttrs holdsKeys sources);
+
+  inStore =
+    path:
+    let
+      store = "${builtins.storeDir}/";
+      entry = lib.head (lib.splitString "/" (lib.removePrefix store path));
+    in
+    lib.hasPrefix store path
+    && entry != ""
+    && entry != "."
+    && !lib.hasInfix "/../" path
+    && !lib.hasSuffix "/.." path;
+in
+{
+  inherit filesOf inStore;
+
+  files = hosts: lib.filter inStore (lib.unique (lib.concatMap filesOf (lib.attrValues hosts)));
+
+  unreadable =
+    hosts:
+    lib.concatLists (
+      lib.mapAttrsToList (
+        name: host:
+        map (f: "${name}: the key file ${f} isn't in the Nix store, so no check can read it") (
+          lib.filter (f: !inStore f) (filesOf host)
+        )
+      ) hosts
+    );
+
+  hiddenTrust =
+    hosts:
+    let
+      keyword = "TrustedUserCAKeys";
+      named = text: lib.hasInfix (lib.toLower keyword) (lib.toLower text);
+    in
+    lib.concatLists (
+      lib.mapAttrsToList (
+        name: host:
+        let
+          inherit (host.config.services.openssh) extraConfig settings;
+        in
+        lib.optional (named extraConfig) "${name}: services.openssh.extraConfig names ${keyword}, only services.openssh.settings.${keyword} may"
+        ++ map (k: "${name}: services.openssh.settings.${k} must be spelled ${keyword}") (
+          lib.filter (k: named k && k != keyword) (lib.attrNames settings)
+        )
+      ) hosts
+    );
+
+  collect = ''
+    collect() {
+      local into=$1 index=0 file
+      shift
+      mkdir -p "$into"
+      for file in "$@"; do
+        cp -rL --no-preserve=mode "$file" "$into/$index-$(basename "$file")"
+        index=$((index + 1))
+      done
+      [ "$(find "$into" -mindepth 1 -maxdepth 1 | wc -l)" -eq "$#" ]
+    }
+  '';
+}

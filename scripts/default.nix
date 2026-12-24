@@ -4,6 +4,7 @@
   fleetJson,
   deploy-rs,
   nixos-anywhere,
+  labMarks,
 }:
 let
   noShebang = f: lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile f);
@@ -84,6 +85,19 @@ let
         gnugrep
         openssl
       ];
+    };
+    broker-lab = mkScript "broker-lab" {
+      runtimeInputs = [
+        bash
+        coreutils
+        findutils
+        gawk
+        git
+        gnugrep
+        jq
+        procps
+      ];
+      runtimeEnv.LAB_MARKS = writeText "lab-marks" (lib.concatLines labMarks);
     };
     ci-affected-hosts = mkScript "ci-affected-hosts" {
       runtimeInputs = [
@@ -253,6 +267,7 @@ in
           bash arr-indexer-rss-off.test.sh
           bash attic-push-local.test.sh
           bash b2-mirror.test.sh
+          bash broker-lab.test.sh
           bash ci-affected-hosts.test.sh
           bash ci-sensitive-paths.test.sh
           bash commit-msg-check.test.sh

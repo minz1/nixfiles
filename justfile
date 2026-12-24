@@ -2,6 +2,7 @@ mod admin "just/admin.just"
 mod bootstrap "just/bootstrap.just"
 mod ci "just/ci.just"
 mod deploy "just/deploy.just"
+mod lab "just/lab.just"
 mod media "just/media.just"
 mod tofu "just/tofu.just"
 
