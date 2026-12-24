@@ -81,16 +81,14 @@ in
               ]
               && lib.all (field: jwk.${field} or "" != "") (
                 [
+                  "crv"
                   "kid"
                   "x"
                 ]
-                ++ lib.optionals (jwk.kty == "EC") [
-                  "crv"
-                  "y"
-                ]
+                ++ lib.optional (jwk.kty == "EC") "y"
               )
             );
-          message = "homelab.brokerCa.jwk must be an EC or OKP key with kid and x, and an EC key also with crv and y.";
+          message = "homelab.brokerCa.jwk must be an EC or OKP key with crv, kid and x, and an EC key also with y.";
         }
         {
           assertion = lib.all mayBeBrokered cfg.brokeredHosts;

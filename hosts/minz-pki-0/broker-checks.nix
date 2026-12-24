@@ -66,6 +66,10 @@ in
         (lib.mkForce { })
         { kty = lib.mkForce "RSA"; }
         (lib.mkForce (removeAttrs jwk [ "y" ]))
+        (lib.mkForce {
+          kty = "OKP";
+          inherit (jwk) kid x;
+        })
       ]
       ++ map (field: { ${field} = lib.mkForce ""; }) [
         "crv"
