@@ -23,7 +23,7 @@ let
     production = "https://acme-v02.api.letsencrypt.org/directory";
     staging = "https://acme-staging-v02.api.letsencrypt.org/directory";
   };
-  acmeDirectory = acmeDirectories.staging;
+  acmeDirectory = acmeDirectories.production;
 
   unsetSubject = "unset";
   ownerSubject = "84da186603954dd470cb59e86bbc47c5f36df137e3492dcd847295fad958b926";
