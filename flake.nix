@@ -363,13 +363,15 @@
           name: _:
           let
             fw = fleetNixosConfigurations.${name}.config.networking.firewall;
+            public = fw.interfaces.enp1s0 or { };
+            ports = option: lib.unique (fw.${option} ++ (public.${option} or [ ]));
           in
           assert lib.assertMsg (
-            fw.allowedTCPPortRanges == [ ] && fw.allowedUDPPortRanges == [ ]
+            ports "allowedTCPPortRanges" == [ ] && ports "allowedUDPPortRanges" == [ ]
           ) "${name}: publicFirewall does not handle port ranges";
           {
-            tcp = fw.allowedTCPPorts;
-            udp = fw.allowedUDPPorts;
+            tcp = ports "allowedTCPPorts";
+            udp = ports "allowedUDPPorts";
           }
         ) (lib.filterAttrs (_: node: node.kind == "vps") fleet.nodes);
       };
@@ -519,6 +521,35 @@
                 else
                   throw "${authHost} is not pinned to ${authIp} in /etc/hosts of ${lib.concatStringsSep ", " wrong}"
               );
+            desktop-link-ssh =
+              let
+                link = import ./common/desktop-link.nix;
+                prefix = "iifname \"${link.interface}\" ip saddr ${fleet.nodes.minz-desktop.networks.mgmt.ip} tcp dport { ";
+                rules = lib.filter (lib.hasPrefix prefix) (
+                  lib.splitString "\n"
+                    fleetNixosConfigurations.${incusHostName}.config.networking.firewall.extraInputRules
+                );
+                accepts22 =
+                  rule:
+                  lib.hasSuffix " } accept" rule
+                  && lib.elem "22" (
+                    lib.splitString ", " (lib.removeSuffix " } accept" (lib.removePrefix prefix rule))
+                  );
+              in
+              pkgs.runCommand "desktop-link-ssh" { } (
+                if lib.any accepts22 rules then
+                  "touch $out"
+                else
+                  throw "${incusHostName}: ${link.interface} does not accept TCP 22 from minz-desktop"
+              );
+            admin-ssh-assertions =
+              assertionCheck "admin-ssh-assertions" nixosConfigurations.minz-vultr-nix-0 { }
+                {
+                  "admin-ssh.nix needs networking.firewall.backend".networking.nftables.enable = lib.mkForce false;
+                  "TCP 22 is in homelab.wireguard.fleetTCPPorts".homelab.wireguard.fleetTCPPorts = [ 22 ];
+                  "TCP 22 is in the global networking.firewall.allowedTCPPorts".networking.firewall.allowedTCPPorts =
+                    [ 22 ];
+                };
             wg-sources-assertions =
               assertionCheck "wg-sources-assertions" nixosConfigurations.minz-vultr-nix-0
                 { homelab.wireguard.fleetTCPPorts = [ 1 ]; }

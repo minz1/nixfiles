@@ -228,10 +228,7 @@ in
     '';
   };
   networking.firewall.trustedInterfaces = [ incusNetwork.interface ];
-  homelab.wireguard.fleetTCPPorts = [
-    22
-    incusApiPort
-  ];
+  homelab.wireguard.fleetTCPPorts = [ incusApiPort ];
   homelab.drift.expectedListeners = [
     { port = 111; }
     { port = routerSyslogPort; }
@@ -287,7 +284,6 @@ in
     };
   };
 
-  services.openssh.openFirewall = false;
   services.openssh.listenAddresses = [
     {
       addr = wgAddr;

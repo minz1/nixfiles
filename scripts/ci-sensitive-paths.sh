@@ -105,7 +105,7 @@ while IFS= read -r -d '' path; do
         common/ssh-keys.nix | .sops.yaml | flake.nix | flake.lock | AGENTS.md | CLAUDE.md | \
             common/wireguard.nix | scripts/deploy-* | modules/home/agents.nix | \
             modules/nixos/common.nix | modules/nixos/agent*.nix | modules/nixos/opkssh.nix | \
-            modules/nixos/auth-pin.nix | \
+            modules/nixos/admin-ssh.nix | modules/nixos/auth-pin.nix | \
             modules/nixos/internal-proxy.nix | modules/lib/hardening.nix | \
             tofu/infra/acls.tf | tofu/infra/vultr.tf | .forgejo/workflows/*)
             found+=("sensitive path")

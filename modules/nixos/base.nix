@@ -20,6 +20,7 @@ in
 {
   imports = [
     ./common.nix
+    ./admin-ssh.nix
     ./auth-pin.nix
     ./opkssh.nix
     ./observability-agent.nix

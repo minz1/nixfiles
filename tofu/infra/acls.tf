@@ -19,13 +19,13 @@ locals {
   ports               = { for k, v in var.fleet.services : k => tostring(v.port) }
   edge_public_ip      = split(":", local.all_nodes["minz-vultr-nix-1"].networks.edge.endpoint)[0]
 
-  # Shared ingress rules: SSH, ACME HTTP-01, node_exporter. Source empty = any.
   common_ingress = [
     {
       action           = "allow"
+      source           = local.admin_ips
       destination_port = "22"
       protocol         = "tcp"
-      description      = "SSH"
+      description      = "SSH from admin clients"
       state            = "enabled"
     },
     {

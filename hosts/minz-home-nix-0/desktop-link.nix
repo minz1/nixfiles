@@ -11,6 +11,7 @@ let
   desktopIp = topology.nodes.minz-desktop.networks.mgmt.ip;
   lanInterface = topology.networks.home_lan.interface;
   mark = toString link.mark;
+  desktopPorts = lib.unique ([ 22 ] ++ config.homelab.wireguard.fleetTCPPorts);
   keyFile = "/persist/var/lib/wireguard/${link.interface}.key";
 in
 {
@@ -51,9 +52,9 @@ in
   ];
 
   networking.firewall.interfaces.${lanInterface}.allowedUDPPorts = [ link.port ];
-  networking.firewall.extraInputRules = lib.mkIf (config.homelab.wireguard.fleetTCPPorts != [ ]) ''
+  networking.firewall.extraInputRules = ''
     iifname "${link.interface}" ip saddr ${desktopIp} tcp dport { ${
-      lib.concatMapStringsSep ", " toString config.homelab.wireguard.fleetTCPPorts
+      lib.concatMapStringsSep ", " toString desktopPorts
     } } accept
   '';
 
