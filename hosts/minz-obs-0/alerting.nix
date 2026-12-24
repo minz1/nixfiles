@@ -598,7 +598,7 @@ in
                   count_over_time(
                     {unit="sshd.service"}
                       |= "Accepted"
-                      !~ " from (10\\.8\\.0\\.|10\\.10\\.0\\.|10\\.99\\.0\\.5 |192\\.168\\.)"
+                      !~ " from (10\\.8\\.0\\.|10\\.10\\.0\\.|192\\.168\\.)"
                       !~ "Accepted publickey for git from "
                     [10m]
                   )
