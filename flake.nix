@@ -135,7 +135,6 @@
 
       deployableNodes = nixpkgs.lib.filterAttrs (_: n: n.incus.running or true) configurableNodes;
 
-      # Dependency-ordered deploy phases, derived from the routing topology
       topologyList = nixpkgs.lib.attrValues topology.nodes;
       mgmtHubName =
         (nixpkgs.lib.findFirst (n: n.networks.mgmt.role or "" == "server") null topologyList).name or null;
@@ -201,7 +200,6 @@
         labMarks = (import ./lab/identities.nix { inherit lib; }).banned;
       };
 
-      # nixpkgs' deploy-rs is in cache.nixos.org; the overlay's source build is not
       deployPkgs = import nixpkgs {
         inherit system;
         overlays = [
@@ -636,7 +634,7 @@
       deploy.nodes = builtins.mapAttrs (name: node: {
         hostname = deployHostname name node;
         inherit (node) sshUser;
-        timeout = 600; # rootless podman session init can be slow on first container pull
+        timeout = 600;
         profiles.system = {
           user = "root";
           path = deployPkgs.deploy-rs.lib.activate.nixos self.nixosConfigurations.${name};
