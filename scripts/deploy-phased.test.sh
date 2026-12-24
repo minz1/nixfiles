@@ -263,7 +263,7 @@ if STUB_SECRETS_RC=1 run minz-obs-0; then fail "case 29: plaintext secret not fa
 
 run minz-obs-0 || fail "case 30: exited non-zero"
 checks_line=$(grep '^nix-checks' "$log")
-for c in sops-policy sops-policy-test wg-sources-assertions internal-proxy-assertions fleet-output fleet-negative; do
+for c in sops-policy sops-policy-test wg-sources-assertions internal-proxy-assertions fleet-output fleet-negative minz-broker minz-broker-lint minz-broker-race; do
     [[ "$checks_line " == *" ${work}#checks.x86_64-linux.$c "* ]] || fail "case 30: $c not built"
 done
 [[ "$checks_line" == *"--option substituters https://cache.nixos.org/ "* ]] || fail "case 30: checks may be substituted from Attic"

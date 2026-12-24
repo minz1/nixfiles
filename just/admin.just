@@ -38,6 +38,10 @@ update:
 caddy-pins:
     nix run {{ flake }}#caddy-pins-check
 
+[doc("Scan pkgs/minz-broker for reachable Go vulnerabilities; fetches the vulnerability database, so it is not part of nix flake check.")]
+govulncheck:
+    nix run {{ flake }}#minz-broker-govulncheck
+
 # Build every host's system closure.
 build-all:
     nix build --no-link $(just deploy list | sed "s|.*|{{ flake }}#nixosConfigurations.&.config.system.build.toplevel|")

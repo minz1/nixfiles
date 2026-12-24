@@ -175,6 +175,13 @@ let
     media-api-remote = mkScript "media-api-remote" {
       runtimeInputs = [ p.fleet-cli ];
     };
+    minz-broker-govulncheck = mkScript "minz-broker-govulncheck" {
+      runtimeInputs = [
+        git
+        govulncheck
+        minz-broker.go
+      ];
+    };
     reboot-fleet = mkScript "reboot-fleet" {
       bashOptions = noErrexit;
       runtimeInputs = [

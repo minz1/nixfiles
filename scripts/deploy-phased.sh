@@ -17,6 +17,9 @@ required_checks=(
     internal-proxy-assertions
     fleet-output
     fleet-negative
+    minz-broker
+    minz-broker-lint
+    minz-broker-race
 )
 want=("$@")
 for w in "$@"; do
