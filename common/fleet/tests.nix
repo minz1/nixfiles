@@ -219,6 +219,12 @@ in
           topology.nodes.phone = {
             kind = "device";
             allowedServices = [ "svc" ];
+            allowedEndpoints = [
+              {
+                host = "desktop";
+                port = 3773;
+              }
+            ];
             networks.mgmt = {
               ip = "10.8.0.2";
               role = "client";
@@ -239,6 +245,10 @@ in
             {
               ip = "10.10.0.2";
               port = 443;
+            }
+            {
+              ip = "10.8.0.4";
+              port = 3773;
             }
           ];
         }
@@ -406,6 +416,42 @@ in
     {
       name = "allowedServices on a server";
       args = with' { topology.nodes.guest.allowedServices = [ "svc" ]; };
+    }
+    {
+      name = "allowedEndpoints names an unknown host";
+      args = with' {
+        topology.nodes.phone = {
+          kind = "device";
+          allowedEndpoints = [
+            {
+              host = "nope";
+              port = 3773;
+            }
+          ];
+        };
+      };
+    }
+    {
+      name = "allowedEndpoints on an admin-client";
+      args = with' {
+        topology.nodes.desktop.allowedEndpoints = [
+          {
+            host = "guest";
+            port = 3773;
+          }
+        ];
+      };
+    }
+    {
+      name = "allowedEndpoints on a server";
+      args = with' {
+        topology.nodes.guest.allowedEndpoints = [
+          {
+            host = "desktop";
+            port = 3773;
+          }
+        ];
+      };
     }
     {
       name = "no admin-client";

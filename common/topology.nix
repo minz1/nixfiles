@@ -90,6 +90,12 @@
         "services-caddy"
         "broker-ui"
       ];
+      allowedEndpoints = [
+        {
+          host = "minz-desktop";
+          port = 3773;
+        }
+      ];
       networks.mgmt = {
         ip = "10.8.0.8";
         role = "client";

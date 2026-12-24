@@ -193,6 +193,9 @@ let
     ++ map (n: "${n.name}: allowedServices is only for a device without role admin-client") (
       filter (n: n.allowedServices != [ ] && !isRestricted n) nodeList
     )
+    ++ map (n: "${n.name}: allowedEndpoints is only for a device without role admin-client") (
+      filter (n: n.allowedEndpoints != [ ] && !isRestricted n) nodeList
+    )
     # shortcut: every guest counts against the one incus host, upgrade if a second incus host is added
     ++ lib.optionals (incusHost != null && incusHost.memory != null) (
       let
@@ -260,10 +263,15 @@ in
     );
   restrictedDevices = map (n: {
     inherit (n.networks.mgmt) ip;
-    endpoints = map (s: {
-      ip = addressOf n.name services'.${s}.host;
-      inherit (services'.${s}) port;
-    }) n.allowedServices;
+    endpoints =
+      map (s: {
+        ip = addressOf n.name services'.${s}.host;
+        inherit (services'.${s}) port;
+      }) n.allowedServices
+      ++ map (e: {
+        ip = addressOf n.name e.host;
+        inherit (e) port;
+      }) n.allowedEndpoints;
   }) (filter (n: isRestricted n && n.networks ? mgmt) nodeList);
   tunnelEndpoints = lib.sort lib.lessThan (
     map (m: m.ip) (
