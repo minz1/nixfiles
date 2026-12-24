@@ -20,6 +20,7 @@ in
     internalHosts.broker = {
       fqdn = "broker.minz1.com";
       host = "minz-broker-0";
+      acmeAccount = "https://acme-v02.api.letsencrypt.org/acme/acct/4157311266";
       acmeDelegation = {
         zone = "acme-broker.minz1.com";
         nameservers = [
