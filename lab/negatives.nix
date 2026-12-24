@@ -127,6 +127,7 @@ let
         allowOps = lib.mkForce true;
         allowActivate = lib.mkForce true;
       };
+      homelab.brokerEvidence.enable = lib.mkForce true;
       homelab.closurePublisher = {
         enable = lib.mkForce true;
         upstreamCacheUrl = lib.mkForce "https://planted.example";
@@ -152,6 +153,7 @@ let
     "4" = [
       "homelab.brokerCa.enable is on"
       "homelab.brokerTarget.enable is on"
+      "homelab.brokerEvidence.enable is on"
       "there is a broker-evidence unit"
       "there is a broker-* user"
       "port 9444 is open or served"

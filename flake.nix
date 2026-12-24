@@ -654,6 +654,15 @@
             deniedHost = nixosConfigurations.minz-pki-0;
             host = nixosConfigurations.minz-obs-0;
           }
+          // import ./hosts/minz-pki-0/broker-checks.nix {
+            inherit
+              assertionCheck
+              lib
+              pkgs
+              topology
+              ;
+            host = nixosConfigurations.minz-pki-0;
+          }
         )
         // lab.checks;
 

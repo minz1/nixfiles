@@ -185,6 +185,7 @@ let
       "enable"
       "jwk"
     ];
+    brokerEvidence = [ "enable" ];
     brokerTarget = [
       "caPublicKey"
       "confirmDeadline"
@@ -252,6 +253,7 @@ let
     let
       c = host.config;
       ca = c.homelab.brokerCa or { };
+      evidence = c.homelab.brokerEvidence or { };
       target = c.homelab.brokerTarget or { };
       publisher = c.homelab.closurePublisher or { };
       before =
@@ -278,6 +280,7 @@ let
     ++ before 4 (
       when (ca.enable or false) "homelab.brokerCa.enable is on"
       ++ when (target.enable or false) "homelab.brokerTarget.enable is on"
+      ++ when (evidence.enable or false) "homelab.brokerEvidence.enable is on"
       ++ when (hasUnit "broker-evidence") "there is a broker-evidence unit"
       ++ when (hasUser "broker-") "there is a broker-* user"
       ++ when (name == pkiHost && usesPort c 9444) "port 9444 is open or served"
