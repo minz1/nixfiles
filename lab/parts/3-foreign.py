@@ -97,7 +97,7 @@ with subtest("foreign agent.crt is rejected at TLS handshake on obs node_exporte
         (3101, "/loki/api/v1/push", 403),
         (3443, "/api/health", 403),
     ]
-    tls_markers = ("unknown ca", "bad certificate", "certificate unknown", "handshake", "ssl", "tls")
+    tls_markers = ("unknown ca", "bad certificate", "certificate unknown", "tlsv1 alert", "tls alert")
 
     for source in (DESKTOP, EDGE_TUNNEL):
         for port, path, expected_status in targets:
@@ -113,7 +113,7 @@ with subtest("foreign agent.crt is rejected at TLS handshake on obs node_exporte
             after_passed = passed_count(minz_obs_0, source, port)
             print(f"foreign {source} -> {url}: exit={code} status={status} passed={before_passed}->{after_passed}")
             assert after_passed > before_passed, f"{source} -> obs:{port} did not pass firewall"
-            assert code != 0 and status == 0, f"{source} -> {url} accepted foreign agent.crt: {code} {status}"
+            assert code in (35, 56) and status == 0, f"{source} -> {url} accepted foreign agent.crt: {code} {status} {err}"
             assert any(marker in err.lower() for marker in tls_markers), err
 
     code, status, err = probe_tls(
@@ -124,6 +124,7 @@ with subtest("foreign agent.crt is rejected at TLS handshake on obs node_exporte
     )
     assert code == 0 and status == 200, (code, status, err)
 
+    before = journal_end(minz_broker_0, "broker.service")
     code, status, err = probe_tls(
         "https://minz-broker-0.internal:8443/healthz",
         DESKTOP,
@@ -131,8 +132,9 @@ with subtest("foreign agent.crt is rejected at TLS handshake on obs node_exporte
         "/run/pki-client.key",
     )
     print(f"reverse foreign pki-client -> broker:8443: exit={code} status={status}")
-    assert code != 0 and status == 0, (code, status, err)
+    assert code in (35, 56) and status == 0, (code, status, err)
     assert any(marker in err.lower() for marker in tls_markers), err
+    assert wait_event(minz_broker_0, "api_auth_failed", before)["rule"] == "tls"
 
 with subtest("real agent-host egress rules permit broker:8443 and block other private and loopback ports"):
     before_lo, before_priv = agent_egress_rejects()

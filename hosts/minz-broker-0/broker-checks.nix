@@ -138,7 +138,18 @@ let
     plain {
       pkiCertificates = c.security.pki.certificates;
       etc = etcTexts;
-      caddy = lib.optionalAttrs (c.services.caddy.enable or false) c.services.caddy.settings;
+      caddy = lib.optionalAttrs (c.services.caddy.enable or false) {
+        inherit (c.services.caddy)
+          settings
+          extraConfig
+          globalConfig
+          configFile
+          virtualHosts
+          ;
+      };
+      loki = lib.optionalAttrs (c.services.loki.enable or false) c.services.loki.configuration;
+      nodeExporter = lib.optionals (c.services.prometheus.exporters.node.enable or false
+      ) c.services.prometheus.exporters.node.extraFlags;
       nginx = lib.optionalAttrs (c.services.nginx.enable or false) {
         inherit (c.services.nginx)
           appendHttpConfig
@@ -250,6 +261,7 @@ in
             cert_marks() {
               local file=$1 fp
               fp=$(openssl x509 -in "$file" -noout -fingerprint -sha256 | sed 's/^[^=]*=//')
+              printf '%s\n' "$file"
               printf '%s\n' "$fp"
               printf '%s\n' "''${fp//:/}" | tr '[:upper:]' '[:lower:]'
               openssl x509 -in "$file" -outform PEM | grep -v '^-----' | awk 'length($0) >= 32'
@@ -325,6 +337,13 @@ in
                 fail "self-test: synthetic agent CA planted in $place went unnoticed"
               fi
             done
+
+            rm -rf planted
+            mkdir -p planted/hosts planted/files
+            printf '{"caddy":{"extraConfig":"tls_trust_pool file synth/good.crt"}}\n' > planted/hosts/minz-obs-0.json
+            if scan_tree planted synth/good.crt; then
+              fail "self-test: synthetic agent CA path reference went unnoticed"
+            fi
 
             touch "$out"
           ''
