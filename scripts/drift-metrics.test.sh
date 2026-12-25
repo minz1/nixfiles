@@ -236,4 +236,43 @@ KEY_OWNER=$((KEY_OWNER + 1)) run
 has "$(label "$admin" 0)"
 has "$(label "$work/etc/keys" 0)"
 
+ca="$work/etc/ssh/broker_ca/user_ca.pub"
+principals="$work/etc/ssh/broker_principals/broker-ops"
+echo broker-ca > "$work/src/user_ca.pub"
+echo broker-ops-h > "$work/src/broker-ops"
+printf '%s\t%s\n' "$ca" "$work/src/user_ca.pub" "$principals" "$work/src/broker-ops" > "$work/key-files"
+export KEY_DIRS="$work/etc/ssh/broker_ca $work/etc/ssh/broker_principals"
+reset_broker() {
+    mv "$work/etc" "$(mktemp -d "$work/old.XXXXXX")/"
+    mkdir -p "${ca%/*}" "${principals%/*}"
+    chmod 0755 "$work/etc" "$work/etc/ssh" "${ca%/*}" "${principals%/*}"
+    install -m 0444 "$work/src/user_ca.pub" "$ca"
+    install -m 0444 "$work/src/broker-ops" "$principals"
+}
+
+reset_broker
+run
+for path in "$ca" "$principals" $KEY_DIRS; do
+    has "$(label "$path" 1)"
+done
+
+reset_broker
+chmod u+w "$ca"
+echo other-ca >> "$ca"
+only_bad "$ca"
+
+reset_broker
+echo minz1 > "${principals%/*}/minz1"
+only_bad "${principals%/*}/minz1"
+
+reset_broker
+echo second-ca > "${ca%/*}/second.pub"
+only_bad "${ca%/*}/second.pub"
+
+reset_broker
+rm -rf "${ca%/*}"
+run
+has "$(label "${ca%/*}" 0)"
+has "$(label "$ca" 0)"
+
 echo "drift-metrics.test.sh: all cases passed"
