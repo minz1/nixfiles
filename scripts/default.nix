@@ -159,8 +159,12 @@ let
     deploy-retry = mkScript "deploy-retry" {
       runtimeInputs = [
         coreutils
-        deploy-rs
+        (deploy-rs.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [ ./deploy-rs-sudo-override.patch ];
+        }))
         git
+        gnugrep
+        jq
         p.fleet-cli
       ];
     };
@@ -274,6 +278,7 @@ in
           bash decypharr-custom-repair.test.sh
           bash decypharr-metrics.test.sh
           bash deploy-phased.test.sh
+          bash deploy-retry.test.sh
           bash drift-metrics.test.sh
           bash fleet-health.test.sh
           bash forgejo-advisory-check.test.sh
@@ -441,7 +446,7 @@ in
 
     shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
       cd ${./.}
-      shellcheck -x -P . ./*.test.sh arr-indexer-rss-off.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh commit-msg-check.sh decypharr-custom-repair.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh
+      shellcheck -x -P . ./*.test.sh arr-indexer-rss-off.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh commit-msg-check.sh decypharr-custom-repair.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh deploy-retry.sh
       cd router
       shellcheck -s sh adguard-querylog
       shellcheck -x ./*.sh
