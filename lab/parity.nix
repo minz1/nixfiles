@@ -1,4 +1,4 @@
-{ lib }:
+{ configOf, lib }:
 let
   plain = v: builtins.fromJSON (builtins.unsafeDiscardStringContext (builtins.toJSON v));
 
@@ -17,6 +17,20 @@ let
 
   probe =
     c:
+    let
+      configPath = configOf { config = c; };
+      settled =
+        name: serviceConfig:
+        if name != "broker" || configPath == null then
+          serviceConfig
+        else
+          serviceConfig
+          // {
+            ExecStart = map (builtins.replaceStrings [ configPath ] [ "broker-config.json" ]) (
+              lib.toList serviceConfig.ExecStart
+            );
+          };
+    in
     plain {
       firewall = {
         inherit (c.networking.firewall)
@@ -84,7 +98,7 @@ let
         }) c.systemd.sockets;
         services = lib.mapAttrs (_: s: s.enable) c.systemd.services;
         timers = lib.mapAttrs (_: t: t.enable) c.systemd.timers;
-        serviceConfig = lib.mapAttrs (_: s: s.serviceConfig) (
+        serviceConfig = lib.mapAttrs (name: s: settled name s.serviceConfig) (
           lib.filterAttrs (name: _: followed name) c.systemd.services
         );
         networks = lib.mapAttrs (_: n: {
@@ -136,6 +150,13 @@ let
 
   show = d: "${lib.concatStringsSep "." d.path} (${d.side})";
   same = a: d: a.path == d.path && a.side == d.side;
+
+  paths = c: {
+    production = configOf { config = c.production; };
+    lab = configOf { config = c.lab; };
+  };
+  readable = c: !lib.elem null (lib.attrValues (paths c));
+  ofConfig = a: lib.head a.path == "brokerConfig";
 in
 {
   inherit probe;
@@ -146,12 +167,23 @@ in
       production,
       lab,
       allowed,
-    }:
+    }@compared:
     let
+      settled = if readable compared then lib.filter (a: !ofConfig a) allowed else allowed;
       found = diff [ ] (probe production) (probe lab);
-      unexpected = lib.filter (d: !lib.any (a: same a d) allowed) found;
-      stale = lib.filter (a: !lib.any (same a) found) allowed;
+      unexpected = lib.filter (d: !lib.any (a: same a d) settled) found;
+      stale = lib.filter (a: !lib.any (same a) found) settled;
     in
     map (d: "${name}: ${show d} differs: ${d.text}") unexpected
     ++ map (a: "${name}: ${show a} is on the list of allowed differences but doesn't differ") stale;
+
+  configs =
+    compared:
+    lib.optional (readable compared) (
+      paths compared
+      // {
+        inherit (compared) name;
+        allowed = map (a: { inherit (a) path side; }) (lib.filter ofConfig compared.allowed);
+      }
+    );
 }

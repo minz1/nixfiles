@@ -6,6 +6,13 @@ let
   on = network: address: "${address}/${toString (prefix network)}";
 in
 rec {
+  hosts = {
+    attic = ip "minz-attic-0" "incus_bridge";
+    broker = ip "minz-broker-0" "incus_bridge";
+    obs = ip "minz-obs-0" "incus_bridge";
+    pki = ip "minz-pki-0" "incus_bridge";
+  };
+
   vlans = {
     incus_bridge = 1;
     mgmt = 2;
@@ -57,6 +64,14 @@ rec {
         "${edgePublic}/32"
       ];
     };
+    direct.incus_bridge = [
+      (on "incus_bridge" addresses.gateway)
+    ]
+    ++ map (address: "${address}/32") [
+      addresses.desktop
+      addresses.laptop
+      addresses.phone
+    ];
     services.incus_bridge = map (on "incus_bridge") [
       addresses.identity
       addresses.services

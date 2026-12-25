@@ -1,6 +1,5 @@
 final: prev: {
   adguard-exporter = final.callPackage ./adguard-exporter.nix { };
-  minz-broker = final.callPackage ./minz-broker { };
   unifi-os-server = final.callPackage ./unifi-os-server.nix { };
   forgejo =
     if prev.lib.versionAtLeast prev.forgejo.version "17.0.5" then

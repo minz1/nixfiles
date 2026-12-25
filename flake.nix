@@ -38,6 +38,14 @@
       url = "github:minz1/media-fixer";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    minz-broker = {
+      url = "git+ssh://git@git.minz1.com/minz1/minz-broker.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    minz-broker-labctl = {
+      url = "git+ssh://git@git.minz1.com/minz1/minz-broker-labctl.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     whitelist-sync = {
       url = "github:minz1/minecraft-whitelist-sync";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -79,6 +87,8 @@
       quadlet-nix,
       decypharr,
       mendarr,
+      minz-broker,
+      minz-broker-labctl,
       whitelist-sync,
       robloxassetpreviewer,
       nix-topology,
@@ -120,8 +130,19 @@
       };
       inherit (fleet) isGuest;
 
+      brokerPrograms = {
+        inherit (minz-broker.packages.${system})
+          broker-evidence
+          broker-target-tools
+          closure-publisher
+          deploy-txn
+          minz-broker
+          ;
+      };
+
       overlays = [
         overlay
+        (_: _: brokerPrograms)
         nix-topology.overlays.default
       ];
 
@@ -135,7 +156,6 @@
 
       deployableNodes = nixpkgs.lib.filterAttrs (_: n: n.incus.running or true) configurableNodes;
 
-      # Dependency-ordered deploy phases, derived from the routing topology
       topologyList = nixpkgs.lib.attrValues topology.nodes;
       mgmtHubName =
         (nixpkgs.lib.findFirst (n: n.networks.mgmt.role or "" == "server") null topologyList).name or null;
@@ -201,7 +221,6 @@
         labMarks = (import ./lab/identities.nix { inherit lib; }).banned;
       };
 
-      # nixpkgs' deploy-rs is in cache.nixos.org; the overlay's source build is not
       deployPkgs = import nixpkgs {
         inherit system;
         overlays = [
@@ -315,6 +334,7 @@
           nix-topology.nixosModules.default
           ./modules/nixos/base.nix
         ]
+        ++ lib.optional (!lib.elem "control-plane" (node.roles or [ ])) ./modules/nixos/broker-target.nix
         ++ vmModule
         ++ containerModule
         ++ baremetalModule
@@ -366,6 +386,7 @@
           pkgs
           topology
           ;
+        inherit (minz-broker-labctl.packages.${system}) labctl;
         inherit (scripts.packages) broker-lab;
         source = self;
       };
@@ -427,7 +448,14 @@
                       }).config.assertions
                   );
                 hits = msg: m: lib.any (lib.hasInfix msg) (failing m);
-                missed = lib.attrNames (lib.filterAttrs (msg: m: !hits msg m) fixtures);
+                missed = lib.concatLists (
+                  lib.mapAttrsToList (
+                    msg: cases:
+                    lib.concatLists (
+                      lib.imap1 (i: m: lib.optional (!hits msg m) "${msg} (case ${toString i})") (lib.toList cases)
+                    )
+                  ) fixtures
+                );
                 spurious = lib.attrNames (
                   lib.filterAttrs (msg: _: lib.any (lib.hasInfix msg) (failing { })) fixtures
                 );
@@ -439,10 +467,10 @@
                   throw "${name}: did not fire: ${lib.concatStringsSep ", " missed}; fired on the base: ${lib.concatStringsSep ", " spurious}"
               );
           in
-          {
-            minz-broker = pkgs.minz-broker;
-            minz-broker-lint = pkgs.minz-broker.tests.lint;
-            minz-broker-race = pkgs.minz-broker.tests.race;
+          brokerPrograms
+          // {
+            minz-broker-lint = minz-broker.checks.${system}.lint;
+            minz-broker-race = minz-broker.checks.${system}.race;
             broker-ceiling =
               pkgs.runCommand "broker-ceiling"
                 {
@@ -628,6 +656,20 @@
                   "plain per-interface firewall ports".networking.firewall.interfaces.wg0.allowedTCPPorts = [ 22 ];
                 };
           }
+          // import ./modules/nixos/broker-target-checks.nix {
+            inherit assertionCheck lib pkgs;
+            deniedHost = nixosConfigurations.minz-pki-0;
+            host = nixosConfigurations.minz-obs-0;
+          }
+          // import ./hosts/minz-pki-0/broker-checks.nix {
+            inherit
+              assertionCheck
+              lib
+              pkgs
+              topology
+              ;
+            host = nixosConfigurations.minz-pki-0;
+          }
         )
         // lab.checks;
 
@@ -636,7 +678,7 @@
       deploy.nodes = builtins.mapAttrs (name: node: {
         hostname = deployHostname name node;
         inherit (node) sshUser;
-        timeout = 600; # rootless podman session init can be slow on first container pull
+        timeout = 600;
         profiles.system = {
           user = "root";
           path = deployPkgs.deploy-rs.lib.activate.nixos self.nixosConfigurations.${name};
@@ -674,22 +716,25 @@
 
       formatter.${system} = (treefmt-nix.lib.evalModule pkgs ./treefmt.nix).config.build.wrapper;
 
-      packages.${system} = scripts.packages // {
-        inherit (pkgs) adguard-exporter minz-broker;
-        kexec-installer =
-          nixos-anywhere.inputs.nixos-images.packages.${system}.kexec-installer-nixos-unstable-noninteractive;
-        deploy-rs = deployPkgs.deploy-rs.deploy-rs;
-        nixos-anywhere = nixos-anywhere.packages.${system}.nixos-anywhere;
-        incus-bootstrap-image = pkgs.runCommand "nixos-bootstrap-incus" { } ''
-          mkdir -p $out
-          ln -s ${bootstrapImage.config.system.build.repartImage}/${bootstrapImage.config.image.baseName}.qcow2 $out/nixos.qcow2
-          ln -s ${bootstrapImage.config.system.build.metadata}/tarball/*.tar.xz $out/metadata.tar.xz
-        '';
-        incus-bootstrap-container-image = pkgs.runCommand "nixos-bootstrap-incus-container" { } ''
-          mkdir -p $out
-          ln -s ${bootstrapContainerImage.config.system.build.tarball}/tarball/*.tar.xz $out/rootfs.tar.xz
-          ln -s ${bootstrapContainerImage.config.system.build.metadata}/tarball/*.tar.xz $out/metadata.tar.xz
-        '';
-      };
+      packages.${system} =
+        scripts.packages
+        // brokerPrograms
+        // {
+          inherit (pkgs) adguard-exporter;
+          kexec-installer =
+            nixos-anywhere.inputs.nixos-images.packages.${system}.kexec-installer-nixos-unstable-noninteractive;
+          deploy-rs = deployPkgs.deploy-rs.deploy-rs;
+          nixos-anywhere = nixos-anywhere.packages.${system}.nixos-anywhere;
+          incus-bootstrap-image = pkgs.runCommand "nixos-bootstrap-incus" { } ''
+            mkdir -p $out
+            ln -s ${bootstrapImage.config.system.build.repartImage}/${bootstrapImage.config.image.baseName}.qcow2 $out/nixos.qcow2
+            ln -s ${bootstrapImage.config.system.build.metadata}/tarball/*.tar.xz $out/metadata.tar.xz
+          '';
+          incus-bootstrap-container-image = pkgs.runCommand "nixos-bootstrap-incus-container" { } ''
+            mkdir -p $out
+            ln -s ${bootstrapContainerImage.config.system.build.tarball}/tarball/*.tar.xz $out/rootfs.tar.xz
+            ln -s ${bootstrapContainerImage.config.system.build.metadata}/tarball/*.tar.xz $out/metadata.tar.xz
+          '';
+        };
     };
 }

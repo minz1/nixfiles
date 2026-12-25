@@ -35,8 +35,12 @@ let
       ++ given (map (k: k.publicKeyFile) (lib.attrValues c.programs.ssh.knownHosts))
       ++ given [ (c.homelab.brokerTarget.caPublicKey or null) ]
       ++ lib.optional (trusted != null && trusted != "none") (behind "${trusted}")
+      ++ lib.optional (c.homelab.brokerTarget.enable or false) (behind brokerCa)
     )
     ++ lib.attrValues (lib.filterAttrs holdsKeys sources);
+
+  sshAuthorities = import ../modules/lib/ssh-authorities.nix { inherit lib; };
+  brokerCa = "/etc/ssh/broker_ca/user_ca.pub";
 
   inStore =
     path:
@@ -69,19 +73,44 @@ in
   hiddenTrust =
     hosts:
     let
-      keyword = "TrustedUserCAKeys";
-      named = text: lib.hasInfix (lib.toLower keyword) (lib.toLower text);
+      brokerBlock = ''
+        Match User broker-deploy,broker-ops
+          TrustedUserCAKeys ${brokerCa}
+          AuthorizedPrincipalsFile /etc/ssh/broker_principals/%u
+          AuthorizedPrincipalsCommand none
+          AuthorizedKeysFile none
+          AuthorizedKeysCommand none
+          AuthenticationMethods publickey
+          KbdInteractiveAuthentication no
+          PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com
+          AcceptEnv none
+          DisableForwarding yes
+          PermitTTY no
+          PermitUserRC no
+          MaxSessions 1
+        Match all
+      '';
     in
     lib.concatLists (
       lib.mapAttrsToList (
         name: host:
         let
           inherit (host.config.services.openssh) extraConfig settings;
+          targeted = host.config.homelab.brokerTarget.enable or false;
+          around = lib.splitString "\n${brokerBlock}" "\n${extraConfig}\n";
+          others = if targeted && lib.length around == 2 then lib.concatLines around else extraConfig;
         in
-        lib.optional (named extraConfig) "${name}: services.openssh.extraConfig names ${keyword}, only services.openssh.settings.${keyword} may"
-        ++ map (k: "${name}: services.openssh.settings.${k} must be spelled ${keyword}") (
-          lib.filter (k: named k && k != keyword) (lib.attrNames settings)
+        map (k: "${name}: services.openssh.extraConfig names ${k}, only the broker's Match block may") (
+          sshAuthorities.named others
         )
+        ++ lib.optional (sshAuthorities.heredocUnsafe extraConfig) "${name}: services.openssh.extraConfig contains shell heredoc syntax"
+        ++ lib.optional (
+          targeted && sshAuthorities.hasMatch others
+        ) "${name}: services.openssh.extraConfig has a Match block outside the broker's Match block"
+        ++ map (
+          k:
+          "${name}: services.openssh.settings holds ${builtins.toJSON k}, which could give sshd another authority"
+        ) (sshAuthorities.inSettings settings)
       ) hosts
     );
 

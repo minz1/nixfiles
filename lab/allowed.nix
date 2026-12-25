@@ -47,6 +47,25 @@ let
     ];
 
   perHost = {
+    minz-broker-0 = [
+      (entry "both" "the lab signs in with its own passkeys" [
+        "brokerConfig"
+        "passkeys"
+      ])
+      (entry "both" "the lab signs its own web certificate" [
+        "brokerConfig"
+        "ui_tls"
+        "roots_file"
+      ])
+      (entry "lab" "a test can't wait five minutes" [
+        "brokerConfig"
+        "heartbeat_seconds"
+      ])
+    ]
+    ++ map (entry "both" "there is no public CA to ask") [
+      (service "acme-order-renew-broker.minz1.com")
+      (timer "acme-renew-broker.minz1.com")
+    ];
     minz-obs-0 = [
       (entry "production" "the test driver has no swap" (service "mkswap-persist-swapfile"))
       (entry "both" "production doesn't declare its data source plugins yet" [

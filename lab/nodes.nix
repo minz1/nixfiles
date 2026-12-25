@@ -1,7 +1,10 @@
 {
-  lib,
+  brokerConfig,
+  dummySecret,
   labctl,
   labTopology,
+  lib,
+  pkgs,
 }:
 let
   inherit (labTopology)
@@ -12,6 +15,15 @@ let
     vlans
     ;
   edgeTable = 100;
+  password = pkgs.writeText "lab-password" dummySecret;
+  server = command: {
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig.ExecStart = command;
+    serviceConfig.Restart = "on-failure";
+    startLimitIntervalSec = 0;
+  };
 
   base = roles: {
     networking = {
@@ -109,5 +121,42 @@ in
   stub = {
     imports = [ (base [ attachments.services ]) ];
     systemd.network.networks."10-incus_bridge".routes = [ { Gateway = addresses.gateway; } ];
+  };
+
+  direct = {
+    imports = [ (base [ attachments.direct ]) ];
+    boot.kernel.sysctl."net.ipv4.conf.all.rp_filter" = 2;
+    systemd.network.networks."10-incus_bridge".routes = [
+      {
+        Destination = "${addresses.broker}/32";
+        PreferredSource = addresses.phone;
+        Scope = "link";
+      }
+    ];
+  };
+
+  standIns = {
+    systemd.services.idp = server (
+      pkgs.writeShellScript "lab-idp" ''
+        subject=$(${lib.getExe pkgs.jq} -er .oidc.subject ${brokerConfig})
+        exec ${lib.getExe labctl} idp --client-secret-file ${password} --subject "$subject"
+      ''
+    );
+    systemd.services.ntfy = server "${lib.getExe labctl} ntfy --password-file ${password}";
+  };
+
+  listening = streams: {
+    systemd.sockets.lab-open = {
+      wantedBy = [ "sockets.target" ];
+      listenStreams = streams;
+      socketConfig = {
+        Accept = true;
+        FreeBind = true;
+      };
+    };
+    systemd.services."lab-open@".serviceConfig = {
+      ExecStart = "-${pkgs.coreutils}/bin/echo open";
+      StandardOutput = "socket";
+    };
   };
 }

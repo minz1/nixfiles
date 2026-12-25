@@ -54,6 +54,32 @@ let
     users.users.root.openssh.authorizedKeys.keyFiles = [ plantedFiles.user ];
     systemd.services.caddy.serviceConfig.PlantedSetting = true;
   };
+  brokerHost = nixosConfigurations.${failClosed.brokerHost};
+  brokerCompared =
+    exec:
+    let
+      real = brokerHost.config.systemd.services.broker.serviceConfig.ExecStart;
+    in
+    {
+      name = failClosed.brokerHost;
+      production = brokerHost.config;
+      lab =
+        (with' failClosed.brokerHost {
+          systemd.services.broker.serviceConfig.ExecStart = lib.mkForce (exec real);
+        }).config;
+      allowed = [ configEntry ];
+    };
+  configEntry = {
+    path = [
+      "brokerConfig"
+      "passkeys"
+    ];
+    side = "both";
+  };
+  otherConfig = brokerCompared (
+    builtins.replaceStrings [ (failClosed.configOf brokerHost) ] [ "${brokerJson}" ]
+  );
+  configPaths = map (c: { inherit (c) lab production; }) (parity.configs otherConfig);
   stale = compare [
     {
       path = [ "timesyncd" ];
@@ -101,6 +127,7 @@ let
         allowOps = lib.mkForce true;
         allowActivate = lib.mkForce true;
       };
+      homelab.brokerEvidence.enable = lib.mkForce true;
       homelab.closurePublisher = {
         enable = lib.mkForce true;
         upstreamCacheUrl = lib.mkForce "https://planted.example";
@@ -126,6 +153,7 @@ let
     "4" = [
       "homelab.brokerCa.enable is on"
       "homelab.brokerTarget.enable is on"
+      "homelab.brokerEvidence.enable is on"
       "there is a broker-evidence unit"
       "there is a broker-* user"
       "port 9444 is open or served"
@@ -289,6 +317,15 @@ let
       ]
       [
         "\n"
+        "/bin/minz-broker --config ${brokerJson}"
+      ]
+      [
+        "/bin/old \\"
+        ""
+        "/bin/minz-broker --config ${brokerJson}"
+      ]
+      [
+        "\\"
         "/bin/minz-broker --config ${brokerJson}"
       ]
       [ ]
@@ -481,8 +518,138 @@ let
     "the key file /run/planted.pub isn't in the Nix store"
     "the key file /run/planted-ca.pub isn't in the Nix store"
     "services.openssh.extraConfig names TrustedUserCAKeys"
-    "services.openssh.settings.trustedUserCaKeys must be spelled TrustedUserCAKeys"
+    "services.openssh.settings holds \"TrustedUserCAKeys\""
+    "services.openssh.settings holds \"trustedUserCaKeys\""
   ];
+
+  targetHost = with' baseHost {
+    homelab.brokerTarget = {
+      enable = true;
+      caPublicKey = plantedFiles.authority;
+    };
+  };
+  targetText = targetHost.config.services.openssh.extraConfig;
+  brokerCa = "/etc/ssh/broker_ca/user_ca.pub";
+  targetTrust =
+    enable: extraConfig:
+    authorities.hiddenTrust {
+      planted.config = {
+        homelab.brokerTarget = { inherit enable; };
+        services.openssh = {
+          inherit extraConfig;
+          settings = { };
+        };
+      };
+    };
+  settingsTrust =
+    settings:
+    authorities.hiddenTrust {
+      planted.config.services.openssh = {
+        inherit settings;
+        extraConfig = "";
+      };
+    };
+  settingsCases =
+    spurious "harmless sshd settings" (settingsTrust {
+      AcceptEnv = [ "LANG" ];
+      AuthorizedPrincipalsCommand = "none";
+      AuthorizedPrincipalsFile = "none";
+      Banner = null;
+      PermitRootLogin = "no";
+      TrustedUserCAKeys = null;
+      UsePAM = true;
+    })
+    ++
+      lib.concatMap
+        (
+          settings:
+          missing "sshd settings ${builtins.toJSON settings}" (settingsTrust settings) [
+            "services.openssh.settings holds "
+          ]
+        )
+        [
+          { Banner = "/etc/issue\nTrustedUserCAKeys ${brokerCa}"; }
+          { Banner = "/etc/issue\nAuthorizedPrincipalsCommand /bin/echo broker-ops"; }
+          { Banner = "/etc/issue\nMaxSessions 9"; }
+          { Banner = "/etc/issue\r"; }
+          { AcceptEnv = [ "LANG\nAuthorizedPrincipalsFile /etc/ssh/broker_principals/%u" ]; }
+          { "TrustedUserCAKeys=${brokerCa}\n#x" = "y"; }
+          { "TrustedUserCAKeys=${brokerCa} #" = "y"; }
+          { "LogVerbose\nX11UseLocalhost" = "yes"; }
+          { AuthorizedPrincipalsFile = "/etc/ssh/broker_principals/%u"; }
+          { AuthorizedPrincipalsCommand = "/bin/echo broker-ops"; }
+          { authorizedprincipalscommand = "/bin/echo broker-ops"; }
+          { AuthorizedPrincipalsCommandUser = "nobody"; }
+          { Match = "all"; }
+          { Nested."a\nb" = "c"; }
+          { Include = "/etc/ssh/more.conf"; }
+        ];
+  changed = from: to: builtins.replaceStrings [ from ] [ to ] targetText;
+  targetCases =
+    spurious "the broker's target" (
+      authorities.hiddenTrust { ${baseHost} = targetHost; }
+      ++ authorities.unreadable { ${baseHost} = targetHost; }
+    )
+    ++
+      lib.concatMap
+        ({ kind, said }: missing kind said [ "services.openssh.extraConfig names TrustedUserCAKeys" ])
+        (
+          lib.mapAttrsToList (kind: said: { inherit kind said; }) {
+            "Match block of a disabled target" = targetTrust false targetText;
+            "Match block for more users" = targetTrust true (changed "broker-ops\n" "broker-ops,minz1\n");
+            "Match block without AuthorizedPrincipalsCommand none" = targetTrust true (
+              changed "AuthorizedPrincipalsCommand none\n" ""
+            );
+            "Match block without an end" = targetTrust true (changed "Match all" "");
+            "commented Match line" = targetTrust true (changed "Match User" "# Match User");
+            "commented Match line alone" =
+              targetTrust true "# Match User broker-deploy,broker-ops\n  TrustedUserCAKeys ${brokerCa}\n";
+            "commented copy of the Match block" = targetTrust true (
+              targetText + changed "Match User" "# Match User"
+            );
+            "second Match block" = targetTrust true (targetText + targetText);
+            "second Match block further down" = targetTrust true "${targetText}\n${targetText}";
+            "trust for every user" = targetTrust true "TrustedUserCAKeys ${brokerCa}\n${targetText}";
+          }
+        )
+    ++
+      lib.concatMap
+        (
+          { kind, said }:
+          missing kind said [ "services.openssh.extraConfig names AuthorizedPrincipalsCommand" ]
+        )
+        (
+          lib.mapAttrsToList (kind: said: { inherit kind said; }) {
+            "AuthorizedPrincipalsCommand on disabled target" =
+              targetTrust false "AuthorizedPrincipalsCommand /bin/echo broker-ops";
+            "AuthorizedPrincipalsCommand outside Match block" =
+              targetTrust true "AuthorizedPrincipalsCommand /bin/echo broker-ops\n${targetText}";
+          }
+        )
+    ++
+      lib.concatMap
+        (
+          { kind, said }:
+          missing kind said [ "services.openssh.extraConfig contains shell heredoc syntax" ]
+        )
+        (
+          lib.mapAttrsToList (kind: said: { inherit kind said; }) {
+            "heredoc parameter expansion" = targetTrust false "TrustedUserCAKey\${x}s ${brokerCa}";
+            "heredoc line continuation" = targetTrust false "TrustedUserCAKey\\\ns ${brokerCa}";
+            "heredoc backtick expansion" = targetTrust false "TrustedUserCAKey`true`s ${brokerCa}";
+            "heredoc standalone EOL" = targetTrust false "EOL\necho TrustedUserCAKeys ${brokerCa}\ncat <<EOL";
+            "heredoc expansion on enabled target" =
+              targetTrust true "TrustedUserCAKey\${x}s ${brokerCa}\n${targetText}";
+          }
+        )
+    ++ missing "earlier Match block" (targetTrust true "Match all\n  PermitTTY yes\n${targetText}") [
+      "services.openssh.extraConfig has a Match block outside the broker's Match block"
+    ]
+    ++ missing "unmanaged CA file" (authorities.unreadable {
+      ${baseHost} = targetHost.extendModules {
+        modules = [ { environment.etc."ssh/broker_ca/user_ca.pub".enable = lib.mkForce false; } ];
+      };
+    }) [ "the key file ${brokerCa} isn't in the Nix store" ];
 
   trusting = path: {
     planted.config = {
@@ -585,6 +752,25 @@ in
         "systemd.serviceConfig.caddy.PlantedSetting"
       ]
     )
+    ++ spurious "another broker configuration" (parity.compare otherConfig)
+    ++ lib.optional (
+      configPaths != [
+        {
+          lab = brokerJson;
+          production = failClosed.configOf brokerHost;
+        }
+      ]
+    ) "the two broker configurations aren't handed to the build"
+    ++ missing "broker program" (parity.compare (brokerCompared (exec: "/planted${exec}"))) [
+      "systemd.serviceConfig.broker.ExecStart (both) differs"
+    ]
+    ++ missing "unreadable command" (parity.compare (brokerCompared (_: "/planted/minz-broker"))) [
+      "brokerConfig.passkeys (both) is on the list of allowed differences"
+      "systemd.serviceConfig.broker.ExecStart (both) differs"
+    ]
+    ++ missing "entry without a configuration" (compare [ configEntry ] { }) [
+      "brokerConfig.passkeys (both) is on the list of allowed differences"
+    ]
     ++ missing "stale entry" stale [ "timesyncd (both) is on the list of allowed differences" ];
 
   failClosed =
@@ -636,6 +822,8 @@ in
     )
     ++ missing "key file" (isolation.violations { ${baseHost} = runtimeFile; }) runtimeMessages
     ++ trustCases
+    ++ targetCases
+    ++ settingsCases
     ++
       missing "identity"
         [ labMaterial ]

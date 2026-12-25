@@ -1,4 +1,7 @@
 {
+  brokerHost,
+  configOf,
+  dummySecret,
   fixtures,
   identities,
   labTopology,
@@ -29,14 +32,52 @@ let
         inherit (identities) age;
       }
       ''
-        jq -n --argjson keys "$keys" \
-          '$keys | map({ key: ., value: "lab-dummy-0123456789abcdef0123456789" }) | from_entries' > plain.json
+        jq -n --argjson keys "$keys" --arg dummy '${dummySecret}' \
+          '$keys | map({ key: ., value: $dummy }) | from_entries' > plain.json
         while IFS=$'\t' read -r key file; do
           jq --arg key "$key" --rawfile value "$file" '.[$key] = $value' plain.json > next.json
           mv next.json plain.json
         done < <(jq -nr --argjson files "$files" '$files | to_entries[] | [ .key, .value ] | @tsv')
         sops encrypt --age "$age" --input-type json --output-type yaml plain.json > $out
       '';
+  brokerFields = pkgs.writeText "lab-broker-fields.json" (
+    builtins.toJSON {
+      heartbeat_seconds = cfg.heartbeatSeconds;
+      passkeys = with identities.passkeys; [
+        phone
+        yubikey
+      ];
+      ui_tls.roots_file = "${fixtures}/ui-ca.crt";
+    }
+  );
+  labBroker =
+    serviceConfig:
+    let
+      path = configOf { config.systemd.services.broker = { inherit serviceConfig; }; };
+      changed =
+        pkgs.runCommand "lab-broker.json"
+          {
+            nativeBuildInputs = [
+              pkgs.jq
+              pkgs.minz-broker
+            ];
+          }
+          ''
+            jq --slurpfile lab ${brokerFields} '. * $lab[0]' ${path} > $out
+            minz-broker --config $out --check-config
+          '';
+    in
+    if path == null then
+      throw "lab/overrides.nix: can't tell which configuration broker.service reads"
+    else
+      serviceConfig
+      // {
+        ExecStart = map (builtins.replaceStrings [ path ] [ "${changed}" ]) (
+          lib.toList serviceConfig.ExecStart
+        );
+      };
+  uiCert = "broker.minz1.com";
+
   unrelated = {
     minz-obs-0 = {
       services = [
@@ -72,6 +113,11 @@ in
       defaultText = lib.literalExpression "whether the host has unrelated workloads";
       description = "Turn off workloads that no lab part looks at.";
     };
+    heartbeatSeconds = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 5;
+      description = "Seconds between two heartbeats of the lab's broker.";
+    };
     persistInMemory = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -87,6 +133,19 @@ in
   options.sops.secrets = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule { config.sopsFile = lib.mkOverride 10 "${sopsFile}"; }
+    );
+  };
+
+  options.systemd.services = lib.mkOption {
+    type = lib.types.attrsOf (
+      lib.types.submodule (
+        { name, ... }:
+        {
+          options.serviceConfig = lib.mkOption {
+            apply = v: if hostName == brokerHost && name == "broker" then labBroker v else v;
+          };
+        }
+      )
     );
   };
 
@@ -178,6 +237,19 @@ in
         loki
         prometheus
       ];
+    })
+
+    (lib.mkIf (hostName == brokerHost) {
+      systemd.services."acme-${uiCert}".script = lib.mkForce ''
+        [ ! -e out/fullchain.pem ] || exit 0
+        install -m 0640 ${fixtures}/ui.key out/key.pem
+        install -m 0640 ${fixtures}/ui-ca.crt out/chain.pem
+        install -m 0640 ${fixtures}/ui.crt out/cert.pem
+        install -m 0640 ${fixtures}/ui.crt out/fullchain.pem
+        cat out/key.pem out/fullchain.pem > out/full.pem
+      '';
+      systemd.services."acme-order-renew-${uiCert}".enable = lib.mkForce false;
+      systemd.timers."acme-renew-${uiCert}".enable = lib.mkForce false;
     })
 
     (lib.mkIf (hostName == "minz-pki-0") {
