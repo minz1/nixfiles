@@ -49,7 +49,7 @@ build-all:
 
 [doc("Fail if anything tracked under secrets/ isn't sops-encrypted.")]
 check-secrets:
-    nix run {{ flake }}#check-secrets-encrypted
+    nix build --no-link "{{ flake }}#checks.x86_64-linux.sops-policy"
 
 [doc("nix flake check (script tests and shellcheck included) + formatting; run before committing.")]
 check:
@@ -59,5 +59,3 @@ check:
     nix flake check --option allow-import-from-derivation false "{{ flake }}"
     echo "==> nix fmt --fail-on-change"
     nix fmt -- --fail-on-change "{{ flake }}"
-    echo "==> secrets/ encrypted"
-    nix run {{ flake }}#check-secrets-encrypted

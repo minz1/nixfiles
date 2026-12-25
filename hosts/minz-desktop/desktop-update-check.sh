@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 lock="$HOME/projects/nixfiles/flake.lock"
 banner="$HOME/.cache/desktop-updates"
 

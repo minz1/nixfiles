@@ -5,6 +5,8 @@ let
   nixSize = "${toString node.storage.nix_gib}G";
 in
 {
+  imports = [ ../nixos/disko-assertions.nix ];
+
   boot.initrd.availableKernelModules = [
     "ata_piix"
     "uhci_hcd"

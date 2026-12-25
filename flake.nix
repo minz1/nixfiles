@@ -391,6 +391,36 @@
         source = self;
       };
 
+      withDeployGate =
+        checks:
+        let
+          all = checks // {
+            check-secrets-encrypted = checks.sops-policy;
+            sops-policy-test = checks.python-tests;
+          };
+          gated =
+            lib.filter (name: lib.hasSuffix "-assertions" name || lib.hasPrefix "broker-target-" name) (
+              lib.attrNames all
+            )
+            ++ [
+              "broker-agent-ca"
+              "broker-ceiling"
+              "broker-fail-closed"
+              "broker-lab-isolation"
+              "fleet-negative"
+              "fleet-output"
+              "minz-broker"
+              "minz-broker-lint"
+              "minz-broker-race"
+              "sops-policy"
+              "sops-policy-test"
+            ];
+        in
+        all
+        // {
+          deploy-gate = pkgs.runCommand "deploy-gate" { gated = lib.attrVals gated all; } "touch $out";
+        };
+
     in
     {
       inherit nixosConfigurations;
@@ -423,7 +453,7 @@
         ) (lib.filterAttrs (_: node: node.kind == "vps") fleet.nodes);
       };
 
-      checks.${system} =
+      checks.${system} = withDeployGate (
         scripts.packages
         // scripts.checks
         // (
@@ -679,6 +709,7 @@
               pkgs
               ;
             host = nixosConfigurations.minz-broker-0;
+            inherit fleet topology;
           }
           // import ./hosts/minz-pki-0/broker-checks.nix {
             inherit
@@ -690,7 +721,8 @@
             host = nixosConfigurations.minz-pki-0;
           }
         )
-        // lab.checks;
+        // lab.checks
+      );
 
       legacyPackages.${system} = { inherit (lab) brokerLab; };
 

@@ -10,22 +10,6 @@ declare -A is_control_plane=()
 while IFS= read -r h; do
     [ -n "$h" ] && is_control_plane[$h]=1
 done <<< "$control_plane_out"
-required_checks=(
-    sops-policy
-    sops-policy-test
-    wg-sources-assertions
-    internal-proxy-assertions
-    fleet-output
-    fleet-negative
-    broker-fail-closed
-    broker-lab-isolation
-    minz-broker
-    minz-broker-lint
-    minz-broker-race
-    broker-agent-ca
-    broker-ceiling
-    broker-firewall-assertions
-)
 want=("$@")
 for w in "$@"; do
     tr ' ' '\n' <<< "$phases_out" | grep -qxF -- "$w" || {
@@ -72,16 +56,8 @@ for ((i = 0; i < total; i++)); do
     done
 done
 
-check_attrs=()
-for c in "${required_checks[@]}"; do
-    check_attrs+=("${repo}#checks.x86_64-linux.${c}")
-done
-if ! check-secrets-encrypted; then
-    echo "Security check failed: check-secrets-encrypted; nothing built or deployed." >&2
-    exit 1
-fi
-if ! nix build --option substituters "https://cache.nixos.org/" --no-link "${check_attrs[@]}"; then
-    echo "Security checks failed (${required_checks[*]}); nothing built or deployed." >&2
+if ! nix build --option substituters "https://cache.nixos.org/" --no-link "${repo}#checks.x86_64-linux.deploy-gate"; then
+    echo "Security checks failed (deploy-gate); nothing built or deployed." >&2
     exit 1
 fi
 

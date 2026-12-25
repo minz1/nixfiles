@@ -39,6 +39,13 @@ let
     "pipefail"
   ];
 
+  tracked =
+    extension: extra:
+    lib.fileset.toSource {
+      root = ../.;
+      fileset = lib.fileset.unions ([ (lib.fileset.fileFilter (f: f.hasExt extension) ../.) ] ++ extra);
+    };
+
   p = packages;
   packages = with pkgs; {
     fleet-cli = mkScript "fleet" {
@@ -76,14 +83,6 @@ let
         jq
         sops
         p.fleet-cli
-      ];
-    };
-    check-secrets-encrypted = mkScript "check-secrets-encrypted" {
-      runtimeInputs = [
-        coreutils
-        git
-        gnugrep
-        openssl
       ];
     };
     broker-agent-enroll = mkScript "broker-agent-enroll" {
@@ -125,14 +124,6 @@ let
         jq
       ];
     };
-    ci-sensitive-paths = mkScript "ci-sensitive-paths" {
-      bashOptions = noErrexit;
-      runtimeInputs = [
-        coreutils
-        git
-        gnugrep
-      ];
-    };
     ci-flake-update = mkScript "ci-flake-update" {
       runtimeInputs = [
         p.ci-build
@@ -157,7 +148,6 @@ let
         git
         gnugrep
         p.attic-push-local
-        p.check-secrets-encrypted
         p.deploy-retry
         p.deploy-wait-healthy
         p.fleet-cli
@@ -283,7 +273,6 @@ in
           bash broker-agent-enroll.test.sh
           bash broker-lab.test.sh
           bash ci-affected-hosts.test.sh
-          bash ci-sensitive-paths.test.sh
           bash commit-msg-check.test.sh
           bash decypharr-custom-repair.test.sh
           bash decypharr-metrics.test.sh
@@ -360,106 +349,34 @@ in
           touch $out
         '';
 
-    bindery-reconcile-test =
-      pkgs.runCommand "bindery-reconcile-test"
-        {
-          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.flake8 ])) ];
-        }
-        ''
-          cp -r ${./.} scripts
-          chmod -R u+w scripts
-          cd scripts
-          flake8 --extend-ignore E501 bindery_abs_verify.py bindery_reconcile.py bindery_abs_verify_test.py bindery_reconcile_test.py
-          python3 -W error::ResourceWarning -m unittest bindery_abs_verify_test bindery_reconcile_test
-          touch $out
-        '';
-
-    sops-policy-test =
-      pkgs.runCommand "sops-policy-test"
-        {
-          nativeBuildInputs = [
-            (pkgs.python3.withPackages (ps: [
-              ps.flake8
-              ps.pyyaml
-            ]))
-          ];
-        }
-        ''
-          cp -r ${./.} scripts
-          chmod -R u+w scripts
-          cd scripts
-          flake8 --extend-ignore E501 sops_policy_check.py sops_policy_check_test.py
-          python3 -W error::ResourceWarning -m unittest sops_policy_check_test
-          touch $out
-        '';
-
-    crowdsec-sync-home-ip-test =
-      pkgs.runCommand "crowdsec-sync-home-ip-test"
-        {
-          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.flake8 ])) ];
-        }
-        ''
-          cp -r ${./.} scripts
-          chmod -R u+w scripts
-          cd scripts
-          flake8 --extend-ignore E501 crowdsec_sync_home_ip.py crowdsec_sync_home_ip_test.py
-          python3 -W error::ResourceWarning -m unittest crowdsec_sync_home_ip_test
-          touch $out
-        '';
-
-    broker-cert-watch-test =
-      pkgs.runCommand "broker-cert-watch-test"
-        {
-          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.flake8 ])) ];
-        }
-        ''
-          cp -r ${./.} scripts
-          chmod -R u+w scripts
-          cd scripts
-          flake8 --extend-ignore E501 broker_cert_watch.py broker_cert_watch_test.py
-          python3 -W error::ResourceWarning -m unittest broker_cert_watch_test
-          touch $out
-        '';
-
-    jellyfin-reconcile-test =
-      pkgs.runCommand "jellyfin-reconcile-test"
-        {
-          nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.flake8 ])) ];
-        }
-        ''
-          cp -r ${./.} scripts
-          chmod -R u+w scripts
-          cd scripts
-          flake8 --extend-ignore E501 jellyfin_network_xml.py jellyfin_reconcile.py jellyfin_reconcile_test.py
-          python3 -W error::ResourceWarning -m unittest jellyfin_reconcile_test
-          touch $out
-        '';
-
-    seerr-email-sync-test =
-      pkgs.runCommand "seerr-email-sync-test"
+    python-tests =
+      pkgs.runCommand "python-tests"
         {
           nativeBuildInputs = [
             (pkgs.python3.withPackages (ps: [
               ps.flake8
               ps.ldap3
+              ps.pyyaml
             ]))
           ];
         }
         ''
-          cp -r ${./.} scripts
-          chmod -R u+w scripts
+          cp -r ${tracked "py" [ ]} repo
+          chmod -R u+w repo
+          cd repo
+          flake8 --extend-ignore E501 \
+            --per-file-ignores '*/parts/*:F821 tofu/app/policies/*:F706,F821' .
           cd scripts
-          flake8 --extend-ignore E501 seerr_email_sync.py seerr_email_sync_test.py
-          python3 -W error::ResourceWarning -m unittest seerr_email_sync_test
+          for test in *_test.py; do
+            python3 -W error::ResourceWarning -m unittest "''${test%.py}"
+          done
           touch $out
         '';
 
-    shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-      cd ${./.}
-      shellcheck -x -P . ./*.test.sh arr-indexer-rss-off.sh broker-agent-enroll.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh commit-msg-check.sh decypharr-custom-repair.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh deploy-retry.sh
-      cd router
-      shellcheck -s sh adguard-querylog
-      shellcheck -x ./*.sh
+    shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+      cd ${tracked "sh" [ ./router/adguard-querylog ]}
+      find . -name '*.sh' -print0 | xargs -0 shellcheck -x -P SCRIPTDIR
+      shellcheck -s sh scripts/router/adguard-querylog
       touch $out
     '';
   };

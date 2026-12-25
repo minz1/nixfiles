@@ -4,7 +4,7 @@ set -euo pipefail
 scripts="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-unset SKIP_ATTIC_VERIFY SKIP_ATTIC_PUSH DEPLOY_UNPUSHED STUB_GIT_FETCH_RC STUB_GIT_UNPUSHED STUB_GIT_RC STUB_VERIFY_RC STUB_PUSH_RC STUB_RETRY_RC STUB_WAIT_RC STUB_NIX_BUILD_RC STUB_NIX_OMIT STUB_NIX_DUP STUB_CHECKS_RC STUB_SECRETS_RC STUB_ROLE_RC STUB_ALL_CONTROL_PLANE
+unset SKIP_ATTIC_VERIFY SKIP_ATTIC_PUSH DEPLOY_UNPUSHED STUB_GIT_FETCH_RC STUB_GIT_UNPUSHED STUB_GIT_RC STUB_VERIFY_RC STUB_PUSH_RC STUB_RETRY_RC STUB_WAIT_RC STUB_NIX_BUILD_RC STUB_NIX_OMIT STUB_NIX_DUP STUB_CHECKS_RC STUB_ROLE_RC STUB_ALL_CONTROL_PLANE
 export STUB_WORK="$work"
 log="$work/log"
 mkdir -p "$work/bin"
@@ -51,11 +51,6 @@ if [ "$*" = "host attic" ]; then
 fi
 echo "unexpected fleet call: $*" >&2
 exit 99
-EOF
-cat > "$work/bin/check-secrets-encrypted" << 'EOF'
-#!/usr/bin/env bash
-echo "check-secrets-encrypted" >> "$STUB_WORK/log"
-exit "${STUB_SECRETS_RC:-0}"
 EOF
 cat > "$work/bin/git" << 'EOF'
 #!/usr/bin/env bash
@@ -258,20 +253,11 @@ for h in minz-obs-0 minz-pki-0; do
     [ "$(count '^deploy-retry')" = 0 ] || fail "case 28: deployed $h after failing checks"
 done
 
-if STUB_SECRETS_RC=1 run minz-obs-0; then fail "case 29: plaintext secret not fatal"; fi
-[ "$(count '^nix')" = 0 ] || fail "case 29: built after a failed secrets check"
-
 run minz-obs-0 || fail "case 30: exited non-zero"
 checks_line=$(grep '^nix-checks' "$log")
-for c in sops-policy sops-policy-test wg-sources-assertions internal-proxy-assertions fleet-output fleet-negative minz-broker minz-broker-lint minz-broker-race broker-agent-ca broker-ceiling broker-firewall-assertions; do
-    [[ "$checks_line " == *" ${work}#checks.x86_64-linux.$c "* ]] || fail "case 30: $c not built"
-done
+[[ "$checks_line " == *" ${work}#checks.x86_64-linux.deploy-gate "* ]] || fail "case 30: deploy-gate not built"
 [[ "$checks_line" == *"--option substituters https://cache.nixos.org/ "* ]] || fail "case 30: checks may be substituted from Attic"
-before "check-secrets-encrypted" "$checks_line" || fail "case 30: secrets check did not run"
 before "$checks_line" "$(grep '^nix build' "$log")" || fail "case 30: checks not before the host build"
-for lab_check in broker-fail-closed broker-lab-isolation; do
-    [[ "$checks_line " == *" ${work}#checks.x86_64-linux.$lab_check "* ]] || fail "case 30: $lab_check not built"
-done
 
 if STUB_ROLE_RC=1 run; then fail "case 31: unknown control-plane set not fatal"; fi
 [ "$(count '^nix')" = 0 ] || fail "case 31: built without knowing the control-plane hosts"

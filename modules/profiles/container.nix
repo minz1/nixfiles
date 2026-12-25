@@ -1,11 +1,32 @@
 {
+  config,
   lib,
   modulesPath,
   incusGatewayIp,
   ...
 }:
 
+let
+  credentialed = lib.attrNames (
+    lib.filterAttrs (
+      _: s:
+      s.enable
+      && !lib.elem (s.serviceConfig.LoadCredential or [ ]) [
+        [ ]
+        ""
+        [ "" ]
+      ]
+    ) config.systemd.services
+  );
+in
 {
+  assertions = [
+    {
+      assertion = credentialed == [ ];
+      message = "LoadCredential does not work in Incus containers, set by ${lib.concatStringsSep ", " credentialed}; force it to \"\" and read the secret from /run/secrets.";
+    }
+  ];
+
   imports = [
     (modulesPath + "/virtualisation/lxc-container.nix")
   ];

@@ -35,6 +35,26 @@ let
   '';
   # internet names only: home.arpa and reverse/local zones are LAN noise (Ruckus AP lookups)
   nxdomainSelector = ''{job="adguard-querylog"} | json | Rcode="3" | QH=~".+\\..+" | QH!~".+\\.(home\\.arpa|in-addr\\.arpa|ip6\\.arpa|local|lan|invalid|internal)"'';
+  provisioned = config.services.grafana.provision.alerting;
+  receivers = lib.concatMap (c: c.receivers) provisioned.contactPoints.settings.contactPoints;
+  legacyAuth = map (r: r.uid) (
+    lib.filter (r: r.settings ? basicAuthUsername || r.settings ? basicAuthPassword) receivers
+  );
+  blankedPayload = map (r: r.uid) (
+    lib.filter (
+      r: lib.hasInfix "$" (lib.replaceStrings [ "$$" ] [ "" ] (r.settings.payload.template or ""))
+    ) receivers
+  );
+  matchesNothing =
+    expr:
+    lib.any (tail: lib.hasInfix ".*(" (lib.head (builtins.split "[\"`]" tail))) (
+      lib.tail (lib.splitString "(?i)" expr)
+    );
+  silentRules = map (r: r.uid) (
+    lib.filter (
+      r: lib.any (d: lib.hasPrefix "loki" d.datasourceUid && matchesNothing (d.model.expr or "")) r.data
+    ) (lib.concatMap (g: g.rules) provisioned.rules.settings.groups)
+  );
   nodeTargets =
     lib.concatMap (s: s.targets)
       (lib.findFirst (
@@ -153,6 +173,18 @@ in
       {
         assertion = lib.all (i: lib.elem i nodeTargets) criticalInstances;
         message = "alerting.nix: critical instances ${criticalRe} are not all node scrape targets";
+      }
+      {
+        assertion = legacyAuth == [ ];
+        message = "alerting.nix: receiver ${lib.concatStringsSep ", " legacyAuth} uses basicAuthUsername/basicAuthPassword, which ngalert ignores; use username/password.";
+      }
+      {
+        assertion = blankedPayload == [ ];
+        message = "alerting.nix: receiver ${lib.concatStringsSep ", " blankedPayload} has $ in payload.template, which provisioning blanks.";
+      }
+      {
+        assertion = silentRules == [ ];
+        message = "alerting.nix: rule ${lib.concatStringsSep ", " silentRules} has a LogQL (?i) regex with .*( that silently matches nothing; use .+, two |~ filters, or drop (?i).";
       }
     ];
 

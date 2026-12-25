@@ -44,11 +44,14 @@ let
     ++ s.routes
     ++ lib.optional (s.upstream != null) {
       handle = [
-        {
-          handler = "reverse_proxy";
-          upstreams = [ { dial = "127.0.0.1:${toString s.upstream}"; } ];
-          headers.request.set."Host" = [ "{http.request.host}" ];
-        }
+        (
+          {
+            handler = "reverse_proxy";
+            upstreams = [ { dial = "127.0.0.1:${toString s.upstream}"; } ];
+            headers.request.set."Host" = [ "{http.request.host}" ];
+          }
+          // lib.optionalAttrs (s.flushInterval != null) { flush_interval = s.flushInterval; }
+        )
       ];
     };
 
@@ -98,6 +101,11 @@ in
             type = types.nullOr types.port;
             default = null;
             description = "Loopback port for the final catch-all reverse_proxy route.";
+          };
+          flushInterval = mkOption {
+            type = types.nullOr types.int;
+            default = null;
+            description = "flush_interval of the upstream route; -1 streams responses.";
           };
         };
       }

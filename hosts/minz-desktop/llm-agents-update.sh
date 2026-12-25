@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 user=minz1
 home="/home/$user"
 repo="$home/projects/nixfiles"

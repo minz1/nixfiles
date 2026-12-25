@@ -185,113 +185,98 @@ let
   ]) booksApps;
 in
 {
-  homelab.internalProxy.servers =
-    lib.mapAttrs
-      (_: proxy: {
-        inherit (proxy) port;
-        routes = [
-          {
-            handle = [
-              {
-                handler = "reverse_proxy";
-                upstreams = [ { dial = "127.0.0.1:${toString proxy.upstream}"; } ];
-                flush_interval = -1;
-              }
-            ];
-          }
-        ];
-      })
-      {
-        decypharr-ui = {
-          port = decypharrUiPort;
-          upstream = decypharrPort;
-        };
-        jellyfin-api = {
-          port = jellyfinApiPort;
-          upstream = jellyfinPort;
-        };
-        mendarr-agent = {
-          port = mendarrAgentHttpsPort;
-          upstream = mendarrAgentPort;
-        };
-      }
-    // {
-      main = {
-        port = caddyHttpsPort;
-        routes = [
-          # Nix store files are dated 1970, so without this browsers cache /web/ for years.
-          {
-            match = [
-              {
-                host = [ hosts.jellyfin ];
-                path = [ "/web/*" ];
-              }
-            ];
-            handle = [
-              (lib.recursiveUpdate jellyfinProxy { headers.response.set."Cache-Control" = [ "no-cache" ]; })
-            ];
-          }
-          {
-            match = [ { host = [ hosts.jellyfin ]; } ];
-            handle = [ jellyfinProxy ];
-          }
-          # Path-specific routes before the seerr catch-all; mediaIp allows direct WireGuard access (e.g. from the Tofu runner at https://10.10.0.7/sonarr).
-        ]
-        ++ booksRoutes
-        ++ [ arrGate ]
-        ++ map (app: {
+  homelab.internalProxy.servers = {
+    decypharr-ui = {
+      port = decypharrUiPort;
+      upstream = decypharrPort;
+      flushInterval = -1;
+    };
+    jellyfin-api = {
+      port = jellyfinApiPort;
+      upstream = jellyfinPort;
+      flushInterval = -1;
+    };
+    mendarr-agent = {
+      port = mendarrAgentHttpsPort;
+      upstream = mendarrAgentPort;
+      flushInterval = -1;
+    };
+    main = {
+      port = caddyHttpsPort;
+      routes = [
+        # Nix store files are dated 1970, so without this browsers cache /web/ for years.
+        {
           match = [
             {
-              host = [
-                hosts.arr
-                mediaIp
-              ];
-              path = [ "${arrBase app.name}*" ];
+              host = [ hosts.jellyfin ];
+              path = [ "/web/*" ];
+            }
+          ];
+          handle = [
+            (lib.recursiveUpdate jellyfinProxy { headers.response.set."Cache-Control" = [ "no-cache" ]; })
+          ];
+        }
+        {
+          match = [ { host = [ hosts.jellyfin ]; } ];
+          handle = [ jellyfinProxy ];
+        }
+        # Path-specific routes before the seerr catch-all; mediaIp allows direct WireGuard access (e.g. from the Tofu runner at https://10.10.0.7/sonarr).
+      ]
+      ++ booksRoutes
+      ++ [ arrGate ]
+      ++ map (app: {
+        match = [
+          {
+            host = [
+              hosts.arr
+              mediaIp
+            ];
+            path = [ "${arrBase app.name}*" ];
+          }
+        ];
+        handle = [
+          {
+            handler = "reverse_proxy";
+            upstreams = [ { dial = "127.0.0.1:${toString app.port}"; } ];
+          }
+        ];
+      }) arrApps
+      ++ [
+        # radarr v2.3.5 strips base path from provider URL, producing bare /api/v3/* requests
+        {
+          match = [
+            {
+              host = [ mediaIp ];
+              path = [ "/api/v3*" ];
             }
           ];
           handle = [
             {
               handler = "reverse_proxy";
-              upstreams = [ { dial = "127.0.0.1:${toString app.port}"; } ];
+              upstreams = [ { dial = "127.0.0.1:${toString radarrPort}"; } ];
             }
           ];
-        }) arrApps
-        ++ [
-          # radarr v2.3.5 strips base path from provider URL, producing bare /api/v3/* requests
-          {
-            match = [
-              {
-                host = [ mediaIp ];
-                path = [ "/api/v3*" ];
-              }
-            ];
-            handle = [
-              {
-                handler = "reverse_proxy";
-                upstreams = [ { dial = "127.0.0.1:${toString radarrPort}"; } ];
-              }
-            ];
-          }
-          # catch-all; must follow path routes so /sonarr*, /radarr* etc. don't land here
-          {
-            match = [
-              {
-                host = [
-                  hosts.seerr
-                  mediaIp
-                ];
-              }
-            ];
-            handle = [
-              {
-                handler = "reverse_proxy";
-                upstreams = [ { dial = "127.0.0.1:${toString seerrPort}"; } ];
-              }
-            ];
-          }
-        ];
-      };
+        }
+        # catch-all; must follow path routes so /sonarr*, /radarr* etc. don't land here
+        {
+          match = [
+            {
+              host = [
+                hosts.seerr
+                mediaIp
+              ];
+            }
+          ];
+          handle = [
+            {
+              handler = "reverse_proxy";
+              upstreams = [ { dial = "127.0.0.1:${toString seerrPort}"; } ];
+            }
+          ];
+        }
+      ];
     };
+  };
 
   services.caddy.settings.apps.http.servers.main.trusted_proxies = {
     source = "static";

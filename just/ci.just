@@ -20,10 +20,6 @@ vulnix *hosts:
 caddy-pins before="" after="HEAD":
     nix run {{ flake }}#caddy-pins-check -- "{{ before }}" "{{ after }}"
 
-[doc("Warn about security-sensitive paths and diff content changed between two commits; never fails.")]
-sensitive-paths before="HEAD~1" after="HEAD" mode="":
-    nix run {{ flake }}#ci-sensitive-paths -- "{{ before }}" "{{ after }}" "{{ mode }}"
-
 [doc("Bump flake.lock and build every deployed host's closure. Leaves flake.lock updated for the workflow to upload as an artifact.")]
 flake-update:
     nix run {{ flake }}#ci-flake-update

@@ -24,7 +24,7 @@ let
       topology
       ;
   };
-  allowedDifferences = import ./allowed.nix { inherit lib; };
+  allowedDifferences = import ./allowed.nix;
   parity = import ./parity.nix {
     inherit (failClosed) configOf;
     inherit lib;

@@ -1,4 +1,3 @@
-{ lib }:
 let
   entry = side: reason: path: { inherit path reason side; };
   unit = kind: name: [

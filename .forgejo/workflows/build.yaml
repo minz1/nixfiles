@@ -40,17 +40,6 @@ jobs:
         run: |
           nix develop --no-update-lock-file --command just ci caddy-pins "${{ steps.affected.outputs.base }}" "${{ github.sha }}"
 
-      - name: Check sensitive paths
-        env:
-          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            nix develop --no-update-lock-file --command just ci sensitive-paths "$BEFORE" "${{ github.sha }}" --merge-base
-          else
-            nix develop --no-update-lock-file --command just ci sensitive-paths "$BEFORE" "${{ github.sha }}"
-          fi
-
       - name: Report build failures
         if: steps.affected.outputs.hosts != ''
         run: |

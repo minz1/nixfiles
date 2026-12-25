@@ -13,6 +13,7 @@ in
 {
   imports = [
     (modulesPath + "/profiles/qemu-guest.nix")
+    ../nixos/disko-assertions.nix
   ];
 
   networking.useNetworkd = true;

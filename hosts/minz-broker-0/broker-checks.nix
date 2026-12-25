@@ -1,9 +1,11 @@
 {
   assertionCheck,
+  fleet,
   host,
   lib,
   nixosConfigurations,
   pkgs,
+  topology,
 }:
 let
   brokerHost = "minz-broker-0";
@@ -18,11 +20,35 @@ let
       lib.splitString "\n" cfg.networking.firewall.extraInputRules
     );
 
-  expectedClosed = [
-    "ip saddr { 10.10.0.8 } tcp dport 80 accept"
-    "ip saddr { 10.8.0.4, 10.8.0.7 } tcp dport 22 accept"
-    "ip saddr { 10.8.0.4, 10.8.0.7, 10.8.0.8, 10.10.0.2 } tcp dport 443 accept"
-    "ip saddr 10.10.0.2 tcp dport 9100 accept"
+  mgmtIp = name: topology.nodes.${name}.networks.mgmt.ip;
+  busIp = name: topology.nodes.${name}.networks.incus_bridge.ip;
+  adminIps = map mgmtIp (fleet.withRole "admin-client");
+  uiDeviceIps = map mgmtIp (
+    lib.attrNames (lib.filterAttrs (_: n: lib.elem "broker-ui" n.allowedServices) topology.nodes)
+  );
+  monitorIp = busIp topology.services.loki.host;
+  desktopIp = mgmtIp "minz-desktop";
+  laptopIp = mgmtIp "minz-laptop";
+
+  accept =
+    sources: port:
+    "ip saddr { ${lib.concatStringsSep ", " sources} } tcp dport ${toString port} accept";
+
+  expected =
+    apiSources:
+    [
+      (accept [ (busIp topology.services.step-ca.host) ] 80)
+      (accept adminIps 22)
+      (accept (adminIps ++ uiDeviceIps ++ [ monitorIp ]) topology.services.broker-ui.port)
+    ]
+    ++ lib.optional (apiSources != [ ]) (accept apiSources 8443)
+    ++ [ "ip saddr ${monitorIp} tcp dport ${toString topology.hostPorts.node-exporter} accept" ];
+
+  expectedClosed = expected [ ];
+  expectedOpenOne = expected [ desktopIp ];
+  expectedOpenTwo = expected [
+    desktopIp
+    laptopIp
   ];
 
   dummyCa = builtins.toFile "check-agent-ca.crt" "placeholder";
@@ -38,11 +64,11 @@ let
               identities = [
                 {
                   uri = "spiffe://minz1.com/agent/minz-desktop";
-                  source = "10.8.0.4";
+                  source = desktopIp;
                 }
                 {
                   uri = "spiffe://minz1.com/publisher/minz-desktop";
-                  source = "10.8.0.4";
+                  source = desktopIp;
                 }
               ];
             };
@@ -50,14 +76,6 @@ let
         }
       ];
     }).config;
-
-  expectedOpenOne = [
-    "ip saddr { 10.10.0.8 } tcp dport 80 accept"
-    "ip saddr { 10.8.0.4, 10.8.0.7 } tcp dport 22 accept"
-    "ip saddr { 10.8.0.4, 10.8.0.7, 10.8.0.8, 10.10.0.2 } tcp dport 443 accept"
-    "ip saddr { 10.8.0.4 } tcp dport 8443 accept"
-    "ip saddr 10.10.0.2 tcp dport 9100 accept"
-  ];
 
   openTwoSources =
     (host.extendModules {
@@ -70,11 +88,11 @@ let
               identities = [
                 {
                   uri = "spiffe://minz1.com/agent/minz-desktop";
-                  source = "10.8.0.4";
+                  source = desktopIp;
                 }
                 {
                   uri = "spiffe://minz1.com/agent/minz-laptop";
-                  source = "10.8.0.7";
+                  source = laptopIp;
                 }
               ];
             };
@@ -82,14 +100,6 @@ let
         }
       ];
     }).config;
-
-  expectedOpenTwo = [
-    "ip saddr { 10.10.0.8 } tcp dport 80 accept"
-    "ip saddr { 10.8.0.4, 10.8.0.7 } tcp dport 22 accept"
-    "ip saddr { 10.8.0.4, 10.8.0.7, 10.8.0.8, 10.10.0.2 } tcp dport 443 accept"
-    "ip saddr { 10.8.0.4, 10.8.0.7 } tcp dport 8443 accept"
-    "ip saddr 10.10.0.2 tcp dport 9100 accept"
-  ];
 
   plain = v: builtins.unsafeDiscardStringContext (builtins.toJSON v);
   storeDir = "${builtins.storeDir}/";
@@ -213,7 +223,7 @@ in
                         api.identities = [
                           {
                             uri = "spiffe://minz1.com/agent/minz-desktop";
-                            source = "10.8.0.4";
+                            source = desktopIp;
                           }
                         ];
                       };
