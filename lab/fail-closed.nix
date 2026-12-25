@@ -182,6 +182,7 @@ let
       "apiListener"
       "hostKeys"
       "targets"
+      "unitActions"
     ];
     brokerAlerts = [
       "apiAuthFailed"
@@ -314,6 +315,7 @@ let
     )
     ++ before 5 (
       when (ca.allowOps or false) "homelab.brokerCa.allowOps is on"
+      ++ when ((broker.unitActions or [ ]) != [ ]) "homelab.broker.unitActions isn't empty"
       ++ when (
         !lib.elem (target.unitActions or [ ]) [
           [ ]
@@ -461,6 +463,9 @@ in
         refused 3 '.ssh_ca = {}'
         refused 3 '.evidence = {}'
         refused 3 '.targets = [{}]'
+        accepted 5 '.unit_actions = [{}]'
+        refused 1 '.unit_actions = [{}]'
+        refused 4 '.unit_actions = [{}]'
 
         judge_file() {
           local problems

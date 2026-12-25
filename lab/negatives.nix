@@ -101,7 +101,10 @@ let
         };
       }
       // lib.optionalAttrs (!(declared ? broker)) {
-        broker.targets = unset;
+        broker = {
+          targets = unset;
+          unitActions = unset;
+        };
       }
       // lib.optionalAttrs (!(declared ? brokerAlerts)) {
         brokerAlerts.caFingerprint = unset;
@@ -135,6 +138,7 @@ let
       };
       homelab.brokerEvidence.enable = lib.mkForce true;
       homelab.broker.targets = lib.mkForce [ "planted" ];
+      homelab.broker.unitActions = lib.mkForce [ "planted" ];
       homelab.brokerAlerts.caFingerprint = lib.mkForce "planted";
       homelab.closurePublisher = {
         enable = lib.mkForce true;
@@ -173,6 +177,7 @@ let
     ];
     "5" = [
       "homelab.brokerCa.allowOps is on"
+      "homelab.broker.unitActions isn't empty"
       "homelab.brokerTarget.unitActions isn't empty"
     ];
     "6" = [

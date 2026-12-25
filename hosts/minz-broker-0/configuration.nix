@@ -120,6 +120,16 @@ let
             passkeys = import ../../common/broker-passkeys.nix;
           }
           // sshAccess
+          // lib.optionalAttrs (cfg.unitActions != [ ]) {
+            unit_actions = map (a: {
+              inherit (a)
+                disruptive
+                host
+                unit
+                verbs
+                ;
+            }) cfg.unitActions;
+          }
           // lib.optionalAttrs cfg.apiListener {
             api_listener = true;
             api = {
@@ -160,6 +170,39 @@ in
       default = import ../../common/ssh-host-keys.nix;
       defaultText = lib.literalExpression "import ../../common/ssh-host-keys.nix";
       description = "Pinned SSH host public key of each target.";
+    };
+
+    unitActions = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            host = lib.mkOption {
+              type = lib.types.str;
+              description = "Target the unit runs on.";
+            };
+            unit = lib.mkOption {
+              type = lib.types.str;
+              description = "Service unit the broker offers.";
+            };
+            verbs = lib.mkOption {
+              type = lib.types.listOf (
+                lib.types.enum [
+                  "start"
+                  "restart"
+                ]
+              );
+              description = "What the broker may do with the unit.";
+            };
+            disruptive = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = "Whether running the unit interrupts a service, shown on the review page.";
+            };
+          };
+        }
+      );
+      default = [ ];
+      description = "Units the broker offers to start or restart, each on one of its targets.";
     };
 
     apiListener = lib.mkEnableOption "the agent and publisher mTLS API listener on port 8443";

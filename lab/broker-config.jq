@@ -12,6 +12,9 @@ expect(["heartbeat_seconds"]; [null, 0, 300]),
   ((keys - ["api_listener", "heartbeat_seconds", "ntfy", "oidc", "passkeys", "state_dir", "ui_tls"])[]
     | "unknown field \(.) before phase 3")
 else empty end),
+(if $rollout < 5 then
+  expect(["unit_actions"]; [null, []])
+else empty end),
 (if $rollout < 4 then
   expect(["ssh_ca"]; [null]),
   expect(["evidence"]; [null]),
