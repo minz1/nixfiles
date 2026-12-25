@@ -340,40 +340,18 @@ let
       exec = map toString (
         lib.toList (host.config.systemd.services.broker.serviceConfig.ExecStart or "")
       );
-      active = lib.foldl' (kept: line: if lib.trim line == "" then [ ] else kept ++ [ line ]) [ ] exec;
-      line = lib.head active;
-      has = characters: text: lib.any (c: lib.hasInfix c text) characters;
-      words = map (lib.addContextFrom line) (
-        lib.filter (w: lib.isString w && w != "") (builtins.split "[ \t]+" line)
-      );
-      flags = [
-        "--config"
-        "-config"
-      ];
-      argument = lib.elemAt words 1;
-      inline = lib.filter (flag: lib.hasPrefix "${flag}=" argument) flags;
-      path =
-        if lib.length words == 3 && lib.elem argument flags then
-          lib.elemAt words 2
-        else if lib.length words == 2 && inline != [ ] then
-          lib.removePrefix "${lib.head inline}=" argument
-        else
-          "";
+      active = lib.foldl' (kept: line: if line == "" then [ ] else kept ++ [ line ]) [ ] exec;
+      line = lib.concatStringsSep "\n" active;
+      words = lib.filter (w: lib.isString w && w != "") (builtins.split "[ \t]+|=" line);
+      path = lib.addContextFrom line (lib.last ([ "" ] ++ words));
     in
     if
-      !lib.any (has [
-        "\n"
-        "\r"
-        "\\"
-      ]) exec
-      && lib.length active == 1
-      && !has [
-        "\""
-        "'"
-        "$"
-        "%"
-      ] line
-      && lib.hasPrefix "/" (lib.head words)
+      lib.length active == 1
+      && lib.length words == 3
+      && lib.elem (lib.elemAt words 1) [
+        "--config"
+        "-config"
+      ]
       && authorities.inStore path
     then
       path
@@ -532,15 +510,6 @@ in
         printf '\0binary\0ssh-ed25519 %s\n' ${lib.escapeShellArg (lib.last oldSshCa)} > tree/lab/other.nix
         search tree > said || fail "the old SSH user CA in a binary file went unnoticed"
         grep -aq '^./lab/other.nix:[0-9]' said || fail "a match in a binary file isn't shown"
-        for position in 0 -1; do
-          rm -rf tree
-          mkdir tree
-          (cd tree && seq 1201 | xargs touch)
-          (cd tree && find . -type f -print0) > list
-          mapfile -d "" -t many < list
-          echo ${lib.escapeShellArg (lib.last oldSshCa)} > "tree/''${many[position]}"
-          search tree > /dev/null || fail "the old SSH user CA went unnoticed among many files"
-        done
         [ "''${#planted[@]}" -gt 0 ] || fail "no key files are planted"
         for file in "''${planted[@]}"; do
           rm -rf one

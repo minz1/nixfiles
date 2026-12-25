@@ -44,7 +44,7 @@ let
     ++ lib.attrValues (lib.filterAttrs holdsKeys sources);
 
   sshAuthorities = import ../modules/lib/ssh-authorities.nix { inherit lib; };
-  brokerCa = "/etc/ssh/broker_ca/user_ca.pub";
+  brokerCa = sshAuthorities.caFile;
 
   inStore =
     path:
@@ -76,38 +76,18 @@ in
 
   hiddenTrust =
     hosts:
-    let
-      brokerBlock = ''
-        Match User broker-deploy,broker-ops
-          TrustedUserCAKeys ${brokerCa}
-          AuthorizedPrincipalsFile /etc/ssh/broker_principals/%u
-          AuthorizedPrincipalsCommand none
-          AuthorizedKeysFile none
-          AuthorizedKeysCommand none
-          AuthenticationMethods publickey
-          KbdInteractiveAuthentication no
-          PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com
-          AcceptEnv none
-          DisableForwarding yes
-          PermitTTY no
-          PermitUserRC no
-          MaxSessions 1
-        Match all
-      '';
-    in
     lib.concatLists (
       lib.mapAttrsToList (
         name: host:
         let
           inherit (host.config.services.openssh) extraConfig settings;
           targeted = host.config.homelab.brokerTarget.enable or false;
-          around = lib.splitString "\n${brokerBlock}" "\n${extraConfig}\n";
-          others = if targeted && lib.length around == 2 then lib.concatLines around else extraConfig;
+          block = sshAuthorities.splitBlock extraConfig;
+          others = if targeted && block.once then block.others else extraConfig;
         in
         map (k: "${name}: services.openssh.extraConfig names ${k}, only the broker's Match block may") (
           sshAuthorities.named others
         )
-        ++ lib.optional (sshAuthorities.heredocUnsafe extraConfig) "${name}: services.openssh.extraConfig contains shell heredoc syntax"
         ++ lib.optional (
           targeted && sshAuthorities.hasMatch others
         ) "${name}: services.openssh.extraConfig has a Match block outside the broker's Match block"

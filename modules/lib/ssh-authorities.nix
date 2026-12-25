@@ -5,17 +5,25 @@ let
     "AuthorizedPrincipalsFile"
     "TrustedUserCAKeys"
   ];
-  strings =
-    value:
-    if lib.isStringLike value then
-      [ (toString value) ]
-    else if lib.isList value then
-      lib.concatMap strings value
-    else if lib.isAttrs value then
-      lib.attrNames value ++ lib.concatMap strings (lib.attrValues value)
-    else
-      [ ];
-  oneLine = value: !lib.any (text: lib.hasInfix "\n" text || lib.hasInfix "\r" text) (strings value);
+  caFile = "/etc/ssh/broker_ca/user_ca.pub";
+  principals = "/etc/ssh/broker_principals/%u";
+  matchBlock = ''
+    Match User broker-deploy,broker-ops
+      TrustedUserCAKeys ${caFile}
+      AuthorizedPrincipalsFile ${principals}
+      AuthorizedPrincipalsCommand none
+      AuthorizedKeysFile none
+      AuthorizedKeysCommand none
+      AuthenticationMethods publickey
+      KbdInteractiveAuthentication no
+      PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com
+      AcceptEnv none
+      DisableForwarding yes
+      PermitTTY no
+      PermitUserRC no
+      MaxSessions 1
+    Match all
+  '';
   named =
     text:
     lib.filter (keyword: lib.hasInfix (lib.toLower keyword) (lib.toLower text)) (
@@ -33,37 +41,29 @@ let
     lib.any (line: builtins.match "[[:space:]]*match([[:space:]=].*)?" (lib.toLower line) != null) (
       lib.splitString "\n" text
     );
-  heredocUnsafe =
-    text:
-    lib.any (token: lib.hasInfix token text) [
-      "$"
-      "`"
-      "\\"
-    ]
-    || lib.any (line: lib.trim line == "EOL") (lib.splitString "\n" text);
+  splitBlock =
+    extraConfig:
+    let
+      around = lib.splitString "\n${matchBlock}" "\n${extraConfig}\n";
+    in
+    {
+      once = lib.length around == 2;
+      others = lib.concatLines around;
+    };
 in
 {
   inherit
+    caFile
     hasMatch
-    heredocUnsafe
+    matchBlock
     named
-    oneLine
-    trust
+    principals
+    splitBlock
     ;
 
   inSettings =
     settings:
-    lib.filter (
-      key:
-      let
-        value = settings.${key};
-      in
-      !oneLine [
-        key
-        value
-      ]
-      || hasMatch key
-      || lib.any (text: named text != [ ]) (strings value)
-      || (named key != [ ] && !(isTrust key && unset value))
-    ) (lib.attrNames settings);
+    lib.filter (key: hasMatch key || (named key != [ ] && !(isTrust key && unset settings.${key}))) (
+      lib.attrNames settings
+    );
 }

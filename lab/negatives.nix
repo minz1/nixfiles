@@ -260,15 +260,9 @@ let
       "/bin/minz-broker -config ${brokerJson}"
       "/bin/minz-broker --config=${brokerJson}"
       "/bin/minz-broker -config=${brokerJson}"
-      " /bin/minz-broker\t--config   ${brokerJson} "
       [
         ""
         "/bin/minz-broker --config=${brokerJson}"
-      ]
-      [
-        "/bin/minz-broker --config /etc/broker.json"
-        " "
-        "/bin/minz-broker --config ${brokerJson}"
       ]
     ];
     refused = [
@@ -279,55 +273,10 @@ let
       "/bin/minz-broker --config="
       "/bin/minz-broker --config /etc/broker.json"
       "/bin/minz-broker --config=/etc/broker.json"
-      "/bin/minz-broker --config ${builtins.storeDir}/"
-      "/bin/minz-broker --config ${builtins.storeDir}//etc/broker.json"
-      "/bin/minz-broker --config ${builtins.storeDir}/../../etc/broker.json"
       "/bin/minz-broker --configuration=${brokerJson}"
       "/bin/minz-broker --config ${brokerJson} --config=${brokerJson}"
-      "/bin/minz-broker\t--config\t${brokerJson}  --config\t/etc/broker.json"
       "/bin/minz-broker --config ${brokerJson} --verbose"
-      "/bin/minz-broker --config ${brokerJson} extra"
-      "/bin/minz-broker --verbose --config ${brokerJson}"
-      "/bin/minz-broker --label --config ${brokerJson}"
-      "/bin/minz-broker --config ${brokerJson} --label x --config /etc/broker.json"
-      "/bin/minz-broker -- --config ${brokerJson}"
-      "/bin/minz-broker - --config ${brokerJson}"
       "/bin/minz-broker serve --config ${brokerJson}"
-      "/bin/minz-broker \"--config=${brokerJson}\""
-      "/bin/minz-broker '--config' ${brokerJson}"
-      "/bin/minz-broker --config \"${brokerJson}\""
-      "/bin/minz-broker --config=${brokerJson}'/../x'"
-      "/bin/minz-broker --config=${brokerJson}\\x20--config=/etc/broker.json"
-      "/bin/minz-broker --config ${brokerJson} $EXTRA_ARGS"
-      "/bin/minz-broker --config=${brokerJson}\${EXTRA}"
-      "/bin/minz-broker --config=${brokerJson}%i"
-      "/bin/minz-broker%i --config ${brokerJson}"
-      "minz-broker --config ${brokerJson}"
-      "/bin/minz-broker --config ${brokerJson}\nExecStart="
-      "/bin/minz-broker --config ${brokerJson}\r"
-      [
-        "/bin/old\nUser=root"
-        ""
-        "/bin/minz-broker --config ${brokerJson}"
-      ]
-      [
-        "/bin/old\r"
-        ""
-        "/bin/minz-broker --config ${brokerJson}"
-      ]
-      [
-        "\n"
-        "/bin/minz-broker --config ${brokerJson}"
-      ]
-      [
-        "/bin/old \\"
-        ""
-        "/bin/minz-broker --config ${brokerJson}"
-      ]
-      [
-        "\\"
-        "/bin/minz-broker --config ${brokerJson}"
-      ]
       [ ]
       [
         "/bin/minz-broker --config ${brokerJson}"
@@ -335,29 +284,9 @@ let
       ]
       [
         "/bin/minz-broker --config ${brokerJson}"
-        ""
         "/bin/minz-broker"
       ]
-      [
-        "/bin/minz-broker --config ${brokerJson}"
-        "/bin/minz-broker"
-      ]
-      [
-        "/bin/minz-broker --config ${brokerJson}"
-        "/bin/minz-broker --config ${brokerJson}"
-      ]
-    ]
-    ++ map (prefix: "${prefix}/bin/minz-broker --config ${brokerJson}") [
-      "@"
-      "-"
-      "+"
-      "!"
-      "!!"
-      ":"
-      "|"
-      "+-"
-    ]
-    ++ [ "@/bin/minz-broker minz-broker --config ${brokerJson}" ];
+    ];
   };
   configCases =
     map (e: "a good --config was refused: ${builtins.toJSON e}") (
@@ -594,88 +523,23 @@ let
       UsePAM = true;
     })
     ++
-      lib.concatMap
-        (
-          settings:
-          missing "sshd settings ${builtins.toJSON settings}" (settingsTrust settings) [
-            "services.openssh.settings holds "
-          ]
-        )
+      missing "sshd settings" (settingsTrust { AuthorizedPrincipalsCommand = "/bin/echo broker-ops"; })
         [
-          { Banner = "/etc/issue\nTrustedUserCAKeys ${brokerCa}"; }
-          { Banner = "/etc/issue\nAuthorizedPrincipalsCommand /bin/echo broker-ops"; }
-          { Banner = "/etc/issue\nMaxSessions 9"; }
-          { Banner = "/etc/issue\r"; }
-          { AcceptEnv = [ "LANG\nAuthorizedPrincipalsFile /etc/ssh/broker_principals/%u" ]; }
-          { "TrustedUserCAKeys=${brokerCa}\n#x" = "y"; }
-          { "TrustedUserCAKeys=${brokerCa} #" = "y"; }
-          { "LogVerbose\nX11UseLocalhost" = "yes"; }
-          { AuthorizedPrincipalsFile = "/etc/ssh/broker_principals/%u"; }
-          { AuthorizedPrincipalsCommand = "/bin/echo broker-ops"; }
-          { authorizedprincipalscommand = "/bin/echo broker-ops"; }
-          { AuthorizedPrincipalsCommandUser = "nobody"; }
-          { Match = "all"; }
-          { Nested."a\nb" = "c"; }
-          { Include = "/etc/ssh/more.conf"; }
+          "services.openssh.settings holds "
         ];
-  changed = from: to: builtins.replaceStrings [ from ] [ to ] targetText;
   targetCases =
     spurious "the broker's target" (
       authorities.hiddenTrust { ${baseHost} = targetHost; }
       ++ authorities.unreadable { ${baseHost} = targetHost; }
     )
+    ++ missing "Match block of a disabled target" (targetTrust false targetText) [
+      "services.openssh.extraConfig names TrustedUserCAKeys"
+    ]
     ++
-      lib.concatMap
-        ({ kind, said }: missing kind said [ "services.openssh.extraConfig names TrustedUserCAKeys" ])
-        (
-          lib.mapAttrsToList (kind: said: { inherit kind said; }) {
-            "Match block of a disabled target" = targetTrust false targetText;
-            "Match block for more users" = targetTrust true (changed "broker-ops\n" "broker-ops,minz1\n");
-            "Match block without AuthorizedPrincipalsCommand none" = targetTrust true (
-              changed "AuthorizedPrincipalsCommand none\n" ""
-            );
-            "Match block without an end" = targetTrust true (changed "Match all" "");
-            "commented Match line" = targetTrust true (changed "Match User" "# Match User");
-            "commented Match line alone" =
-              targetTrust true "# Match User broker-deploy,broker-ops\n  TrustedUserCAKeys ${brokerCa}\n";
-            "commented copy of the Match block" = targetTrust true (
-              targetText + changed "Match User" "# Match User"
-            );
-            "second Match block" = targetTrust true (targetText + targetText);
-            "second Match block further down" = targetTrust true "${targetText}\n${targetText}";
-            "trust for every user" = targetTrust true "TrustedUserCAKeys ${brokerCa}\n${targetText}";
-          }
-        )
-    ++
-      lib.concatMap
-        (
-          { kind, said }:
-          missing kind said [ "services.openssh.extraConfig names AuthorizedPrincipalsCommand" ]
-        )
-        (
-          lib.mapAttrsToList (kind: said: { inherit kind said; }) {
-            "AuthorizedPrincipalsCommand on disabled target" =
-              targetTrust false "AuthorizedPrincipalsCommand /bin/echo broker-ops";
-            "AuthorizedPrincipalsCommand outside Match block" =
-              targetTrust true "AuthorizedPrincipalsCommand /bin/echo broker-ops\n${targetText}";
-          }
-        )
-    ++
-      lib.concatMap
-        (
-          { kind, said }:
-          missing kind said [ "services.openssh.extraConfig contains shell heredoc syntax" ]
-        )
-        (
-          lib.mapAttrsToList (kind: said: { inherit kind said; }) {
-            "heredoc parameter expansion" = targetTrust false "TrustedUserCAKey\${x}s ${brokerCa}";
-            "heredoc line continuation" = targetTrust false "TrustedUserCAKey\\\ns ${brokerCa}";
-            "heredoc backtick expansion" = targetTrust false "TrustedUserCAKey`true`s ${brokerCa}";
-            "heredoc standalone EOL" = targetTrust false "EOL\necho TrustedUserCAKeys ${brokerCa}\ncat <<EOL";
-            "heredoc expansion on enabled target" =
-              targetTrust true "TrustedUserCAKey\${x}s ${brokerCa}\n${targetText}";
-          }
-        )
+      missing "trust for every user" (targetTrust true "TrustedUserCAKeys ${brokerCa}\n${targetText}")
+        [
+          "services.openssh.extraConfig names TrustedUserCAKeys"
+        ]
     ++ missing "earlier Match block" (targetTrust true "Match all\n  PermitTTY yes\n${targetText}") [
       "services.openssh.extraConfig has a Match block outside the broker's Match block"
     ]

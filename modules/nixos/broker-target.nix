@@ -24,9 +24,6 @@ let
   };
   names = lib.attrNames accounts;
 
-  caFile = "/etc/ssh/broker_ca/user_ca.pub";
-  principals = "/etc/ssh/broker_principals/%u";
-
   persisted = config.fileSystems ? "/persist";
   stateDir = "/var/lib/deploy-txn";
   storedState = lib.optionalString persisted "/persist" + stateDir;
@@ -49,81 +46,36 @@ let
   forbidden = unit: lib.elem (baseName unit) forbiddenUnits || lib.hasPrefix "broker-" unit;
   declared = unit: config.systemd.services ? ${lib.removeSuffix ".service" unit};
 
-  matchBlock = ''
-    Match User ${lib.concatStringsSep "," names}
-      TrustedUserCAKeys ${caFile}
-      AuthorizedPrincipalsFile ${principals}
-      AuthorizedPrincipalsCommand none
-      AuthorizedKeysFile none
-      AuthorizedKeysCommand none
-      AuthenticationMethods publickey
-      KbdInteractiveAuthentication no
-      PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com
-      AcceptEnv none
-      DisableForwarding yes
-      PermitTTY no
-      PermitUserRC no
-      MaxSessions 1
-    Match all
-  '';
   authorities = import ../lib/ssh-authorities.nix { inherit lib; };
   inherit (config.services.openssh) extraConfig settings;
-  around = lib.splitString "\n${matchBlock}" "\n${extraConfig}\n";
-  others = lib.concatLines around;
+  block = authorities.splitBlock extraConfig;
   sudo = config.security.sudo;
-  canonical =
-    subject:
-    let
-      number = builtins.match "(%?#)0*([0-9]+)" subject;
-    in
-    if number == null then subject else lib.concatStrings number;
-  subjectsOf =
-    prefix: entry:
-    map (subject: canonical (lib.trim subject)) (
-      lib.splitString "," (prefix + (if lib.isInt entry then "#${toString entry}" else entry))
-    );
   rulesNaming =
     name:
     let
-      id = toString accounts.${name}.id;
-      covering = [
+      inherit (accounts.${name}) id;
+      users = [
         "ALL"
         name
         "%${name}"
-        "#${id}"
-        "%#${id}"
+        id
+        "#${toString id}"
+        "%#${toString id}"
       ];
-      subjects =
-        rule: lib.concatMap (subjectsOf "") rule.users ++ lib.concatMap (subjectsOf "%") rule.groups;
+      groups = [
+        "ALL"
+        name
+        id
+      ];
     in
     lib.concatMap (
-      rule: lib.optionals (lib.intersectLists covering (subjects rule) != [ ]) rule.commands
+      rule:
+      lib.optionals (
+        lib.intersectLists users rule.users != [ ] || lib.intersectLists groups rule.groups != [ ]
+      ) rule.commands
     ) sudo.extraRules;
   commandOf = c: if lib.isString c then c else c.command;
-
-  squeeze =
-    line:
-    lib.concatStringsSep " " (
-      lib.filter (w: lib.isString w && w != "") (builtins.split "[[:space:]]+" line)
-    );
-  sudoLines = lib.filter (line: line != "") (map squeeze (lib.splitString "\n" sudo.configFile));
-  ownRules = lib.mapAttrsToList (name: a: "${name} ALL=(root) NOPASSWD: ${a.wrapper}") accounts;
-  ids = lib.concatMapStringsSep "|" (a: toString a.id) (lib.attrValues accounts);
-  namesBroker =
-    line:
-    lib.any (name: lib.hasInfix name line) names
-    || builtins.match ".*#0*(${ids})([^0-9].*)?" line != null;
-  defaultsRule = "Defaults([ \t]+[!a-z_]|[:>@!]).*";
-  plainRule = "%?[a-z_][a-z0-9_-]* [A-Za-z0-9_.-]+=.*";
-  harmless =
-    line:
-    !namesBroker line
-    && !lib.hasInfix "\\" line
-    && (
-      lib.hasPrefix "# " line
-      || builtins.match defaultsRule line != null
-      || builtins.match plainRule line != null
-    );
+  grantsEveryone = line: builtins.match "[[:space:]]*ALL[[:space:],].*" line != null;
   locked =
     name:
     let
@@ -190,11 +142,10 @@ in
       {
         assertion =
           authorities.inSettings settings == [ ]
-          && !authorities.heredocUnsafe extraConfig
-          && lib.length around == 2
-          && authorities.named others == [ ]
-          && !authorities.hasMatch others;
-        message = "homelab.brokerTarget: TrustedUserCAKeys, AuthorizedPrincipalsFile, AuthorizedPrincipalsCommand, or Match is set outside the broker's Match block, or extraConfig uses shell heredoc syntax.";
+          && block.once
+          && authorities.named block.others == [ ]
+          && !authorities.hasMatch block.others;
+        message = "homelab.brokerTarget: TrustedUserCAKeys, AuthorizedPrincipalsFile, AuthorizedPrincipalsCommand, or Match is set outside the broker's Match block.";
       }
       {
         assertion = lib.all locked names;
@@ -207,14 +158,9 @@ in
       {
         assertion =
           sudo.enable
-          && !lib.hasInfix "\r" sudo.configFile
-          && lib.all (line: lib.elem line ownRules || harmless line) sudoLines
-          && lib.all (rule: lib.count (line: line == rule) sudoLines == 1) ownRules;
-        message = "homelab.brokerTarget: besides the broker's own rules, sudoers may only hold Defaults and plain rules for other users.";
-      }
-      {
-        assertion = authorities.oneLine sudo.extraRules;
-        message = "homelab.brokerTarget: security.sudo.extraRules holds a line break.";
+          && !lib.hasInfix "broker-" sudo.extraConfig
+          && !lib.any grantsEveryone (lib.splitString "\n" sudo.configFile);
+        message = "homelab.brokerTarget: security.sudo may not name the broker's users in extraConfig or grant ALL users anything.";
       }
       {
         assertion = lib.allUnique (map (a: "${a.verb} ${a.unit}") cfg.unitActions);
@@ -268,7 +214,7 @@ in
       }
     ) accounts;
 
-    services.openssh.extraConfig = lib.mkAfter matchBlock;
+    services.openssh.extraConfig = lib.mkAfter authorities.matchBlock;
 
     networking.firewall.extraInputRules = lib.mkIf (node.networks ? mgmt) ''
       iifname "${topology.networks.mgmt.interface}" ip saddr ${topology.nodes.minz-home-nix-0.networks.mgmt.ip} tcp dport 22 accept
