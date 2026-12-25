@@ -147,7 +147,8 @@ def certificates(request: str) -> list[str]:
 def wrapper(request: str, verb: str, unit: str) -> int:
     gate = unifi.succeed("getent passwd broker-ops | cut -d: -f7").strip()
     program = gate.removesuffix("broker-gate") + "broker-unit"
-    code, out = unifi.execute(f"{program} {request} {verb} {unit} 2>&1")
+    cmd = f"sudo -n {program} {request} {verb} {unit}"
+    code, out = unifi.execute(f"su -s /bin/sh broker-ops -c {shlex.quote(cmd)} 2>&1")
     print(f"broker-unit {request} {verb} {unit}: exit {code}: {out.strip()}")
     return int(code)
 
@@ -217,6 +218,19 @@ with subtest("every agent harness gets the same broker MCP server"):
         assert stub.succeed(f"stat -c '%a %U' {HOME}/{name}").strip() == "600 agent", name
     assert stub.succeed(f"stat -c '%a %U' {HOME}/broker").strip() == "700 agent"
     stub.succeed("test -x /etc/profiles/per-user/agent/bin/brokerctl")
+    pid = stub.succeed("systemctl show -P MainPID agent-t3.service").strip()
+    live_env = dict(
+        item.split("=", 1)
+        for item in stub.succeed(f"tr '\\0' '\\n' < /proc/{pid}/environ").splitlines()
+        if "=" in item
+    )
+    for key, expected in entry["env"].items():
+        assert live_env.get(key) == expected, f"agent-t3 {key}: {live_env.get(key)!r} != {expected!r}"
+    assert any(
+        stub.execute(f"test -x {shlex.quote(p)}/brokerctl")[0] == 0
+        for p in live_env.get("PATH", "").split(":")
+        if p
+    ), live_env.get("PATH")
     kept = json.loads(configured(".claude.json"))
     kept["numStartups"] = 3
     stub.succeed(f"printf '%s' {shlex.quote(json.dumps(kept))} > {HOME}/.claude.json")
@@ -292,7 +306,10 @@ with subtest("C4 the record comes before the unit, one request runs once, and a 
     assert said["outcome"] == "unknown", said
     unifi.succeed(f"touch {RELEASE}")
     ended(asked, "ok")
+    mcp_status = tool("broker_status", {"id": asked})
+    assert mcp_status["done"] and mcp_status["outcome"] == "ok", mcp_status
     unifi.wait_until_succeeds(f"""grep -F '"state":"ok"' {STATE}/journal/{asked}.json""", timeout=WAIT)
+    assert wrapper(asked, "unit-restart", DRIFT) == 73
     assert runs() == before + 1, runs()
     assert len(certificates(asked)) == 1
     assert recoveries(broker) == 0

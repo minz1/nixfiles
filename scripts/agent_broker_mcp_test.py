@@ -4,7 +4,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from agent_broker_mcp import install
+from agent_broker_mcp import install, remove
 
 SERVER = {
     "command": "/nix/store/brokerctl/bin/brokerctl",
@@ -74,13 +74,37 @@ class InstallTest(unittest.TestCase):
         self.assertNotIn("/old", "".join(self.written(name) for name in FILES))
 
     def test_leaves_a_file_it_cannot_read_and_still_writes_the_others(self):
-        broken = {".claude.json": "{", ".codex/config.toml": "= 1", ".config/opencode/opencode.json": '{"mcp": 1}'}
+        broken = {
+            ".claude.json": "{",
+            ".codex/config.toml": "= 1",
+            ".config/opencode/opencode.json": '{"mcp": 1}',
+        }
         for name, text in broken.items():
             self.put(name, text)
         self.assertEqual(len(install(SERVER, self.home)), len(broken))
         for name, text in broken.items():
             self.assertEqual(self.written(name), text)
         self.assertIn("broker", json.loads(self.written(".gemini/config/mcp_config.json"))["mcpServers"])
+
+    def test_refuses_inline_toml_mcp_servers_without_corrupting_it(self):
+        inline = 'mcp_servers = { kagi = { command = "k" } }\n'
+        self.put(".codex/config.toml", inline)
+        failures = install(SERVER, self.home)
+        self.assertEqual(len(failures), 1)
+        self.assertEqual(self.written(".codex/config.toml"), inline)
+
+    def test_remove_deletes_only_broker_and_creates_nothing(self):
+        self.assertEqual(remove(self.home), [])
+        for name in FILES:
+            self.assertFalse((self.home / name).exists(), name)
+        self.put(".claude.json", '{"mcpServers": {"kagi": {"command": "k"}}}')
+        self.put(".codex/config.toml", '[mcp_servers.kagi]\ncommand = "k"\n')
+        self.assertEqual(install(SERVER, self.home), [])
+        self.assertEqual(remove(self.home), [])
+        self.assertEqual(list(json.loads(self.written(".claude.json"))["mcpServers"]), ["kagi"])
+        self.assertEqual(list(tomllib.loads(self.written(".codex/config.toml"))["mcp_servers"]), ["kagi"])
+        self.assertEqual(json.loads(self.written(".config/opencode/opencode.json"))["mcp"], {})
+        self.assertEqual(json.loads(self.written(".gemini/config/mcp_config.json"))["mcpServers"], {})
 
 
 if __name__ == "__main__":

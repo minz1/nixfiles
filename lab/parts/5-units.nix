@@ -56,10 +56,6 @@ labTest {
       package = pkgs.writeShellScriptBin "t3" "exec ${pkgs.coreutils}/bin/sleep infinity";
     };
     nixpkgs.overlays = [ (_: _: { inherit (pkgs) brokerctl; }) ];
-    systemd.tmpfiles.rules = [
-      "d /mnt 0755 root root -"
-      "d /run/WSL 0755 root root -"
-    ];
     environment.etc."ssl/internal-ca.crt".text = lib.mkForce identities.certificates.root.pem;
     environment.systemPackages = [
       (pkgs.writers.writePython3Bin "lab-mcp" { flakeIgnore = [ "E501" ]; } (builtins.readFile ./mcp.py))

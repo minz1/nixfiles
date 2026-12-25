@@ -245,8 +245,8 @@ in
           ProtectHome = "tmpfs";
           ProtectSystem = "strict";
           InaccessiblePaths = [
-            "/mnt"
-            "/run/WSL"
+            "-/mnt"
+            "-/run/WSL"
           ];
           PrivateTmp = true;
           PrivateDevices = true;
@@ -284,6 +284,11 @@ in
           ExecStartPre = [ "${lib.getExe brokerMcpInstall} ${brokerMcpServer} ${home}" ];
         };
       };
+    })
+    (lib.mkIf (cfg.enable && !cfg.allowBrokerApi) {
+      systemd.services.agent-t3.serviceConfig.ExecStartPre = [
+        "${lib.getExe brokerMcpInstall} --remove ${home}"
+      ];
     })
   ];
 }

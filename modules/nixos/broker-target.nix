@@ -30,7 +30,12 @@ let
 
   units = map (a: a.unit) cfg.unitActions;
   inherit (import ../lib/broker-unit-actions.nix { inherit lib; }) guardsHost;
-  declared = unit: config.systemd.services ? ${lib.removeSuffix ".service" unit};
+  declared =
+    unit:
+    let
+      name = lib.removeSuffix ".service" unit;
+    in
+    config.systemd.services ? ${name} && config.systemd.services.${name}.enable;
 
   authorities = import ../lib/ssh-authorities.nix { inherit lib; };
   inherit (config.services.openssh) extraConfig settings;

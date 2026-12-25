@@ -523,7 +523,7 @@
                 '';
             broker-unit-actions = import ./modules/nixos/broker-unit-actions-check.nix {
               inherit lib pkgs topology;
-              hosts = nixosConfigurations;
+              hosts = fleetNixosConfigurations;
             };
             broker-sshd = import ./modules/nixos/broker-sshd-check.nix {
               inherit lib pkgs topology;
