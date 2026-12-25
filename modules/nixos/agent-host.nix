@@ -24,10 +24,29 @@ let
       inherit (service) port;
     };
 
+  brokerHost = "minz-broker-0";
   brokerApiEndpoint = {
-    address = topology.nodes.minz-broker-0.networks.incus_bridge.ip;
+    address = topology.nodes.${brokerHost}.networks.incus_bridge.ip;
     port = 8443;
   };
+  brokerDir = "broker";
+  brokerEnvironment = {
+    BROKER_URL = "https://${brokerHost}.internal:${toString brokerApiEndpoint.port}";
+    BROKER_CA = "/etc/ssl/internal-ca.crt";
+    BROKER_CERT = "${home}/${brokerDir}/client.crt";
+    BROKER_KEY = "${home}/${brokerDir}/client.key";
+  };
+  brokerMcpServer = pkgs.writeText "agent-broker-mcp.json" (
+    builtins.toJSON {
+      command = lib.getExe pkgs.brokerctl;
+      args = [ "mcp" ];
+      env = brokerEnvironment;
+    }
+  );
+  brokerMcpInstall = pkgs.writers.writePython3Bin "agent-broker-mcp" {
+    libraries = [ pkgs.python3Packages.tomlkit ];
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ../../scripts/agent_broker_mcp.py);
 
   effectiveEndpoints = lib.unique (
     cfg.allowedEndpoints ++ lib.optional cfg.allowBrokerApi brokerApiEndpoint
@@ -121,129 +140,150 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion =
-          config.users.users.${user}.extraGroups == [ ]
-          && !lib.any (group: lib.elem user group.members) (
-            lib.attrValues (lib.filterAttrs (name: _: name != user) config.users.groups)
-          );
-        message = "homelab.agentHost: ${user} must not be in any group but its own.";
-      }
-      {
-        assertion =
-          lib.intersectLists [
-            "*"
-            user
-            "@${user}"
-          ] config.nix.settings.trusted-users == [ ];
-        message = "homelab.agentHost: ${user} must not be a trusted Nix user.";
-      }
-      {
-        assertion = !(config.networking.nftables.enable && config.networking.nftables.flushRuleset);
-        message = "homelab.agentHost: networking.nftables.flushRuleset would drop the agent egress rules.";
-      }
-    ];
-
-    users.groups.${user}.gid = uid;
-    users.users.${user} = {
-      isNormalUser = true;
-      inherit uid home;
-      group = user;
-      homeMode = "0700";
-      packages = [ cfg.package ];
-    };
-
-    systemd.services.agent-egress = {
-      description = "Block agent traffic to private networks";
-      wantedBy = [ "multi-user.target" ];
-      wants = [ "network-pre.target" ];
-      before = [
-        "network-pre.target"
-        "shutdown.target"
+  config = lib.mkMerge [
+    (lib.mkIf cfg.enable {
+      assertions = [
+        {
+          assertion =
+            config.users.users.${user}.extraGroups == [ ]
+            && !lib.any (group: lib.elem user group.members) (
+              lib.attrValues (lib.filterAttrs (name: _: name != user) config.users.groups)
+            );
+          message = "homelab.agentHost: ${user} must not be in any group but its own.";
+        }
+        {
+          assertion =
+            lib.intersectLists [
+              "*"
+              user
+              "@${user}"
+            ] config.nix.settings.trusted-users == [ ];
+          message = "homelab.agentHost: ${user} must not be a trusted Nix user.";
+        }
+        {
+          assertion = !(config.networking.nftables.enable && config.networking.nftables.flushRuleset);
+          message = "homelab.agentHost: networking.nftables.flushRuleset would drop the agent egress rules.";
+        }
       ];
-      after = [ "nftables.service" ];
-      reloadIfChanged = true;
-      unitConfig.DefaultDependencies = false;
-      conflicts = [ "shutdown.target" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = "${lib.getExe pkgs.nftables} -f ${egressRules}";
-        ExecReload = "${lib.getExe pkgs.nftables} -f ${egressRules}";
-        ExecStop = "${lib.getExe pkgs.nftables} destroy table inet agent-egress";
+
+      users.groups.${user}.gid = uid;
+      users.users.${user} = {
+        isNormalUser = true;
+        inherit uid home;
+        group = user;
+        homeMode = "0700";
+        packages = [ cfg.package ];
       };
-    };
 
-    systemd.services.agent-t3 = {
-      description = "Headless T3 Code server for agents";
-      wantedBy = [ "multi-user.target" ];
-      wants = [ "network-online.target" ];
-      bindsTo = [ "agent-egress.service" ];
-      after = [
-        "agent-egress.service"
-        "network-online.target"
-      ];
-      path = [
-        "/run/current-system/sw"
-        pkgs.bash
-        pkgs.bubblewrap
-        pkgs.git
-        pkgs.openssh
-      ];
-      environment.SHELL = lib.getExe pkgs.bash;
-      serviceConfig = {
-        User = user;
-        Group = user;
-        ExecStart = lib.escapeShellArgs [
-          (lib.getExe cfg.package)
-          "serve"
-          "--host"
-          "127.0.0.1"
-          "--port"
-          (toString cfg.port)
-          "--base-dir"
-          "${home}/t3"
+      systemd.services.agent-egress = {
+        description = "Block agent traffic to private networks";
+        wantedBy = [ "multi-user.target" ];
+        wants = [ "network-pre.target" ];
+        before = [
+          "network-pre.target"
+          "shutdown.target"
         ];
-        StandardOutput = "null";
-        StandardError = "journal";
-        Restart = "on-failure";
-        RestartSec = 5;
-        SuccessExitStatus = 130;
-        MemoryMax = cfg.memoryMax;
-
-        StateDirectory = [
-          "agent-workspace"
-          "agent-workspace/repos"
-          "agent-workspace/t3"
-        ];
-        StateDirectoryMode = "0700";
-        WorkingDirectory = "${home}/repos";
-        UMask = "0077";
-
-        ProtectHome = "tmpfs";
-        ProtectSystem = "strict";
-        InaccessiblePaths = [
-          "/mnt"
-          "/run/WSL"
-        ];
-        PrivateTmp = true;
-        PrivateDevices = true;
-        ProtectProc = "invisible";
-        NoNewPrivileges = true;
-        CapabilityBoundingSet = "";
-        AmbientCapabilities = "";
-        RestrictSUIDSGID = true;
-        RestrictRealtime = true;
-        LockPersonality = true;
-        RestrictAddressFamilies = [
-          "AF_INET"
-          "AF_INET6"
-          "AF_NETLINK"
-          "AF_UNIX"
-        ];
+        after = [ "nftables.service" ];
+        reloadIfChanged = true;
+        unitConfig.DefaultDependencies = false;
+        conflicts = [ "shutdown.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${lib.getExe pkgs.nftables} -f ${egressRules}";
+          ExecReload = "${lib.getExe pkgs.nftables} -f ${egressRules}";
+          ExecStop = "${lib.getExe pkgs.nftables} destroy table inet agent-egress";
+        };
       };
-    };
-  };
+
+      systemd.services.agent-t3 = {
+        description = "Headless T3 Code server for agents";
+        wantedBy = [ "multi-user.target" ];
+        wants = [ "network-online.target" ];
+        bindsTo = [ "agent-egress.service" ];
+        after = [
+          "agent-egress.service"
+          "network-online.target"
+        ];
+        path = [
+          "/run/current-system/sw"
+          pkgs.bash
+          pkgs.bubblewrap
+          pkgs.git
+          pkgs.openssh
+        ];
+        environment.SHELL = lib.getExe pkgs.bash;
+        serviceConfig = {
+          User = user;
+          Group = user;
+          ExecStart = lib.escapeShellArgs [
+            (lib.getExe cfg.package)
+            "serve"
+            "--host"
+            "127.0.0.1"
+            "--port"
+            (toString cfg.port)
+            "--base-dir"
+            "${home}/t3"
+          ];
+          StandardOutput = "null";
+          StandardError = "journal";
+          Restart = "on-failure";
+          RestartSec = 5;
+          SuccessExitStatus = 130;
+          MemoryMax = cfg.memoryMax;
+
+          StateDirectory = [
+            "agent-workspace"
+            "agent-workspace/repos"
+            "agent-workspace/t3"
+          ];
+          StateDirectoryMode = "0700";
+          WorkingDirectory = "${home}/repos";
+          UMask = "0077";
+
+          ProtectHome = "tmpfs";
+          ProtectSystem = "strict";
+          InaccessiblePaths = [
+            "/mnt"
+            "/run/WSL"
+          ];
+          PrivateTmp = true;
+          PrivateDevices = true;
+          ProtectProc = "invisible";
+          NoNewPrivileges = true;
+          CapabilityBoundingSet = "";
+          AmbientCapabilities = "";
+          RestrictSUIDSGID = true;
+          RestrictRealtime = true;
+          LockPersonality = true;
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_INET6"
+            "AF_NETLINK"
+            "AF_UNIX"
+          ];
+        };
+      };
+    })
+    (lib.mkIf (cfg.enable && cfg.allowBrokerApi) {
+      networking.hosts.${brokerApiEndpoint.address} = [ "${brokerHost}.internal" ];
+
+      environment.etc."ssl/internal-ca.crt" = {
+        text = lib.mkDefault (lib.concatMapStrings builtins.readFile (import ../../common/internal-ca.nix));
+        mode = lib.mkDefault "0444";
+      };
+
+      users.users.${user}.packages = [ pkgs.brokerctl ];
+
+      systemd.services.agent-t3 = {
+        path = [ pkgs.brokerctl ];
+        environment = brokerEnvironment;
+        serviceConfig = {
+          StateDirectory = [ "agent-workspace/${brokerDir}" ];
+          ExecStartPre = [ "${lib.getExe brokerMcpInstall} ${brokerMcpServer} ${home}" ];
+        };
+      };
+    })
+  ];
 }

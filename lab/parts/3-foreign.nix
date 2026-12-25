@@ -48,6 +48,7 @@ labTest {
         package = pkgs.hello;
       };
       systemd.services.agent-t3.enable = lib.mkForce false;
+      nixpkgs.overlays = [ (_: _: { inherit (pkgs) brokerctl; }) ];
     };
   };
   testScript = lib.concatStringsSep "\n\n" [

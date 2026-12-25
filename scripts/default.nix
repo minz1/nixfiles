@@ -368,6 +368,7 @@ in
               ps.flake8
               ps.ldap3
               ps.pyyaml
+              ps.tomlkit
             ]))
           ];
         }

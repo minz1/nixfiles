@@ -368,6 +368,7 @@
             nixos-wsl.nixosModules.default
             home-manager.nixosModules.home-manager
             (./hosts + "/${name}/configuration.nix")
+            { nixpkgs.overlays = [ (_: _: { inherit (brokerPrograms) brokerctl; }) ]; }
           ];
         };
 

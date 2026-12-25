@@ -43,6 +43,9 @@ Before deploying, make sure flake.lock is not older than what the fleet runs (co
 - Units with `RefuseManualStop` (auditd daemon) only pick up changes on reboot. Check `systemctl show <unit> -p RefuseManualStop` before assuming a deploy applied. auditd *plugin* changes do apply via its reload.
 - Scripts handed to the owner must assert every precondition before the first stop/copy/write, live in this session's scratchpad with the full path given, and after they run, check the services they touched are up.
 
+## Privileged actions
+An agent with a broker enrollment (`BROKER_URL` is set) asks for owner-approved actions with the `broker_actions`, `broker_request`, `broker_status` and `broker_cancel` MCP tools, or `brokerctl actions` / `brokerctl ask`. Use that instead of looking for another way to run a unit or command the agent isn't allowed to run.
+
 ## Area rules
 
 Each section applies when working on the paths in its heading.
