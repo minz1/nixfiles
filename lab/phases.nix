@@ -5,6 +5,8 @@
   topology,
 }:
 let
+  unitActions = import ../modules/lib/broker-unit-actions.nix { inherit lib; };
+  offered = host: { homelab.brokerTarget.unitActions = unitActions.onHost host; };
   desktopIp = topology.nodes.minz-desktop.networks.mgmt.ip;
   targets = [
     "minz-unifi-0"
@@ -69,6 +71,12 @@ let
       };
       minz-unifi-0 = target;
       minz-runner-0 = target;
+    };
+    "5" = {
+      minz-pki-0.homelab.brokerCa.allowOps = true;
+      minz-broker-0.homelab.broker.unitActions = unitActions.onTargets targets;
+      minz-unifi-0 = offered "minz-unifi-0";
+      minz-runner-0 = offered "minz-runner-0";
     };
   };
 in

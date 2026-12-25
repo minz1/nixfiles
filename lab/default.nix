@@ -255,6 +255,18 @@ let
         roles
         ;
     };
+    "5-units" = import ./parts/5-units.nix {
+      inherit
+        labctl
+        fixtures
+        identities
+        labTest
+        labTopology
+        lib
+        pkgs
+        roles
+        ;
+    };
   };
 
   verdict =
@@ -380,6 +392,7 @@ in
         "4-obs"
         "4-recovery"
       ];
+      "5" = [ "5-units" ];
     };
   };
 }
