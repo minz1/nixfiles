@@ -40,6 +40,11 @@ let
         done < <(jq -nr --argjson files "$files" '$files | to_entries[] | [ .key, .value ] | @tsv')
         sops encrypt --age "$age" --input-type json --output-type yaml plain.json > $out
       '';
+  targetKeys = lib.optionals (options.homelab ? brokerTarget && config.homelab.brokerTarget.enable) [
+    "ssh_host_ed25519_key"
+    "ssh_host_ed25519_key.pub"
+  ];
+  brokered = options.homelab ? broker && config.homelab.broker.targets != [ ];
   brokerFields = pkgs.writeText "lab-broker-fields.json" (
     builtins.toJSON {
       heartbeat_seconds = cfg.heartbeatSeconds;
@@ -63,7 +68,15 @@ let
             ];
           }
           ''
-            jq --slurpfile lab ${brokerFields} '. * $lab[0]' ${path} > $out
+            jq --slurpfile lab ${brokerFields} '. * $lab[0]' ${path} > merged.json
+            keys='{}'
+            for key in ${fixtures}/ssh-host-*.pub; do
+              host=''${key##*/ssh-host-}
+              keys=$(jq -c --arg host "''${host%.pub}" --arg key "$(cut -d ' ' -f 1,2 "$key")" \
+                '.[$host] = $key' <<< "$keys")
+            done
+            jq --argjson keys "$keys" \
+              'if .targets then .targets |= map(.host_key = $keys[.host]) else . end' merged.json > $out
             minz-broker --config $out --check-config
           '';
     in
@@ -190,7 +203,9 @@ in
         gnupg.sshKeyPaths = lib.mkForce [ ];
       };
       system.activationScripts.labAge = "install -m 0400 ${fixtures}/age.txt /run/lab-age.key";
-      system.activationScripts.setupSecrets.deps = [ "labAge" ];
+      system.activationScripts.setupSecrets = lib.mkIf (config.sops.secrets != { }) {
+        deps = [ "labAge" ];
+      };
     }
 
     (lib.mkIf cfg.persistInMemory {
@@ -252,6 +267,31 @@ in
       systemd.timers."acme-renew-${uiCert}".enable = lib.mkForce false;
     })
 
+    (lib.mkIf (targetKeys != [ ]) {
+      system.activationScripts.labHostKey = {
+        deps = [ "etc" ] ++ lib.optional (config.system.activationScripts ? persist-files) "persist-files";
+        text = lib.concatMapStringsSep "\n" (
+          name:
+          "install -m 0600 ${fixtures}/${
+            builtins.replaceStrings [ "ssh_host_ed25519_key" ] [ "ssh-host-${hostName}" ] name
+          } /etc/ssh/${name}"
+        ) targetKeys;
+      };
+    })
+
+    (lib.mkIf (hostName == brokerHost && brokered) {
+      system.activationScripts.labBrokerJwk = {
+        deps = [
+          "users"
+          "groups"
+        ];
+        text = ''
+          install -d -m 0700 -o broker -g broker /persist/var/lib/broker
+          install -m 0400 -o broker -g broker ${fixtures}/broker-ssh.jwk /persist/var/lib/broker/ssh-ca-jwk.json
+        '';
+      };
+    })
+
     (lib.mkIf (hostName == "minz-pki-0") {
       environment.etc."step-ca/certs/root_ca.crt".source =
         lib.mkForce
@@ -259,6 +299,10 @@ in
       environment.etc."step-ca/certs/intermediate_ca.crt".source =
         lib.mkForce "${fixtures}/intermediate.crt";
       lab.secretFiles.step_ca_intermediate_key = "${fixtures}/intermediate.key";
+    })
+
+    (lib.mkIf (hostName == "minz-pki-0" && config.homelab.brokerCa.enable) {
+      system.activationScripts.labUserCa = "install -D -m 0600 ${fixtures}/ssh-user-ca /persist/etc/step-ca-ssh/user_ca";
     })
   ];
 }

@@ -11,6 +11,8 @@ rec {
     broker = ip "minz-broker-0" "incus_bridge";
     obs = ip "minz-obs-0" "incus_bridge";
     pki = ip "minz-pki-0" "incus_bridge";
+    runner = ip "minz-runner-0" "incus_bridge";
+    unifi = ip "minz-unifi-0" "incus_bridge";
   };
 
   vlans = {

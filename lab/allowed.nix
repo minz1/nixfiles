@@ -85,5 +85,14 @@ let
       "unifi-os-server-image"
     ];
   };
+
+  fromPhase4.minz-broker-0 = [
+    (entry "both" "the lab's targets have their own host keys" [
+      "brokerConfig"
+      "targets"
+      "host_key"
+    ])
+  ];
 in
-host: everywhere ++ perHost.${host} or [ ]
+phase: host:
+everywhere ++ perHost.${host} or [ ] ++ (if phase >= 4 then fromPhase4.${host} or [ ] else [ ])

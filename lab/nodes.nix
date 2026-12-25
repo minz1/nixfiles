@@ -25,6 +25,17 @@ let
     startLimitIntervalSec = 0;
   };
 
+  fromPhone = {
+    boot.kernel.sysctl."net.ipv4.conf.all.rp_filter" = 2;
+    systemd.network.networks."10-incus_bridge".routes = [
+      {
+        Destination = "${addresses.broker}/32";
+        PreferredSource = addresses.phone;
+        Scope = "link";
+      }
+    ];
+  };
+
   base = roles: {
     networking = {
       useNetworkd = true;
@@ -123,17 +134,18 @@ in
     systemd.network.networks."10-incus_bridge".routes = [ { Gateway = addresses.gateway; } ];
   };
 
-  direct = {
-    imports = [ (base [ attachments.direct ]) ];
-    boot.kernel.sysctl."net.ipv4.conf.all.rp_filter" = 2;
-    systemd.network.networks."10-incus_bridge".routes = [
-      {
-        Destination = "${addresses.broker}/32";
-        PreferredSource = addresses.phone;
-        Scope = "link";
-      }
-    ];
-  };
+  direct.imports = [
+    (base [ attachments.direct ])
+    fromPhone
+  ];
+
+  everything.imports = [
+    (base [
+      attachments.direct
+      attachments.services
+    ])
+    fromPhone
+  ];
 
   standIns = {
     systemd.services.idp = server (

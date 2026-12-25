@@ -77,12 +77,27 @@ let
     ];
   };
 
+  bareTarget = phase: host: {
+    imports =
+      lib.filter (m: !(lib.isPath m && m == ../hosts + "/${host}/configuration.nix")) (hostModules host)
+      ++ [
+        {
+          _module.args = lib.getAttrs perHost (hostSpecialArgs host);
+          system.stateVersion = "25.11";
+          virtualisation.memorySize = 512;
+        }
+        (phaseSwitches phase host)
+        overrides
+      ];
+  };
+
   labTest =
     {
       name,
       phase,
       hosts,
       others ? { },
+      partly ? [ ],
       globalTimeout ? 240,
       testScript,
     }:
@@ -98,9 +113,18 @@ let
         name = host;
         production = productionAt phase host;
         lab = test.nodes.${host};
-        allowed = allowedDifferences host;
+        allowed = allowedDifferences phase host;
       }) (lib.attrNames hosts);
-      differences = lib.concatMap parity.compare compared;
+      differences =
+        lib.concatMap parity.compare compared
+        ++ lib.concatMap (
+          host:
+          parity.comparePartly {
+            name = host;
+            production = productionAt phase host;
+            lab = test.nodes.${host};
+          }
+        ) partly;
       configs = lib.concatMap parity.configs compared;
       sameConfigs = configParity configs;
       test =
@@ -188,6 +212,43 @@ let
     "3-foreign" = import ./parts/3-foreign.nix {
       inherit
         fixtures
+        labTest
+        labTopology
+        lib
+        pkgs
+        roles
+        ;
+    };
+    "4-ca" = import ./parts/4-ca.nix {
+      labctl = uiLabctl;
+      inherit
+        fixtures
+        labTest
+        labTopology
+        lib
+        pkgs
+        roles
+        ;
+    };
+    "4-obs" = import ./parts/4-obs.nix {
+      labctl = uiLabctl;
+      inherit
+        dummySecret
+        fixtures
+        labTest
+        labTopology
+        lib
+        pkgs
+        roles
+        ;
+    };
+    "4-recovery" = import ./parts/4-recovery.nix {
+      labctl = uiLabctl;
+      inherit
+        bareTarget
+        dummySecret
+        fixtures
+        identities
         labTest
         labTopology
         lib
@@ -315,6 +376,11 @@ in
         "3-api"
         "3-foreign"
         "2-net-phase3"
+      ];
+      "4" = [
+        "4-ca"
+        "4-obs"
+        "4-recovery"
       ];
     };
   };

@@ -1,5 +1,8 @@
 def diff($path; $production; $lab):
   if $production == $lab then empty
+  elif $path == ["brokerConfig", "targets"] and ($production | type) == "array" and ($lab | type) == "array"
+    and ($production | length) == ($lab | length) then
+    range($production | length) as $i | diff($path; $production[$i]; $lab[$i])
   elif ($production | type) == "object" and ($lab | type) == "object" then
     ($production + $lab | keys[]) as $key
     | ($path + [$key]) as $here

@@ -24,6 +24,9 @@ pkgs.runCommand "broker-lab-fixtures"
       [ "$(ssh-keygen -y -f $out/ssh-$key | cut -d ' ' -f 1,2)" = "$(cat $out/ssh-$key.pub)" ]
     done
     [ "$(age-keygen -y $out/age.txt)" = "$age" ]
+    for target in minz-unifi-0 minz-runner-0; do
+      ssh-keygen -q -t ed25519 -N "" -C "" -f $out/ssh-host-$target
+    done
     [ "$(nix --extra-experimental-features nix-command key convert-secret-to-public < $out/cache.secret)" = "$cache_key" ]
     openssl verify -CAfile $out/root.crt $out/intermediate.crt
     openssl verify -CAfile $out/root.crt -untrusted $out/intermediate.crt $out/services.crt

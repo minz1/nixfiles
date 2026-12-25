@@ -6,6 +6,16 @@
 }:
 let
   desktopIp = topology.nodes.minz-desktop.networks.mgmt.ip;
+  targets = [
+    "minz-unifi-0"
+    "minz-runner-0"
+  ];
+  placeholderKey =
+    letter: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA${lib.concatStrings (lib.genList (_: letter) 42)}";
+  target.homelab.brokerTarget = {
+    enable = true;
+    caPublicKey = builtins.toFile "user_ca.pub" "${identities.ssh.user-ca.public}\n";
+  };
   switches = {
     "3" = {
       minz-broker-0 = {
@@ -34,6 +44,31 @@ let
       minz-obs-0 = {
         homelab.brokerAlerts.apiAuthFailed = true;
       };
+    };
+    "4" = {
+      minz-pki-0.homelab = {
+        brokerCa = {
+          enable = true;
+          brokeredHosts = targets;
+          jwk = identities.jwks.broker-ssh;
+        };
+        brokerEvidence.enable = true;
+      };
+      minz-broker-0.homelab.broker = {
+        inherit targets;
+        hostKeys = lib.listToAttrs (
+          lib.zipListsWith (host: letter: lib.nameValuePair host (placeholderKey letter)) targets [
+            "a"
+            "b"
+          ]
+        );
+      };
+      minz-obs-0.homelab.brokerAlerts = {
+        caFingerprint = identities.ssh.user-ca.fingerprint;
+        brokeredHosts = targets;
+      };
+      minz-unifi-0 = target;
+      minz-runner-0 = target;
     };
   };
 in

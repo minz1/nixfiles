@@ -15,6 +15,43 @@ let
     ]
     || lib.any (p: lib.hasPrefix p name) unitPrefixes;
 
+  accessOf = c: {
+    sshd = {
+      inherit (c.services.openssh)
+        authorizedKeysCommand
+        authorizedKeysFiles
+        enable
+        extraConfig
+        listenAddresses
+        openFirewall
+        ports
+        settings
+        ;
+    };
+    sudo = {
+      inherit (c.security.sudo) enable extraConfig wheelNeedsPassword;
+      rules = map (r: { inherit (r) commands groups users; }) c.security.sudo.extraRules;
+    };
+    users = lib.mapAttrs (_: u: {
+      inherit (u)
+        extraGroups
+        group
+        isNormalUser
+        uid
+        ;
+      inherit (u.openssh.authorizedKeys) keyFiles keys;
+    }) c.users.users;
+    groups = lib.mapAttrs (_: g: { inherit (g) gid members; }) c.users.groups;
+    trustedNixUsers = c.nix.settings.trusted-users;
+  };
+
+  narrow =
+    c:
+    plain {
+      access = accessOf c;
+      brokerTarget = c.homelab.brokerTarget;
+    };
+
   probe =
     c:
     let
@@ -55,35 +92,7 @@ let
         };
       };
       caddy = c.services.caddy.settings;
-      access = {
-        sshd = {
-          inherit (c.services.openssh)
-            authorizedKeysCommand
-            authorizedKeysFiles
-            enable
-            extraConfig
-            listenAddresses
-            openFirewall
-            ports
-            settings
-            ;
-        };
-        sudo = {
-          inherit (c.security.sudo) enable extraConfig wheelNeedsPassword;
-          rules = map (r: { inherit (r) commands groups users; }) c.security.sudo.extraRules;
-        };
-        users = lib.mapAttrs (_: u: {
-          inherit (u)
-            extraGroups
-            group
-            isNormalUser
-            uid
-            ;
-          inherit (u.openssh.authorizedKeys) keyFiles keys;
-        }) c.users.users;
-        groups = lib.mapAttrs (_: g: { inherit (g) gid members; }) c.users.groups;
-        trustedNixUsers = c.nix.settings.trusted-users;
-      };
+      access = accessOf c;
       audit = {
         inherit (c.security.audit) enable rules;
       };
@@ -160,6 +169,30 @@ let
 in
 {
   inherit probe;
+
+  comparePartly =
+    {
+      name,
+      production,
+      lab,
+    }:
+    let
+      workloadAccount =
+        d:
+        d.side == "production"
+        && lib.elem (lib.take 2 d.path) [
+          [
+            "access"
+            "users"
+          ]
+          [
+            "access"
+            "groups"
+          ]
+        ];
+      found = lib.filter (d: !workloadAccount d) (diff [ ] (narrow production) (narrow lab));
+    in
+    map (d: "${name}: ${show d} differs: ${d.text}") found;
 
   compare =
     {
