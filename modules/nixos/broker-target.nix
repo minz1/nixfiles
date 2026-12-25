@@ -272,6 +272,7 @@ in
     '';
 
     environment.systemPackages = lib.mkIf transactions [ pkgs.deploy-txn ];
+    nix.settings.fsync-store-paths = lib.mkIf transactions true;
 
     systemd.services = lib.mkIf transactions {
       "deploy-txn@" = untouched // {
