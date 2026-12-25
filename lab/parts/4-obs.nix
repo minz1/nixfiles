@@ -5,6 +5,7 @@
   labTopology,
   labctl,
   lib,
+  phase,
   pkgs,
   roles,
 }:
@@ -20,14 +21,15 @@ let
       ;
     audit = "${../../scripts/broker_audit.py}";
     fixtures = "${fixtures}";
+    phase = toString phase;
     python = lib.getExe pkgs.python3;
     secret = dummySecret;
     sqlite = lib.getExe pkgs.sqlite;
   };
 in
 labTest {
-  name = "4-obs";
-  phase = 4;
+  name = "4-obs" + lib.optionalString (phase != 4) "-phase${toString phase}";
+  inherit phase;
   globalTimeout = 900;
   hosts = {
     minz-broker-0 = {

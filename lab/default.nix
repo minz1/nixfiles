@@ -173,6 +173,22 @@ let
         ;
     };
 
+  fourObs =
+    phase:
+    import ./parts/4-obs.nix {
+      inherit
+        labctl
+        dummySecret
+        fixtures
+        labTest
+        labTopology
+        lib
+        phase
+        pkgs
+        roles
+        ;
+    };
+
   tests = {
     "0-smoke" = import ./parts/0-smoke.nix {
       inherit
@@ -229,18 +245,8 @@ let
         roles
         ;
     };
-    "4-obs" = import ./parts/4-obs.nix {
-      inherit
-        labctl
-        dummySecret
-        fixtures
-        labTest
-        labTopology
-        lib
-        pkgs
-        roles
-        ;
-    };
+    "4-obs" = fourObs 4;
+    "4-obs-phase6" = fourObs 6;
     "4-recovery" = import ./parts/4-recovery.nix {
       inherit
         labctl
@@ -393,6 +399,7 @@ in
         "4-recovery"
       ];
       "5" = [ "5-units" ];
+      "6" = [ "4-obs-phase6" ];
     };
   };
 }

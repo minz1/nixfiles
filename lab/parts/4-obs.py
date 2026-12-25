@@ -25,6 +25,8 @@ RULES = {
     "ssh-keys-file-write": "loki",
     "svc-exec-shell": "loki",
 }
+if int(LAB["phase"]) >= 6:
+    RULES |= {"deploy-txn-needs-owner": "loki", "unexpected-systemd-run": "loki"}
 
 alerts = Alerts(obs, LAB["secret"])
 
@@ -164,6 +166,60 @@ with subtest("every broker rule evaluates, and is quiet on a healthy fleet"):
         if uid not in ("broker-unanchored", "svc-exec-shell"):
             with obs.nested(f"waiting for {uid} to be quiet"):
                 retry(lambda _last: not fires(uid), timeout=WAIT)
+
+if int(LAB["phase"]) >= 6:
+    DEPLOYS = '{unit=~"deploy-txn.*"}'
+    PRIVILEGED = AUDISP + ' |= "key=\\"privesc\\""'
+    DEPLOY_STATE = "/var/lib/deploy-txn"
+
+    def as_login(command: str) -> int:
+        logged_in = f"echo 1102 > /proc/self/loginuid && {command}"
+        return int(unifi.execute(f"bash -c {shlex.quote(logged_in)}")[0])
+
+    with subtest("R2 starting the deployment units is no unexpected systemd-run, a real one is"):
+        since = nanoseconds()
+        asked = "req_" + "6" * 26
+        assert as_login(f"systemctl start deploy-txn@{asked}.service") != 0
+        assert as_login(f"systemctl start deploy-txn-rollback@{asked}.timer") == 0
+        assert as_login(f"systemctl stop deploy-txn-rollback@{asked}.timer") == 0
+        alerts.wait_loki("minz-unifi-0", DEPLOYS + ' |= "not open"', since)
+        for verb in ("start", "stop"):
+            wanted = f'{PRIVILEGED} |= "comm=\\"systemctl\\""'
+            with obs.nested(f"waiting for the audit lines of systemctl {verb}"):
+                retry(lambda _last: len(alerts.loki("minz-unifi-0", wanted, since)) >= 3, timeout=WAIT)
+        quiet("unexpected-systemd-run")
+        assert as_login("systemd-run --wait true") == 0
+        wait_fires("unexpected-systemd-run")
+
+    with subtest("a deployment that needs the owner fires, and nothing before it does"):
+        assert alerts.matches("deploy-txn-needs-owner", RULES["deploy-txn-needs-owner"]) == [], "deploy-txn-needs-owner has data before its cause"
+        system = unifi.succeed("readlink /run/current-system").strip()
+        stuck = {
+            "schema": 1,
+            "id": "req_" + "7" * 26,
+            "owner": "broker",
+            "state": "switching",
+            "commit": "2" * 40,
+            "manifest_sha256": "3" * 64,
+            "release_seq": 1,
+            "previous_toplevel": f"/nix/store/{'0' * 32}-nixos-system-minz-unifi-0-26.05.20260101.abcdef0",
+            "previous_generation": 1,
+            "new_toplevel": system,
+            "boot_id": "00000000-0000-0000-0000-000000000000",
+            "started_at": "2026-01-01T00:00:00Z",
+            "updated_at": "2026-01-01T00:00:00Z",
+        }
+        text = json.dumps(stuck, sort_keys=True, separators=(",", ":"))
+        unifi.succeed(
+            f"printf %s {shlex.quote(text)} > {DEPLOY_STATE}/current.json",
+            "systemctl stop deploy-txn-recover.service",
+            "rm /run/deploy-txn-recovered",
+        )
+        unifi.fail("systemctl start deploy-txn-recover.service")
+        assert json.loads(unifi.succeed(f"cat {DEPLOY_STATE}/current.json"))["state"] == "needs_owner"
+        wait_fires("deploy-txn-needs-owner")
+        shown_state("deploy-txn-needs-owner", "firing", 0)
+        unifi.succeed(f"rm {DEPLOY_STATE}/current.json", "systemctl reset-failed")
 
 with subtest("S19 a mint runs no shell on the CA host, and head.json is readable"):
     user = pki.succeed("systemctl show -P User broker-evidence.service").strip()
