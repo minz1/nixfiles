@@ -151,7 +151,7 @@ in
     targets = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = fleet.withRole "brokered";
-      defaultText = lib.literalExpression "" fleet.withRole "brokered" "";
+      defaultText = lib.literalExpression ''fleet.withRole "brokered"'';
       description = "Hosts the broker reads and acts on over SSH; any entry turns on the SSH CA and the evidence check.";
     };
 
@@ -303,7 +303,7 @@ in
       reloadServices = [ "broker.service" ];
     };
 
-    security.acme.certs."${hostName}.internal".reloadServices = lib.mkIf cfg.apiListener [
+    security.acme.certs."${hostName}.internal".reloadServices = lib.mkIf usesInternalCert [
       "broker.service"
     ];
 
