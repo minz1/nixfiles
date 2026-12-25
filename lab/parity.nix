@@ -107,6 +107,9 @@ let
         }) c.systemd.sockets;
         services = lib.mapAttrs (_: s: s.enable) c.systemd.services;
         timers = lib.mapAttrs (_: t: t.enable) c.systemd.timers;
+        timerConfig = lib.mapAttrs (_: t: t.timerConfig) (
+          lib.filterAttrs (name: _: followed name) c.systemd.timers
+        );
         serviceConfig = lib.mapAttrs (name: s: settled name s.serviceConfig) (
           lib.filterAttrs (name: _: followed name) c.systemd.services
         );
@@ -114,6 +117,10 @@ let
           inherit (n) address gateway matchConfig;
         }) c.systemd.network.networks;
       };
+      deployTxn = lib.mapAttrs (_: e: e.text) (
+        lib.filterAttrs (name: _: lib.hasPrefix "deploy-txn/" name) c.environment.etc
+      );
+      deployLock = c.system.preSwitchChecks.deployTxn or null;
       timesyncd = c.services.timesyncd.enable;
       stepCa = lib.optionalAttrs c.services.step-ca.enable c.services.step-ca.settings;
       grafana = lib.optionalAttrs c.services.grafana.enable {

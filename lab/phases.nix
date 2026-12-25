@@ -18,6 +18,9 @@ let
     enable = true;
     caPublicKey = builtins.toFile "user_ca.pub" "${identities.ssh.user-ca.public}\n";
   };
+  deployable.homelab.brokerTarget.publisherKeys = [
+    { inherit (identities.publishers.manifest) id public_key; }
+  ];
   switches = {
     "3" = {
       minz-broker-0 = {
@@ -77,6 +80,12 @@ let
       minz-broker-0.homelab.broker.unitActions = unitActions.onTargets targets;
       minz-unifi-0 = offered "minz-unifi-0";
       minz-runner-0 = offered "minz-runner-0";
+    };
+    "6" = {
+      minz-pki-0.homelab.brokerCa.allowActivate = true;
+      minz-obs-0.homelab.brokerAlerts.deployTxn = true;
+      minz-unifi-0 = deployable;
+      minz-runner-0 = deployable;
     };
   };
 in
