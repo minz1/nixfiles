@@ -189,6 +189,18 @@ let
         ;
     };
 
+  onTarget = import ./parts/6-target.nix {
+    inherit
+      fixtures
+      identities
+      labTest
+      labTopology
+      lib
+      pkgs
+      roles
+      ;
+  };
+
   tests = {
     "0-smoke" = import ./parts/0-smoke.nix {
       inherit
@@ -273,6 +285,23 @@ let
         roles
         ;
     };
+    "6-verify" = onTarget { name = "6-verify"; };
+    "6-lock" = onTarget {
+      name = "6-lock";
+      known = {
+        hub = labTopology.addresses.edgeMgmt;
+        gateway = labTopology.addresses.gatewayMgmt;
+      };
+      others = {
+        vps = import ./parts/vps.nix {
+          inherit identities pkgs roles;
+          authorities = import ../modules/lib/ssh-authorities.nix { inherit lib; };
+        };
+        wan = roles.gateway;
+      };
+    };
+    "6-power-switch" = onTarget { name = "6-power-switch"; };
+    "6-power-commit" = onTarget { name = "6-power-commit"; };
   };
 
   verdict =
@@ -399,7 +428,13 @@ in
         "4-recovery"
       ];
       "5" = [ "5-units" ];
-      "6" = [ "4-obs-phase6" ];
+      "6" = [
+        "6-verify"
+        "6-lock"
+        "6-power-switch"
+        "6-power-commit"
+        "4-obs-phase6"
+      ];
     };
   };
 }

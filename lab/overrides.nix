@@ -90,6 +90,21 @@ let
         );
       };
   uiCert = "broker.minz1.com";
+  ownName = "${hostName}.internal";
+  ownCertificate =
+    pkgs.runCommand "lab-certificate-${hostName}" { nativeBuildInputs = [ pkgs.openssl ]; }
+      ''
+        mkdir $out
+        openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=${ownName} \
+          -keyout $out/key.pem -out request.pem
+        printf 'subjectAltName=DNS:%s,IP:%s\nextendedKeyUsage=serverAuth,clientAuth\n' \
+          ${ownName} ${node.networks.incus_bridge.ip} > extensions
+        openssl x509 -req -in request.pem -days 3650 -extfile extensions -out $out/cert.pem \
+          -CA ${fixtures}/intermediate.crt -CAkey ${fixtures}/intermediate.key
+        openssl verify -CAfile ${fixtures}/root.crt -untrusted ${fixtures}/intermediate.crt $out/cert.pem
+        cat $out/cert.pem ${fixtures}/intermediate.crt > $out/fullchain.pem
+        chmod a+r $out/key.pem
+      '';
 
   unrelated = {
     minz-obs-0 = {
@@ -140,6 +155,11 @@ in
       type = lib.types.bool;
       default = false;
       description = "Boot through systemd-boot from a disk that survives a power cut.";
+    };
+    ownCertificate = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Give the host a certificate of the lab's CA, for parts without step-ca.";
     };
   };
 
@@ -234,7 +254,34 @@ in
         useEFIBoot = true;
         diskSize = 8192;
       };
-      boot.growPartition = true;
+      system.activationScripts.labGrow = ''
+        (
+          export PATH=${
+            lib.makeBinPath [
+              pkgs.cloud-utils.guest
+              pkgs.coreutils
+              pkgs.gawk
+              pkgs.gnugrep
+              pkgs.gnused
+              pkgs.e2fsprogs
+              pkgs.util-linux
+            ]
+          }
+          growpart /dev/vda 2 || [ $? -eq 1 ]
+          resize2fs /dev/vda2
+        )
+      '';
+    })
+
+    (lib.mkIf cfg.ownCertificate {
+      systemd.services."acme-${ownName}".script = lib.mkForce ''
+        install -m 0640 ${ownCertificate}/key.pem out/key.pem
+        install -m 0640 ${fixtures}/intermediate.crt out/chain.pem
+        install -m 0640 ${ownCertificate}/fullchain.pem out/fullchain.pem
+        install -m 0640 ${ownCertificate}/fullchain.pem out/cert.pem
+        cat out/key.pem out/fullchain.pem > out/full.pem
+      '';
+      systemd.services."acme-order-renew-${ownName}".script = lib.mkForce "test -e out/fullchain.pem";
     })
 
     (lib.optionalAttrs (options.homelab ? agentHost) {
@@ -267,7 +314,20 @@ in
       systemd.timers."acme-renew-${uiCert}".enable = lib.mkForce false;
     })
 
-    (lib.mkIf (targetKeys != [ ]) {
+    (lib.mkIf (targetKeys != [ ] && cfg.bootable) {
+      system.activationScripts.persist-files.deps = [ "labHostKey" ];
+      system.activationScripts.labHostKey = lib.concatMapStringsSep "\n" (
+        name:
+        let
+          key = "${fixtures}/${
+            builtins.replaceStrings [ "ssh_host_ed25519_key" ] [ "ssh-host-${hostName}" ] name
+          }";
+        in
+        "${pkgs.diffutils}/bin/cmp -s ${key} /persist/etc/ssh/${name} || install -D -m 0600 ${key} /persist/etc/ssh/${name}"
+      ) targetKeys;
+    })
+
+    (lib.mkIf (targetKeys != [ ] && !cfg.bootable) {
       system.activationScripts.labHostKey = {
         deps = [ "etc" ] ++ lib.optional (config.system.activationScripts ? persist-files) "persist-files";
         text = lib.concatMapStringsSep "\n" (
