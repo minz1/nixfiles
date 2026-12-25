@@ -41,11 +41,10 @@ let
       ;
   };
   dummySecret = "lab-dummy-0123456789abcdef0123456789";
-  uiLabctl = import ./labctl-ui.nix labctl;
   roles = import ./nodes.nix {
     brokerConfig = failClosed.configOf nixosConfigurations.${failClosed.brokerHost};
-    labctl = uiLabctl;
     inherit
+      labctl
       dummySecret
       labTopology
       lib
@@ -176,8 +175,8 @@ let
 
   tests = {
     "0-smoke" = import ./parts/0-smoke.nix {
-      labctl = uiLabctl;
       inherit
+        labctl
         fixtures
         identities
         labTest
@@ -220,8 +219,8 @@ let
         ;
     };
     "4-ca" = import ./parts/4-ca.nix {
-      labctl = uiLabctl;
       inherit
+        labctl
         fixtures
         labTest
         labTopology
@@ -231,8 +230,8 @@ let
         ;
     };
     "4-obs" = import ./parts/4-obs.nix {
-      labctl = uiLabctl;
       inherit
+        labctl
         dummySecret
         fixtures
         labTest
@@ -243,8 +242,8 @@ let
         ;
     };
     "4-recovery" = import ./parts/4-recovery.nix {
-      labctl = uiLabctl;
       inherit
+        labctl
         bareTarget
         dummySecret
         fixtures
@@ -363,8 +362,7 @@ in
   };
 
   brokerLab = {
-    inherit fixtures;
-    labctl = uiLabctl;
+    inherit fixtures labctl;
     parts = lib.mapAttrs (_: t: t.checked) tests;
     phases = {
       "0" = [ "0-smoke" ];
