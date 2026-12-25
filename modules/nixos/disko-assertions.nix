@@ -1,15 +1,24 @@
 { config, lib, ... }:
 let
   datasets = lib.concatMap (pool: lib.attrValues pool.datasets) (
-    lib.attrValues config.disko.devices.zpool
+    lib.attrValues (config.disko.devices.zpool or { })
+  );
+  partitions = lib.concatLists (
+    lib.mapAttrsToList (
+      diskName: disk:
+      lib.mapAttrsToList (partName: part: {
+        name = "${diskName}.${partName}";
+        size = part.size or null;
+      }) (if builtins.isAttrs (disk.content or null) then disk.content.partitions or { } else { })
+    ) (config.disko.devices.disk or { })
   );
   racing = map (d: d.name) (
     lib.filter (
       d: d.type == "zfs_fs" && d.mountpoint != null && d.options.canmount or null != "noauto"
     ) datasets
   );
-  binarySized = map (d: d.name) (
-    lib.filter (d: lib.hasSuffix "iB" (toString (d.size or null))) datasets
+  binarySized = map (x: x.name) (
+    lib.filter (x: lib.hasSuffix "iB" (toString (x.size or null))) (datasets ++ partitions)
   );
 in
 {
