@@ -1,0 +1,13 @@
+[
+  "broker-agent-ca"
+  "broker-cache-key"
+  "broker-ceiling"
+  "broker-sshd"
+  "check-secrets-encrypted"
+  "fleet-negative"
+  "fleet-output"
+  "internal-proxy-assertions"
+  "sops-policy"
+  "sops-policy-test"
+  "wg-sources-assertions"
+]

@@ -15,6 +15,11 @@ let
     enable = true;
     caPublicKey = builtins.toFile "user_ca.pub" "";
     unitActions = [ action ];
+    publisherKeys = [ publisher ];
+  };
+  publisher = {
+    id = "publisher-1";
+    public_key = lib.concatStrings (lib.genList (_: "A") 43);
   };
   inherit (import ../lib/ssh-authorities.nix { inherit lib; }) caFile principals;
   sshdText = enabled.services.openssh.extraConfig;
@@ -120,6 +125,7 @@ in
         ];
     "lists an action twice".homelab.brokerTarget.unitActions = [ action ];
     "guards this host".homelab.brokerTarget.unitActions = [ (action // { unit = "sshd.service"; }) ];
+    "lists a key ID twice".homelab.brokerTarget.publisherKeys = [ publisher ];
     "doesn't have".homelab.brokerTarget.unitActions = [ (action // { unit = "ghost.service"; }) ];
   };
 
