@@ -408,6 +408,7 @@
               "broker-ceiling"
               "broker-fail-closed"
               "broker-lab-isolation"
+              "broker-sshd"
               "fleet-negative"
               "fleet-output"
               "minz-broker"
@@ -518,6 +519,11 @@
                   }
                   touch $out
                 '';
+            broker-sshd = import ./modules/nixos/broker-sshd-check.nix {
+              inherit lib pkgs topology;
+              hosts = fleetNixosConfigurations;
+              fingerprintFile = ./hosts/minz-pki-0 + "/ssh_user_ca.fingerprint";
+            };
             fleet-unit = pkgs.runCommand "fleet-unit" { } (
               if t.unit == [ ] && t.positive then
                 "touch $out"
