@@ -77,6 +77,7 @@ in
         Match User broker-deploy,broker-ops
           TrustedUserCAKeys ${brokerCa}
           AuthorizedPrincipalsFile /etc/ssh/broker_principals/%u
+          AuthorizedPrincipalsCommand none
           AuthorizedKeysFile none
           AuthorizedKeysCommand none
           AuthenticationMethods publickey
@@ -102,6 +103,10 @@ in
         map (k: "${name}: services.openssh.extraConfig names ${k}, only the broker's Match block may") (
           sshAuthorities.named others
         )
+        ++ lib.optional (sshAuthorities.heredocUnsafe extraConfig) "${name}: services.openssh.extraConfig contains shell heredoc syntax"
+        ++ lib.optional (
+          targeted && sshAuthorities.hasMatch others
+        ) "${name}: services.openssh.extraConfig has a Match block outside the broker's Match block"
         ++ map (
           k:
           "${name}: services.openssh.settings holds ${builtins.toJSON k}, which could give sshd another authority"

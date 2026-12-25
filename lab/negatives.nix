@@ -552,6 +552,7 @@ let
   settingsCases =
     spurious "harmless sshd settings" (settingsTrust {
       AcceptEnv = [ "LANG" ];
+      AuthorizedPrincipalsCommand = "none";
       AuthorizedPrincipalsFile = "none";
       Banner = null;
       PermitRootLogin = "no";
@@ -568,6 +569,7 @@ let
         )
         [
           { Banner = "/etc/issue\nTrustedUserCAKeys ${brokerCa}"; }
+          { Banner = "/etc/issue\nAuthorizedPrincipalsCommand /bin/echo broker-ops"; }
           { Banner = "/etc/issue\nMaxSessions 9"; }
           { Banner = "/etc/issue\r"; }
           { AcceptEnv = [ "LANG\nAuthorizedPrincipalsFile /etc/ssh/broker_principals/%u" ]; }
@@ -575,6 +577,11 @@ let
           { "TrustedUserCAKeys=${brokerCa} #" = "y"; }
           { "LogVerbose\nX11UseLocalhost" = "yes"; }
           { AuthorizedPrincipalsFile = "/etc/ssh/broker_principals/%u"; }
+          { AuthorizedPrincipalsCommand = "/bin/echo broker-ops"; }
+          { authorizedprincipalscommand = "/bin/echo broker-ops"; }
+          { AuthorizedPrincipalsCommandUser = "nobody"; }
+          { Match = "all"; }
+          { Nested."a\nb" = "c"; }
           { Include = "/etc/ssh/more.conf"; }
         ];
   changed = from: to: builtins.replaceStrings [ from ] [ to ] targetText;
@@ -590,6 +597,9 @@ let
           lib.mapAttrsToList (kind: said: { inherit kind said; }) {
             "Match block of a disabled target" = targetTrust false targetText;
             "Match block for more users" = targetTrust true (changed "broker-ops\n" "broker-ops,minz1\n");
+            "Match block without AuthorizedPrincipalsCommand none" = targetTrust true (
+              changed "AuthorizedPrincipalsCommand none\n" ""
+            );
             "Match block without an end" = targetTrust true (changed "Match all" "");
             "commented Match line" = targetTrust true (changed "Match User" "# Match User");
             "commented Match line alone" =
@@ -602,6 +612,39 @@ let
             "trust for every user" = targetTrust true "TrustedUserCAKeys ${brokerCa}\n${targetText}";
           }
         )
+    ++
+      lib.concatMap
+        (
+          { kind, said }:
+          missing kind said [ "services.openssh.extraConfig names AuthorizedPrincipalsCommand" ]
+        )
+        (
+          lib.mapAttrsToList (kind: said: { inherit kind said; }) {
+            "AuthorizedPrincipalsCommand on disabled target" =
+              targetTrust false "AuthorizedPrincipalsCommand /bin/echo broker-ops";
+            "AuthorizedPrincipalsCommand outside Match block" =
+              targetTrust true "AuthorizedPrincipalsCommand /bin/echo broker-ops\n${targetText}";
+          }
+        )
+    ++
+      lib.concatMap
+        (
+          { kind, said }:
+          missing kind said [ "services.openssh.extraConfig contains shell heredoc syntax" ]
+        )
+        (
+          lib.mapAttrsToList (kind: said: { inherit kind said; }) {
+            "heredoc parameter expansion" = targetTrust false "TrustedUserCAKey\${x}s ${brokerCa}";
+            "heredoc line continuation" = targetTrust false "TrustedUserCAKey\\\ns ${brokerCa}";
+            "heredoc backtick expansion" = targetTrust false "TrustedUserCAKey`true`s ${brokerCa}";
+            "heredoc standalone EOL" = targetTrust false "EOL\necho TrustedUserCAKeys ${brokerCa}\ncat <<EOL";
+            "heredoc expansion on enabled target" =
+              targetTrust true "TrustedUserCAKey\${x}s ${brokerCa}\n${targetText}";
+          }
+        )
+    ++ missing "earlier Match block" (targetTrust true "Match all\n  PermitTTY yes\n${targetText}") [
+      "services.openssh.extraConfig has a Match block outside the broker's Match block"
+    ]
     ++ missing "unmanaged CA file" (authorities.unreadable {
       ${baseHost} = targetHost.extendModules {
         modules = [ { environment.etc."ssh/broker_ca/user_ca.pub".enable = lib.mkForce false; } ];

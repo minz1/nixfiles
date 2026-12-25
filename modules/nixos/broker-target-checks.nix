@@ -47,6 +47,7 @@ let
     authenticationmethods = "publickey";
     authorizedkeyscommand = "none";
     authorizedkeysfile = "none";
+    authorizedprincipalscommand = "none";
     authorizedprincipalsfile = principals;
     disableforwarding = "yes";
     kbdinteractiveauthentication = "no";
@@ -58,6 +59,7 @@ let
   };
   everyoneElse = {
     acceptenv = "LANG";
+    authorizedprincipalscommand = "none";
     authorizedprincipalsfile = "none";
     disableforwarding = "no";
     kbdinteractiveauthentication = "yes";
@@ -79,16 +81,21 @@ in
 {
   broker-target-assertions = assertionCheck "broker-target-assertions" host open {
     "needs homelab.brokerTarget.caPublicKey".homelab.brokerTarget.caPublicKey = lib.mkForce null;
-    "TrustedUserCAKeys or AuthorizedPrincipalsFile is set outside the broker's Match block" =
+    "TrustedUserCAKeys, AuthorizedPrincipalsFile, AuthorizedPrincipalsCommand, or Match is set outside the broker's Match block, or extraConfig uses shell heredoc syntax" =
       map (settings: { services.openssh = { inherit settings; }; }) [
         { TrustedUserCAKeys = caFile; }
         { trustedusercakeys = caFile; }
         { AuthorizedPrincipalsFile = lib.mkForce principals; }
         { authorizedprincipalsfile = principals; }
+        { AuthorizedPrincipalsCommand = "/bin/echo broker-ops"; }
+        { authorizedprincipalscommand = "/bin/echo broker-ops"; }
+        { AuthorizedPrincipalsCommandUser = "nobody"; }
+        { Match = "all"; }
         { "TrustedUserCAKeys=${caFile}\n#x" = "y"; }
         { "TrustedUserCAKeys=${caFile} #" = "y"; }
         { "LogVerbose\nX11UseLocalhost" = "yes"; }
         { Banner = "/etc/issue\nTrustedUserCAKeys ${caFile}"; }
+        { Banner = "/etc/issue\nAuthorizedPrincipalsCommand /bin/echo broker-ops"; }
         { Banner = "/etc/issue\nMaxSessions 9"; }
         { Banner = "/etc/issue\r"; }
         { AcceptEnv = lib.mkForce [ "LANG\nAuthorizedPrincipalsFile ${principals}" ]; }
@@ -96,11 +103,21 @@ in
       ]
       ++ map (extraConfig: { services.openssh = { inherit extraConfig; }; }) [
         "trustedusercakeys ${caFile}"
+        "AuthorizedPrincipalsCommand /bin/echo broker-ops"
+        "authorizedprincipalscommand /bin/echo broker-ops"
         "Include /etc/ssh/more.conf"
+        "TrustedUserCAKey\${x}s ${caFile}"
+        "TrustedUserCAKey\\\ns ${caFile}"
+        "TrustedUserCAKey`true`s ${caFile}"
+        "EOL\necho TrustedUserCAKeys ${caFile}\ncat <<EOL"
+        "EOL"
+        "Match all\n  PermitTTY yes"
+        "  match User broker-ops\n  PermitTTY yes"
         (lib.mkAfter sshdText)
         (lib.mkForce "TrustedUserCAKeys ${caFile}\nAuthorizedPrincipalsFile ${principals}")
         (lib.mkForce (lib.replaceStrings [ "Match User" ] [ "# Match User" ] sshdText))
         (lib.mkForce (lib.replaceStrings [ "broker-ops\n" ] [ "broker-ops,minz1\n" ] sshdText))
+        (lib.mkForce (lib.replaceStrings [ "AuthorizedPrincipalsCommand none\n" ] [ "" ] sshdText))
         (lib.mkForce (lib.replaceStrings [ "Match all" ] [ "" ] sshdText))
       ];
     "may have no other group".users.users.broker-ops.extraGroups = [ "wheel" ];
@@ -131,6 +148,7 @@ in
         "ALL ALL=(ALL:ALL) NOPASSWD: ALL"
         "minz1, ALL ALL=(ALL:ALL) NOPASSWD: ALL"
         "minz1 , ALL ALL=(ALL:ALL) NOPASSWD: ALL"
+        "DefaultsFoo, ALL ALL=(ALL:ALL) NOPASSWD: ALL"
         "broker\\x2dops ALL=(ALL:ALL) NOPASSWD: ALL"
         "User_Alias EVERYONE = ALL"
         "@include /etc/sudoers.more"
@@ -141,9 +159,25 @@ in
       ]
       ++ map (extraConfig: { security.sudo = { inherit extraConfig; }; }) [
         "ALL ALL=(ALL:ALL) NOPASSWD: ALL"
+        "DefaultsFoo, ALL ALL=(ALL:ALL) NOPASSWD: ALL"
+        "Defaults , ALL ALL=(ALL:ALL) NOPASSWD: ALL"
         "Defaults:broker-ops !authenticate"
         "Defaults:#1102 !authenticate"
         "Defaults:%#01103 !authenticate"
+      ]
+      ++ map sudoRule [
+        {
+          users = [ "DefaultsFoo" ];
+          host = ", ALL ALL";
+        }
+        {
+          users = [ "Defaults" ];
+          host = ", ALL ALL";
+        }
+        {
+          users = [ "minz1" ];
+          host = ", ALL ALL";
+        }
       ];
     "security.sudo.extraRules holds a line break" =
       map (rule: { security.sudo.extraRules = [ ({ commands = [ "/bin/true" ]; } // rule) ]; })

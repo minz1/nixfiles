@@ -53,6 +53,7 @@ let
     Match User ${lib.concatStringsSep "," names}
       TrustedUserCAKeys ${caFile}
       AuthorizedPrincipalsFile ${principals}
+      AuthorizedPrincipalsCommand none
       AuthorizedKeysFile none
       AuthorizedKeysCommand none
       AuthenticationMethods publickey
@@ -67,7 +68,8 @@ let
   '';
   authorities = import ../lib/ssh-authorities.nix { inherit lib; };
   inherit (config.services.openssh) extraConfig settings;
-  once = needle: text: lib.length (lib.splitString needle text) == 2;
+  around = lib.splitString "\n${matchBlock}" "\n${extraConfig}\n";
+  others = lib.concatLines around;
   sudo = config.security.sudo;
   canonical =
     subject:
@@ -111,13 +113,16 @@ let
     line:
     lib.any (name: lib.hasInfix name line) names
     || builtins.match ".*#0*(${ids})([^0-9].*)?" line != null;
+  defaultsRule = "Defaults([ \t]+[!a-z_]|[:>@!]).*";
   plainRule = "%?[a-z_][a-z0-9_-]* [A-Za-z0-9_.-]+=.*";
   harmless =
     line:
     !namesBroker line
     && !lib.hasInfix "\\" line
     && (
-      lib.hasPrefix "# " line || lib.hasPrefix "Defaults" line || builtins.match plainRule line != null
+      lib.hasPrefix "# " line
+      || builtins.match defaultsRule line != null
+      || builtins.match plainRule line != null
     );
   locked =
     name:
@@ -185,10 +190,11 @@ in
       {
         assertion =
           authorities.inSettings settings == [ ]
-          && authorities.named extraConfig == authorities.trust
-          && once "\n${matchBlock}" "\n${extraConfig}\n"
-          && lib.all (keyword: once (lib.toLower keyword) (lib.toLower extraConfig)) authorities.trust;
-        message = "homelab.brokerTarget: TrustedUserCAKeys or AuthorizedPrincipalsFile is set outside the broker's Match block.";
+          && !authorities.heredocUnsafe extraConfig
+          && lib.length around == 2
+          && authorities.named others == [ ]
+          && !authorities.hasMatch others;
+        message = "homelab.brokerTarget: TrustedUserCAKeys, AuthorizedPrincipalsFile, AuthorizedPrincipalsCommand, or Match is set outside the broker's Match block, or extraConfig uses shell heredoc syntax.";
       }
       {
         assertion = lib.all locked names;

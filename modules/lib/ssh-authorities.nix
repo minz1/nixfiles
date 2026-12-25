@@ -1,6 +1,7 @@
 { lib }:
 let
   trust = [
+    "AuthorizedPrincipalsCommand"
     "AuthorizedPrincipalsFile"
     "TrustedUserCAKeys"
   ];
@@ -11,7 +12,7 @@ let
     else if lib.isList value then
       lib.concatMap strings value
     else if lib.isAttrs value then
-      lib.concatMap strings (lib.attrValues value)
+      lib.attrNames value ++ lib.concatMap strings (lib.attrValues value)
     else
       [ ];
   oneLine = value: !lib.any (text: lib.hasInfix "\n" text || lib.hasInfix "\r" text) (strings value);
@@ -27,9 +28,28 @@ let
       null
       "none"
     ];
+  hasMatch =
+    text:
+    lib.any (line: builtins.match "[[:space:]]*match([[:space:]=].*)?" (lib.toLower line) != null) (
+      lib.splitString "\n" text
+    );
+  heredocUnsafe =
+    text:
+    lib.any (token: lib.hasInfix token text) [
+      "$"
+      "`"
+      "\\"
+    ]
+    || lib.any (line: lib.trim line == "EOL") (lib.splitString "\n" text);
 in
 {
-  inherit named oneLine trust;
+  inherit
+    hasMatch
+    heredocUnsafe
+    named
+    oneLine
+    trust
+    ;
 
   inSettings =
     settings:
@@ -42,6 +62,7 @@ in
         key
         value
       ]
+      || hasMatch key
       || lib.any (text: named text != [ ]) (strings value)
       || (named key != [ ] && !(isTrust key && unset value))
     ) (lib.attrNames settings);
