@@ -19,6 +19,7 @@ No code comments, including `shortcut:` markers. Rationale goes in commit messag
 - Deploy: `just deploy node <host>`, `just deploy phased`, `just deploy all`, `just deploy list`. `phased` and `all` skip `control-plane` hosts by default (role in `common/topology.nix`); deploy those with an explicit `just deploy node <host>`. Every deploy first runs mandatory secrets and flake checks, then pre-builds exactly the hosts it deploys and deploys each with `--skip-checks`. Hosts after attic-0's phase need `SKIP_ATTIC_VERIFY=1` if Attic is down. `just admin build-all` checks the whole fleet builds.
 - Never pipe `just deploy` through `tail`/`head`: it hides progress and replaces the exit status. Judge progress from the hosts' own state.
 - While any `just deploy` runs, don't edit any `.nix` or `secrets/*.yaml` (the whole flake is re-evaluated per phase). Editing `docs/` is fine.
+- Run at most one full-fleet or multi-host Nix eval/build at a time to avoid eval-cache contention and memory spikes.
 - Tofu: `just tofu ...`. Always review `plan` before `apply`.
 
 ## Deploy ordering
@@ -49,6 +50,8 @@ Before deploying, make sure flake.lock is not older than what the fleet runs (co
 Each section applies when working on the paths in its heading.
 
 ### NixOS conventions (`hosts/**`, `modules/**`, `common/**`)
+
+NixOS modules and host configs in this repo are trusted owner-committed IaC, not untrusted external input; write assertions to catch realistic operator/module mistakes, not adversarial Nix-syntax smuggling.
 
 #### Impermanence
 - Service dirs in `environment.persistence."/persist".directories` always use the submodule form with `user`, `group`, `mode`. A bare string defaults to root:root 0755 and the service can't write its own home.
