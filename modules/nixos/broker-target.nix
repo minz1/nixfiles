@@ -29,21 +29,7 @@ let
   storedState = lib.optionalString persisted "/persist" + stateDir;
 
   units = map (a: a.unit) cfg.unitActions;
-  forbiddenUnits = [
-    "alloy"
-    "audit-rules-nixos"
-    "auditd"
-    "dbus"
-    "dbus-broker"
-    "deploy-txn"
-    "firewall"
-    "nftables"
-    "sshd"
-    "systemd-journald"
-    "systemd-logind"
-  ];
-  baseName = unit: lib.head (lib.splitString "@" (lib.removeSuffix ".service" unit));
-  forbidden = unit: lib.elem (baseName unit) forbiddenUnits || lib.hasPrefix "broker-" unit;
+  inherit (import ../lib/broker-unit-actions.nix { inherit lib; }) guardsHost;
   declared = unit: config.systemd.services ? ${lib.removeSuffix ".service" unit};
 
   authorities = import ../lib/ssh-authorities.nix { inherit lib; };
@@ -167,7 +153,7 @@ in
         message = "homelab.brokerTarget.unitActions lists an action twice.";
       }
       {
-        assertion = !lib.any forbidden units;
+        assertion = !lib.any guardsHost units;
         message = "homelab.brokerTarget.unitActions names a unit that guards this host or belongs to the broker.";
       }
       {

@@ -409,6 +409,7 @@
               "broker-fail-closed"
               "broker-lab-isolation"
               "broker-sshd"
+              "broker-unit-actions"
               "fleet-negative"
               "fleet-output"
               "minz-broker"
@@ -519,6 +520,10 @@
                   }
                   touch $out
                 '';
+            broker-unit-actions = import ./modules/nixos/broker-unit-actions-check.nix {
+              inherit lib pkgs topology;
+              hosts = nixosConfigurations;
+            };
             broker-sshd = import ./modules/nixos/broker-sshd-check.nix {
               inherit lib pkgs topology;
               hosts = fleetNixosConfigurations;
