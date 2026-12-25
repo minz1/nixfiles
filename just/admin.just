@@ -43,6 +43,14 @@ govulncheck:
 broker-agent-enroll identity:
     nix run {{ flake }}#broker-agent-enroll -- {{ identity }}
 
+[doc("Freeze every agent and put the broker into recovery, for a restored or doubted database.")]
+broker-recover:
+    ssh "$(just admin _target minz-broker-0)" sudo broker-recover
+
+[doc("Compare the broker's audit table with the evidence on the CA host and each brokered host's journal.")]
+broker-audit:
+    nix run {{ flake }}#broker-audit
+
 [doc("Build every host's system closure.")]
 build-all:
     nix build --no-link $(just deploy list | sed "s|.*|{{ flake }}#nixosConfigurations.&.config.system.build.toplevel|")
