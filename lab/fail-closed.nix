@@ -180,9 +180,12 @@ let
     broker = [
       "api"
       "apiListener"
+      "hostKeys"
+      "targets"
     ];
     brokerAlerts = [
       "apiAuthFailed"
+      "brokeredHosts"
       "caFingerprint"
     ];
     brokerCa = [
@@ -294,7 +297,9 @@ let
       )) "homelab.agentHost.allowedEndpoints reaches ${brokerIp}:8443"
     )
     ++ before 4 (
-      when (ca.enable or false) "homelab.brokerCa.enable is on"
+      when ((broker.targets or [ ]) != [ ]) "homelab.broker.targets isn't empty"
+      ++ when ((alerts.caFingerprint or null) != null) "homelab.brokerAlerts.caFingerprint is set"
+      ++ when (ca.enable or false) "homelab.brokerCa.enable is on"
       ++ when (target.enable or false) "homelab.brokerTarget.enable is on"
       ++ when (evidence.enable or false) "homelab.brokerEvidence.enable is on"
       ++ when (hasUnit "broker-evidence") "there is a broker-evidence unit"
@@ -452,6 +457,10 @@ in
         refused 1 '.ui_tls.issuer_organization = "Internal"'
         refused 2 '.api_listener = true'
         refused 2 '.api = {}'
+        accepted 4 '.ssh_ca = {} | .evidence = {} | .targets = [{}]'
+        refused 3 '.ssh_ca = {}'
+        refused 3 '.evidence = {}'
+        refused 3 '.targets = [{}]'
 
         judge_file() {
           local problems

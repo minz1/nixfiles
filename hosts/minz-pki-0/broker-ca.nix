@@ -2,6 +2,7 @@
   config,
   lib,
   topology,
+  fleet,
   ...
 }:
 
@@ -42,7 +43,8 @@ in
     };
     brokeredHosts = mkOption {
       type = types.listOf types.str;
-      default = [ ];
+      default = fleet.withRole "brokered";
+      defaultText = lib.literalExpression ''fleet.withRole "brokered"'';
       description = "Hosts a certificate may name.";
     };
     jwk = mkOption {

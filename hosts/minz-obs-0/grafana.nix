@@ -24,6 +24,35 @@ let
     name = "Loki broker";
     tenants = [ topology.services.broker-ui.host ];
   };
+  inherit (config.homelab.brokerAlerts) caFingerprint brokeredHosts;
+  brokerHost = topology.services.broker-ui.host;
+  pkiHost = topology.services.step-ca.host;
+  matchSources = {
+    loki-broker-mint = {
+      name = "Loki broker mint";
+      tenants = [
+        pkiHost
+        brokerHost
+      ];
+    };
+    loki-pki = {
+      name = "Loki pki";
+      tenants = [ pkiHost ];
+    };
+  }
+  // lib.listToAttrs (
+    map (
+      host:
+      lib.nameValuePair "loki-login-${host}" {
+        name = "Loki login ${host}";
+        tenants = [
+          brokerHost
+          host
+        ];
+      }
+    ) brokeredHosts
+  );
+  allSources = lokiSources // lib.optionalAttrs (caFingerprint != null) matchSources;
   lokiDatasources = lib.mapAttrsToList (uid: s: {
     inherit uid;
     inherit (s) name;
@@ -31,7 +60,7 @@ let
     url = "http://127.0.0.1:${toString lokiPort}";
     jsonData.httpHeaderName1 = "X-Scope-OrgID";
     secureJsonData.httpHeaderValue1 = "$__env{${tenantVar uid}}";
-  }) lokiSources;
+  }) allSources;
 in
 {
   services.grafana = {
@@ -117,7 +146,13 @@ in
             name = "Loki broker";
             orgId = 1;
           }
-        ];
+        ]
+        ++ lib.optionals (caFingerprint != null) (
+          map (s: {
+            inherit (s) name;
+            orgId = 1;
+          }) (lib.attrValues matchSources)
+        );
         datasources = [
           {
             name = "VictoriaMetrics";
@@ -163,7 +198,7 @@ in
 
   systemd.services.grafana.environment = lib.mapAttrs' (
     uid: s: lib.nameValuePair (tenantVar uid) (lib.concatStringsSep "|" s.tenants)
-  ) lokiSources;
+  ) allSources;
   systemd.services.grafana.serviceConfig = mkHardened { } // {
     EnvironmentFile = config.sops.templates."grafana-alerting-env".path;
   };

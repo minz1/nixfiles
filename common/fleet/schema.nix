@@ -135,6 +135,7 @@ let
           type = types.listOf (
             types.enum [
               "admin-client"
+              "brokered"
               "ci-runner"
               "control-plane"
             ]

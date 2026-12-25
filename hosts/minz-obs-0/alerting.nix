@@ -36,6 +36,7 @@ let
   # internet names only: home.arpa and reverse/local zones are LAN noise (Ruckus AP lookups)
   nxdomainSelector = ''{job="adguard-querylog"} | json | Rcode="3" | QH=~".+\\..+" | QH!~".+\\.(home\\.arpa|in-addr\\.arpa|ip6\\.arpa|local|lan|invalid|internal)"'';
   provisioned = config.services.grafana.provision.alerting;
+  inherit (config.homelab.brokerAlerts) caFingerprint brokeredHosts;
   receivers = lib.concatMap (c: c.receivers) provisioned.contactPoints.settings.contactPoints;
   legacyAuth = map (r: r.uid) (
     lib.filter (r: r.settings ? basicAuthUsername || r.settings ? basicAuthPassword) receivers
@@ -164,9 +165,29 @@ let
         };
       }
     );
+  keyFilePlaces =
+    if caFingerprint == null then
+      "/etc/ssh/authorized_keys.d or /etc/opk"
+    else
+      "/etc/ssh/authorized_keys.d, /etc/ssh/broker_ca, /etc/ssh/broker_principals or /etc/opk";
 in
 {
-  options.homelab.brokerAlerts.apiAuthFailed = lib.mkEnableOption "the Grafana alert for broker API authentication failures";
+  options.homelab.brokerAlerts = {
+    apiAuthFailed = lib.mkEnableOption "the Grafana alert for broker API authentication failures";
+
+    caFingerprint = lib.mkOption {
+      type = lib.types.nullOr (lib.types.strMatching "SHA256:[A-Za-z0-9+/]{43}");
+      default = null;
+      description = "Fingerprint of the broker's SSH CA; setting it turns on the SSH, evidence and recovery alerts.";
+    };
+
+    brokeredHosts = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = fleet.withRole "brokered";
+      defaultText = lib.literalExpression ''fleet.withRole "brokered"'';
+      description = "Hosts whose SSH logins are compared with what the broker says it opened.";
+    };
+  };
 
   config = {
     assertions = [
@@ -806,7 +827,7 @@ in
                   )
                 '';
                 threshold = 0;
-                summary = "{{ $labels.host }}: write to /etc/ssh/authorized_keys.d or /etc/opk outside a deploy";
+                summary = "{{ $labels.host }}: write to ${keyFilePlaces} outside a deploy";
               })
               (mkThresholdRule {
                 uid = "key-file-drift";
@@ -1026,7 +1047,18 @@ in
               for = "0s";
               severity = "warning";
               summary = "More than 5 broker API authentication failures in 10m on {{ $labels.host }}; check the broker log";
-            });
+            })
+            ++ lib.optionals (caFingerprint != null) (
+              import ./broker-alert-rules.nix {
+                inherit
+                  caFingerprint
+                  brokeredHosts
+                  lib
+                  mkLogCountRule
+                  topology
+                  ;
+              }
+            );
           }
         ];
       };

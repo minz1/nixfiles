@@ -100,6 +100,12 @@ let
           planted = unset;
         };
       }
+      // lib.optionalAttrs (!(declared ? broker)) {
+        broker.targets = unset;
+      }
+      // lib.optionalAttrs (!(declared ? brokerAlerts)) {
+        brokerAlerts.caFingerprint = unset;
+      }
       // lib.optionalAttrs (!(declared ? brokerCa)) {
         brokerCa = {
           enable = unset;
@@ -128,6 +134,8 @@ let
         allowActivate = lib.mkForce true;
       };
       homelab.brokerEvidence.enable = lib.mkForce true;
+      homelab.broker.targets = lib.mkForce [ "planted" ];
+      homelab.brokerAlerts.caFingerprint = lib.mkForce "planted";
       homelab.closurePublisher = {
         enable = lib.mkForce true;
         upstreamCacheUrl = lib.mkForce "https://planted.example";
@@ -151,6 +159,8 @@ let
   });
   pkiPhases = {
     "4" = [
+      "homelab.broker.targets isn't empty"
+      "homelab.brokerAlerts.caFingerprint is set"
       "homelab.brokerCa.enable is on"
       "homelab.brokerTarget.enable is on"
       "homelab.brokerEvidence.enable is on"

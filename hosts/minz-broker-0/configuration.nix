@@ -20,6 +20,50 @@ let
   uiPort = topology.services.broker-ui.port;
   apiPort = 8443;
   nodeExporterPort = topology.hostPorts.node-exporter;
+  pkiHost = topology.services.step-ca.host;
+  evidencePort = 9444;
+  internalCert = config.security.acme.certs."${hostName}.internal".directory;
+  targeted = cfg.targets != [ ];
+  usesInternalCert = cfg.apiListener || targeted;
+  addressOf =
+    name:
+    let
+      inherit (topology.nodes.${name}) networks;
+    in
+    (networks.incus_bridge or networks.mgmt).ip;
+  keyless = lib.filter (name: !(cfg.hostKeys ? ${name})) cfg.targets;
+
+  ownerTool =
+    name:
+    pkgs.writeShellApplication {
+      inherit name;
+      runtimeInputs = [
+        pkgs.coreutils
+        pkgs.sqlite
+        pkgs.systemd
+        pkgs.util-linux
+      ];
+      text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ../../scripts/${name}.sh);
+    };
+
+  sshAccess = lib.optionalAttrs targeted {
+    ssh_ca = {
+      url = "https://${pkiHost}.internal:${toString topology.services.step-ca.port}";
+      roots_file = "/etc/ssl/internal-ca.crt";
+      key_file = "/var/lib/broker/ssh-ca-jwk.json";
+    };
+    evidence = {
+      url = "https://${pkiHost}.internal:${toString evidencePort}";
+      roots_file = "/etc/ssl/internal-ca.crt";
+      cert_file = "${internalCert}/fullchain.pem";
+      key_file = "${internalCert}/key.pem";
+    };
+    targets = map (name: {
+      host = name;
+      address = addressOf name;
+      host_key = cfg.hostKeys.${name} or "";
+    }) cfg.targets;
+  };
 
   acmeDirectories = {
     production = "https://acme-v02.api.letsencrypt.org/directory";
@@ -75,6 +119,7 @@ let
             };
             passkeys = import ../../common/broker-passkeys.nix;
           }
+          // sshAccess
           // lib.optionalAttrs cfg.apiListener {
             api_listener = true;
             api = {
@@ -103,6 +148,20 @@ let
 in
 {
   options.homelab.broker = {
+    targets = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = fleet.withRole "brokered";
+      defaultText = lib.literalExpression "" fleet.withRole "brokered" "";
+      description = "Hosts the broker reads and acts on over SSH; any entry turns on the SSH CA and the evidence check.";
+    };
+
+    hostKeys = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = import ../../common/ssh-host-keys.nix;
+      defaultText = lib.literalExpression "import ../../common/ssh-host-keys.nix";
+      description = "Pinned SSH host public key of each target.";
+    };
+
     apiListener = lib.mkEnableOption "the agent and publisher mTLS API listener on port 8443";
 
     api = {
@@ -192,6 +251,13 @@ in
       ownerSubject == unsetSubject
     ) "${hostName}: ownerSubject is not set, so the broker refuses every sign-in";
 
+    environment.systemPackages = lib.mkIf targeted (
+      map ownerTool [
+        "broker-audit-export"
+        "broker-recover"
+      ]
+    );
+
     users.groups.broker.gid = 903;
     users.users.broker = {
       isSystemUser = true;
@@ -269,7 +335,7 @@ in
         certs = [
           "acme-${fqdn}.service"
         ]
-        ++ lib.optional cfg.apiListener "acme-${hostName}.internal.service";
+        ++ lib.optional usesInternalCert "acme-${hostName}.internal.service";
       in
       {
         description = "Just-in-time escalation broker";
@@ -304,7 +370,7 @@ in
             Restart = "on-failure";
             RestartSec = 5;
           }
-          // lib.optionalAttrs cfg.apiListener {
+          // lib.optionalAttrs usesInternalCert {
             SupplementaryGroups = [ "caddy" ];
           };
       };
@@ -356,12 +422,21 @@ in
           ct state established,related accept
           oifname "lo" ip daddr . meta l4proto . th dport { 127.0.0.53 . udp . 53, 127.0.0.53 . tcp . 53 } accept
           ip daddr . meta l4proto . th dport { ${
-            set [
-              "${gatewayIp} . udp . 53"
-              "${gatewayIp} . tcp . 53"
-              (endpoint "authentik-oidc")
-              (endpoint "services-caddy")
-            ]
+            set (
+              [
+                "${gatewayIp} . udp . 53"
+                "${gatewayIp} . tcp . 53"
+                (endpoint "authentik-oidc")
+                (endpoint "services-caddy")
+              ]
+              ++ lib.optionals targeted (
+                [
+                  (endpoint "step-ca")
+                  "${addressOf pkiHost} . tcp . ${toString evidencePort}"
+                ]
+                ++ map (name: "${addressOf name} . tcp . 22") cfg.targets
+              )
+            )
           } } accept
           counter reject with icmpx admin-prohibited
         }
@@ -381,6 +456,10 @@ in
           ];
       in
       [
+        {
+          assertion = keyless == [ ];
+          message = "${hostName}: common/ssh-host-keys.nix has no host key for ${lib.concatStringsSep ", " keyless}";
+        }
         {
           assertion = !lib.any opensPorts ([ fw ] ++ lib.attrValues fw.interfaces);
           message = "${hostName}: a module opens a firewall port to every source; add a source-limited rule to extraInputRules instead";
