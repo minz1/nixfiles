@@ -515,6 +515,29 @@
                 else
                   builtins.seq (builtins.toJSON fleetJson.contracts) "touch $out"
               );
+            repo-lint = pkgs.runCommand "repo-lint" { } ''
+              cd ${self}
+              fail=0
+              if grep -n 'pull_request_target' .forgejo/workflows/*.yaml; then
+                echo "Forgejo gives pull_request_target repo secrets and a write token on fork PRs" >&2
+                fail=1
+              fi
+              if ! awk '
+                /^resource "[a-z]+_download_client_sabnzbd"/ { sab = 1 }
+                sab && /^[[:space:]]*(username|password)[[:space:]]*=/ { print FILENAME ":" FNR ": " $0; bad = 1 }
+                /^}/ { sab = 0 }
+                END { exit bad }
+              ' tofu/app/*.tf; then
+                echo "SABnzbd download clients take api_key: Sonarr logs the password in plain text" >&2
+                fail=1
+              fi
+              if grep -rnE '(^|[^`])s[h]ortcut:' . --exclude-dir=docs --exclude=AGENTS.md --exclude=CLAUDE.md --exclude=HANDOFF.md; then
+                echo "code comment markers found; rationale goes in commit messages and docs" >&2
+                fail=1
+              fi
+              [ "$fail" = 0 ]
+              touch $out
+            '';
             sops-policy =
               pkgs.runCommand "sops-policy"
                 { nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.pyyaml ])) ]; }
@@ -629,7 +652,17 @@
                 {
                   "needs networking.firewall.backend".networking.nftables.enable = lib.mkForce false;
                   "WireGuard interface in trustedInterfaces".networking.firewall.trustedInterfaces = [ "wg0" ];
-                  "also open to every source".networking.firewall.allowedTCPPorts = [ 1 ];
+                  "also open to every source" = [
+                    { networking.firewall.allowedTCPPorts = [ 1 ]; }
+                    {
+                      networking.firewall.allowedTCPPortRanges = [
+                        {
+                          from = 1;
+                          to = 2;
+                        }
+                      ];
+                    }
+                  ];
                   "plain per-interface firewall ports".networking.firewall.interfaces.wg0.allowedTCPPorts = [ 22 ];
                 };
           }
@@ -685,19 +718,6 @@
           openssl
           deployPkgs.deploy-rs.deploy-rs
         ];
-        shellHook = ''
-          repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-          if [ -n "$repo_root" ] && [ -d "$repo_root/.githooks" ]; then
-            if [ -x /etc/git-hooks/commit-msg ]; then
-              git config --local --replace-all core.hooksPath /etc/git-hooks
-            else
-              case "$(git config --local --get core.hooksPath)" in
-                .githooks | /nix/store/*) git config --local --unset-all core.hooksPath ;;
-              esac
-              echo "warning: /etc/git-hooks/commit-msg is not installed; commit messages are not checked" >&2
-            fi
-          fi
-        '';
       };
 
       formatter.${system} = (treefmt-nix.lib.evalModule pkgs ./treefmt.nix).config.build.wrapper;

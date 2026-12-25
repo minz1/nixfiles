@@ -280,7 +280,9 @@ in
         restartTriggers = [
           config.environment.etc."ssl/internal-ca.crt".source
         ]
-        ++ lib.optional cfg.apiListener config.environment.etc."broker/agent-ca.crt".source;
+        ++ lib.optional (
+          cfg.apiListener && cfg.api.clientCaFile != null
+        ) config.environment.etc."broker/agent-ca.crt".source;
         unitConfig = {
           StartLimitBurst = 20;
           StartLimitIntervalSec = 300;

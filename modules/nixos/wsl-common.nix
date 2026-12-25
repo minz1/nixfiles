@@ -11,6 +11,18 @@ let
   cfg = config.homelab.wsl;
   atticHost = topology.services.attic.host;
   atticIp = topology.nodes.${atticHost}.networks.incus_bridge.ip;
+  fleetNodes = lib.filterAttrs (_: node: node.kind != "device") topology.nodes;
+  wireguardAliases = lib.mapAttrs (_: node: {
+    HostName = (node.networks.mgmt or node.networks.incus_bridge).ip;
+    User = node.sshUser;
+  }) fleetNodes;
+  lanBlocks = lib.mapAttrs' (
+    name: node:
+    lib.nameValuePair "lan-${name}" {
+      header = "Host ${node.networks.home_lan.ip}";
+      ProxyCommand = "sh -c 'echo \"LAN logins page the owner; use: ssh ${name}\" >&2; exit 1'";
+    }
+  ) (lib.filterAttrs (_: node: node.networks ? home_lan) fleetNodes);
   win-browser = pkgs.writeShellScriptBin "win-browser" ''
     exec /mnt/c/Windows/System32/rundll32.exe url.dll,FileProtocolHandler "$@"
   '';
@@ -112,6 +124,8 @@ in
       ];
 
       home.sessionPath = [ "$HOME/.local/bin" ];
+
+      programs.ssh.settings = wireguardAliases // lanBlocks;
 
       home.sessionVariables = {
         BROWSER = "win-browser";

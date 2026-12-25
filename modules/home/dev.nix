@@ -210,6 +210,7 @@
       user.email = "emerytang@gmail.com";
       init.defaultBranch = "main";
       pull.rebase = true;
+      core.hooksPath = "/etc/git-hooks";
     };
   };
 }

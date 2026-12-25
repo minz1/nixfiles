@@ -56,7 +56,7 @@ check:
     #!/usr/bin/env bash
     set -euo pipefail
     echo "==> nix flake check"
-    nix flake check "{{ flake }}"
+    nix flake check --option allow-import-from-derivation false "{{ flake }}"
     echo "==> nix fmt --fail-on-change"
     nix fmt -- --fail-on-change "{{ flake }}"
     echo "==> secrets/ encrypted"

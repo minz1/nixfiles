@@ -74,6 +74,14 @@ in
     '') acmeValidatorIps
   );
 
+  assertions = [
+    {
+      assertion =
+        !config.services.caddy.enable || !(config.systemd.services.caddy.serviceConfig ? SystemCallFilter);
+      message = "caddy.service takes no SystemCallFilter (mkHardened included): it crashes with SIGSYS on fchownat; the upstream unit is already hardened.";
+    }
+  ];
+
   services.openssh = {
     enable = true;
     settings = {

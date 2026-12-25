@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-repo=$(git rev-parse --show-toplevel)
-exec bash "${repo}/scripts/commit-msg-check.sh" "$1"

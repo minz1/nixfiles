@@ -15,6 +15,27 @@ let
       })
     ];
   });
+
+  templateContents = lib.filter (c: c != "") (
+    map (t: t.content) (lib.attrValues config.sops.templates)
+  );
+  contentTriggered = lib.attrNames (
+    lib.filterAttrs (
+      _: s: lib.any (t: lib.elem t templateContents) s.restartTriggers
+    ) config.systemd.services
+  );
+  timerDriven =
+    unit:
+    config.systemd.timers ? ${unit}
+    || lib.any (t: t.timerConfig.Unit or "" == "${unit}.service") (
+      lib.attrValues config.systemd.timers
+    );
+  restartUnits = lib.concatMap (s: s.restartUnits) (
+    lib.attrValues config.sops.secrets ++ lib.attrValues config.sops.templates
+  );
+  restartedOneshots = lib.filter (
+    unit: config.systemd.services.${unit}.serviceConfig.Type or "" == "oneshot" && timerDriven unit
+  ) (lib.unique (map (lib.removeSuffix ".service") restartUnits));
 in
 
 {
@@ -32,6 +53,17 @@ in
     ./internal-ca.nix
     ./internal-proxy.nix
     ../../common/wireguard.nix
+  ];
+
+  assertions = [
+    {
+      assertion = contentTriggered == [ ];
+      message = "sops.templates.*.content in restartTriggers of ${lib.concatStringsSep ", " contentTriggered} only holds placeholders and never changes on rotation; use the template's restartUnits.";
+    }
+    {
+      assertion = restartedOneshots == [ ];
+      message = "sops restartUnits lists timer-driven oneshot unit(s) ${lib.concatStringsSep ", " restartedOneshots}, which activation would run during the switch.";
+    }
   ];
 
   networking.firewall.enable = true;

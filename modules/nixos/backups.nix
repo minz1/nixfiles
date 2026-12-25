@@ -120,7 +120,6 @@ in
       lib.nameValuePair "restic-backups-${name}" {
         inherit (target) wants;
         after = target.wants;
-        restartTriggers = [ config.sops.templates."restic-s3-env".content ];
         startLimitIntervalSec = 7200;
         startLimitBurst = 3;
         serviceConfig =

@@ -11,7 +11,7 @@ No code comments, including `shortcut:` markers. Rationale goes in commit messag
 ## Commits
 - One cohesive topic per commit. The subject is `<scope>: <concrete change>` (no parenthesized tags or codes in `<scope>`) and says what changed.
 - No internal roadmap (`OPS-n`, `SEC-n`, etc.), wave, batch, phase, round, cluster, section, or plan identifiers in subjects or bodies.
-- No `Co-Authored-By:` trailers. Enforced by `.githooks/commit-msg`.
+- No `Co-Authored-By:` trailers. Enforced by the global `commit-msg` hook (`scripts/commit-msg-check.sh`, installed at `/etc/git-hooks` on the WSL hosts).
 
 ## Commands
 - Dev shell: `nix develop` (tofu, aws, etc. only exist inside it).
@@ -31,7 +31,7 @@ A kernel downgrade, or a move to another kernel series, on any host (home-nix-0 
 Before deploying, make sure flake.lock is not older than what the fleet runs (compare against the running systems' nixpkgs revision). Deploying a stale lock downgraded lego and broke ACME once.
 
 ## Secrets
-- Never print secret values: no `sops -d` to a terminal, no `cat /run/secrets/*`, no env dumps, no reading service state files that hold tokens. To list keys, use Read on the encrypted YAML (key names are plaintext).
+- Never print secret values: no `sops -d` to a terminal, no `cat /run/secrets/*`, no env dumps, no reading service state files that hold tokens. Agent harnesses deny reading `secrets/**`; take key names from the `sops.secrets` / `sops_file` references that consume them, or ask the owner.
 - `sops --extract ''` (empty or invalid path) silently decrypts everything. Only ever `--extract '["exact_key"]'`, piped straight into the consumer.
 - App APIs can echo secrets: Grafana's `GET /api/v1/provisioning/contact-points` returns plaintext. The k8s-style `/apis/notifications.alerting.grafana.app/...` endpoint redacts. Prefer reading the Nix source/rendered file over asking the live service.
 - Rotation: generate and pipe into `sops set file '["key"]' "\"$(...)\""`; verify by hash, never by printing. Token/secret entry is the owner's manual step: tell them the key name and file.

@@ -41,7 +41,7 @@
         IdentitiesOnly = true;
       };
       fleet = {
-        header = "Host 10.8.0.* 10.10.0.* 192.168.0.5";
+        header = "Host 10.8.0.* 10.10.0.* minz-*";
         User = "minz1";
         IdentityFile = "~/.ssh/id_ed25519";
         IdentitiesOnly = true;

@@ -52,7 +52,6 @@ let
   ) nodeList;
   inNet = net: filter (m: m.net == net) memberships;
   dupes = xs: unique (filter (x: length (filter (y: y == x) xs) > 1) xs);
-  # shortcut: /24 only, upgrade if a non-/24 network is added
   prefixOf = subnet: lib.concatStringsSep "." (lib.take 3 (lib.splitString "." subnet));
   isRestricted = n: n.kind == "device" && !lib.elem "admin-client" n.roles;
   isGuest = node: node.kind == "incus-vm" || node.kind == "incus-container";
@@ -196,7 +195,6 @@ let
     ++ map (n: "${n.name}: allowedEndpoints is only for a device without role admin-client") (
       filter (n: n.allowedEndpoints != [ ] && !isRestricted n) nodeList
     )
-    # shortcut: every guest counts against the one incus host, upgrade if a second incus host is added
     ++ lib.optionals (incusHost != null && incusHost.memory != null) (
       let
         mem = incusHost.memory;

@@ -102,7 +102,10 @@ let
       "ip saddr ${d.ip} ip daddr . tcp dport { ${
         lib.concatMapStringsSep ", " (e: "${e.ip} . ${toString e.port}") d.endpoints
       } } accept";
-  opens = c: port: lib.elem port (c.allowedTCPPorts or [ ]);
+  opens =
+    c: port:
+    lib.elem port (c.allowedTCPPorts or [ ])
+    || lib.any (r: r.from <= port && port <= r.to) (c.allowedTCPPortRanges or [ ]);
   openToAll = lib.filter (
     port: lib.any (c: opens c port) ([ fw ] ++ map (i: fw.interfaces.${i} or { }) allWgInterfaces)
   ) fleetPorts;
@@ -225,7 +228,7 @@ in
       }
       {
         assertion = openToAll == [ ];
-        message = "homelab.wireguard.fleetTCPPorts ${csv openToAll} also open to every source via allowedTCPPorts (global or WireGuard interface).";
+        message = "homelab.wireguard.fleetTCPPorts ${csv openToAll} also open to every source via allowedTCPPorts or allowedTCPPortRanges (global or WireGuard interface).";
       }
       {
         assertion = plainPortInterfaces == [ ];

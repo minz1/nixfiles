@@ -13,7 +13,7 @@ jobs:
         run: echo "$NIX_BIN" >> "$GITHUB_PATH"
 
       - name: nix flake check
-        run: nix flake check --no-update-lock-file
+        run: nix flake check --no-update-lock-file --option allow-import-from-derivation false
 
       - name: nix fmt
         run: nix fmt -- --fail-on-change .

@@ -44,7 +44,7 @@ in
 
     programs.ssh.settings = breakglassHosts // {
       fleet = {
-        header = "Host 10.8.0.* 10.10.0.*";
+        header = "Host 10.8.0.* 10.10.0.* minz-*";
         User = "minz1";
         IdentityFile = "~/.ssh/id_ecdsa";
         IdentitiesOnly = true;
