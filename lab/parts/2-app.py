@@ -7,6 +7,7 @@ STATE_SHOWN = (
     '[...document.querySelectorAll("dt")]'
     '.find((d) => d.textContent === "State")?.nextElementSibling.textContent'
 )
+TOAST = 'document.querySelector("#toast-msg").textContent'
 
 
 def sql(statement: str, database: str = DATABASE) -> str:
@@ -97,18 +98,19 @@ with subtest("Chromium: sign in, ask for noop, approve with a passkey, completed
         [
             ["open", "https://broker.minz1.com/"],
             ["wait", 'location.pathname === "/" && document.querySelector("#reason")'],
+            ["click", 'header button[popovertarget="noop"]'],
             ["fill", "#reason", "asked in Chromium"],
             ["click", 'form[action="/requests/noop"] button'],
             ["wait", 'location.pathname.startsWith("/r/")'],
             ["read", "location.pathname"],
-            ["click", "button.approve"],
-            ["wait", f'({STATE_SHOWN})?.startsWith("executed") || document.querySelector("#error").textContent'],
-            ["read", f'{STATE_SHOWN} + document.querySelector("#error").textContent'],
+            ["click", "#approve"],
+            ["wait", f'({STATE_SHOWN})?.startsWith("ok") || {TOAST}'],
+            ["read", f'{STATE_SHOWN} + {TOAST}'],
         ],
     )
     print(f"{address}: {shown}")
     straight = address.removeprefix("/r/")
-    assert shown.startswith("executed, ok, approved with "), shown
+    assert shown.startswith("ok approved with "), shown
     assert request_state(straight) == "executed,ok"
     told = clients.succeed(
         f"curl -sS --max-time 5 --cacert {LAB['fixtures']}/root.crt https://minz-services-0.internal/lab/messages"
@@ -128,21 +130,21 @@ with subtest("S7 Chromium without a passkey: view, enrol, never approve, deny, f
             ["wait", f'location.pathname === "/r/{lonely}" && ({STATE_SHOWN})'],
             ["read", STATE_SHOWN],
             ["read", "document.body.innerText"],
-            ["click", "button.approve"],
-            ["wait", 'document.querySelector("#error").textContent'],
-            ["read", 'document.querySelector("#error").textContent'],
+            ["click", "#approve"],
+            ["wait", TOAST],
+            ["read", TOAST],
             ["open", "https://broker.minz1.com/enroll"],
             ["fill", "#label", "planted-key"],
             ["click", "#enrol"],
-            ["wait", '!document.querySelector("#result").hidden || document.querySelector("#error").textContent'],
+            ["wait", '!document.querySelector("#result").hidden || document.querySelector("#toast-msg").textContent'],
             ["read", 'document.querySelector("#entry").textContent'],
             ["open", "https://broker.minz1.com/enroll"],
             ["wait", 'document.querySelector("#label") && document.querySelector("#result").hidden'],
             ["read", "document.body.innerText"],
             ["open", f"https://broker.minz1.com/r/{lonely}"],
-            ["click", "button.approve"],
-            ["wait", 'document.querySelector("#error").textContent'],
-            ["read", 'document.querySelector("#error").textContent'],
+            ["click", "#approve"],
+            ["wait", TOAST],
+            ["read", TOAST],
             ["click", f'form[action="/r/{lonely}/deny"] button'],
             ["wait", f'({STATE_SHOWN})?.startsWith("denied")'],
             ["open", "https://broker.minz1.com/"],
@@ -153,7 +155,7 @@ with subtest("S7 Chromium without a passkey: view, enrol, never approve, deny, f
     state, page, first_refusal, entry, pinned, second_refusal = seen
     assert state == "pending", state
     assert "nobody can approve this" in page, page
-    assert first_refusal == "The passkey was cancelled or timed out.", first_refusal
+    assert first_refusal == "Passkey ceremony cancelled or timed out", first_refusal
     assert second_refusal == first_refusal, second_refusal
     printed = json.loads(entry)
     print(f"printed entry: {sorted(printed)}")

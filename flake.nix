@@ -134,6 +134,7 @@
         inherit (minz-broker.packages.${system})
           broker-evidence
           broker-target-tools
+          brokerctl
           closure-publisher
           deploy-txn
           minz-broker
