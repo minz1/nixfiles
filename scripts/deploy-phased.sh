@@ -22,6 +22,7 @@ required_checks=(
     minz-broker
     minz-broker-lint
     minz-broker-race
+    broker-agent-ca
     broker-ceiling
     broker-firewall-assertions
 )

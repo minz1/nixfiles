@@ -487,29 +487,6 @@
                   }
                   touch $out
                 '';
-            broker-firewall-assertions =
-              let
-                accepted = lib.filter (rule: lib.hasSuffix " accept" rule) (
-                  lib.splitString "\n" nixosConfigurations.minz-broker-0.config.networking.firewall.extraInputRules
-                );
-                expected = [
-                  "ip saddr { 10.10.0.8 } tcp dport 80 accept"
-                  "ip saddr { 10.8.0.4, 10.8.0.7 } tcp dport 22 accept"
-                  "ip saddr { 10.8.0.4, 10.8.0.7, 10.8.0.8, 10.10.0.2 } tcp dport 443 accept"
-                  "ip saddr 10.10.0.2 tcp dport 9100 accept"
-                ];
-              in
-              lib.throwIfNot (accepted == expected)
-                "minz-broker-0 accepts ${builtins.toJSON accepted}, expected ${builtins.toJSON expected}"
-                assertionCheck
-                "broker-firewall-assertions"
-                nixosConfigurations.minz-broker-0
-                { }
-                {
-                  "opens a firewall port to every source".networking.firewall.allowedTCPPorts = [ 443 ];
-                  "only lo may be a trusted".networking.firewall.trustedInterfaces = [ "enp5s0" ];
-                  "the source limits need the nftables".networking.nftables.enable = lib.mkForce false;
-                };
             fleet-unit = pkgs.runCommand "fleet-unit" { } (
               if t.unit == [ ] && t.positive then
                 "touch $out"
@@ -660,6 +637,15 @@
             inherit assertionCheck lib pkgs;
             deniedHost = nixosConfigurations.minz-pki-0;
             host = nixosConfigurations.minz-obs-0;
+          }
+          // import ./hosts/minz-broker-0/broker-checks.nix {
+            inherit
+              assertionCheck
+              lib
+              nixosConfigurations
+              pkgs
+              ;
+            host = nixosConfigurations.minz-broker-0;
           }
           // import ./hosts/minz-pki-0/broker-checks.nix {
             inherit

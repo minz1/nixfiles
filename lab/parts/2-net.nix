@@ -31,6 +31,7 @@ let
       ;
     dig = lib.getExe' pkgs.dnsutils "dig";
     fixtures = "${fixtures}";
+    phase = toString phase;
     secret = dummySecret;
   };
   counted.imports = [ ../tap.nix ];

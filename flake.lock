@@ -519,11 +519,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798147376,
-        "narHash": "sha256-ePADIO6eRPHSp1h2q350vGVaZ30S6G6rBHdGGW1yEeg=",
+        "lastModified": 1798155533,
+        "narHash": "sha256-JrOl6t4cGwMEqPpN8yrw4jxkFo4qeFVPzsG70u25dqw=",
         "ref": "refs/heads/main",
-        "rev": "6f18b6dc4aaaad24575e54b0def7bbdb0a4564d7",
-        "revCount": 3,
+        "rev": "c11f34d770ec73c7f5eed166b30da3894b3e9ffc",
+        "revCount": 12,
         "type": "git",
         "url": "ssh://git@git.minz1.com/minz1/minz-broker.git"
       },
@@ -539,11 +539,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798144143,
-        "narHash": "sha256-Xqo+nTeY0LlGSt49krpSqknjf5ZNmY3eSDSp4CZs1SA=",
+        "lastModified": 1798149844,
+        "narHash": "sha256-gpXu5wmNntcfOtdnqst5MO8KgT6G9m/vau5i0+J8A+U=",
         "ref": "refs/heads/main",
-        "rev": "33f5375ff41903750f12391c7e3603c479d8c6c8",
-        "revCount": 1,
+        "rev": "b077847848e8b1816495edd90f281fa7e583ef7e",
+        "revCount": 8,
         "type": "git",
         "url": "ssh://git@git.minz1.com/minz1/minz-broker-labctl.git"
       },

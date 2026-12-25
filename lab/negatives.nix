@@ -459,6 +459,33 @@ let
     "there is a broker-api unit before phase 3"
     "port 8443 is open or served before phase 3"
   ];
+  openBrokerApi = with' failClosed.brokerHost {
+    homelab.broker = {
+      apiListener = true;
+      api = {
+        clientCaFile = plantedFiles.certificate;
+        identities = [
+          {
+            uri = "spiffe://minz1.com/agent/minz-desktop";
+            source = "10.8.0.4";
+          }
+        ];
+        publisherKeys = [ identities.publishers.manifest ];
+      };
+    };
+  };
+  openBrokerApiMessages = [
+    "homelab.broker.apiListener is on before phase 3"
+    "homelab.broker.api.clientCaFile is set before phase 3"
+    "homelab.broker.api.identities isn't empty before phase 3"
+    "homelab.broker.api.publisherKeys isn't empty before phase 3"
+    "there is a broker-api unit before phase 3"
+    "port 8443 is open or served before phase 3"
+  ];
+  openObsApiAlert = with' "minz-obs-0" {
+    homelab.brokerAlerts.apiAuthFailed = true;
+  };
+  obsApiAlertMessage = "homelab.brokerAlerts.apiAuthFailed is on before phase 3";
   wideEgress = broker (egressTable [
     signIn
     "10.10.0.8 . 9443"
@@ -473,8 +500,15 @@ let
       }
     ];
   };
+  desktopApi = with' "minz-desktop" {
+    homelab.agentHost.allowBrokerApi = true;
+  };
   hasEndpoints = nixosConfigurations.minz-desktop.options.homelab.agentHost ? allowedEndpoints;
   desktopMessage = "homelab.agentHost.allowedEndpoints reaches 10.10.0.16:8443 before phase 3";
+  desktopApiMessages = [
+    "homelab.agentHost.allowBrokerApi is on before phase 3"
+    desktopMessage
+  ];
 
   closedFiles = {
     rollout = 1;
@@ -727,6 +761,7 @@ let
     services.openssh.extraConfig = "# ${identities.ssh.client.fingerprint}";
     nix.settings.trusted-public-keys = [ identities.cache_key ];
     environment.etc."planted.json".text = identities.passkeys.phone.credential_id;
+    environment.etc."planted-publisher.json".text = identities.publishers.manifest.public_key;
   };
   labMaterial = isolation.material labHost;
 in
@@ -791,6 +826,16 @@ in
     ++ spurious "phase 3" (
       lib.filter (m: lib.any (w: lib.hasInfix w m) apiMessages) (broker apiBroker 3)
     )
+    ++ missing "broker api" (judge failClosed.brokerHost openBrokerApi 2) openBrokerApiMessages
+    ++ spurious "broker api phase 3" (
+      lib.filter (m: lib.any (w: lib.hasInfix w m) openBrokerApiMessages) (
+        judge failClosed.brokerHost openBrokerApi 3
+      )
+    )
+    ++ missing "api auth alert" (judge "minz-obs-0" openObsApiAlert 2) [ obsApiAlertMessage ]
+    ++ spurious "api auth alert phase 3" (
+      lib.filter (lib.hasInfix obsApiAlertMessage) (judge "minz-obs-0" openObsApiAlert 3)
+    )
     ++ missing "egress" wideEgress [
       "broker-egress allows 10.10.0.8 . tcp . 9443"
       "broker-egress lacks 10.10.0.6 . tcp . 443"
@@ -802,6 +847,10 @@ in
     ]
     ++ lib.optionals hasEndpoints (
       missing "endpoint" (judge "minz-desktop" desktop 2) [ desktopMessage ]
+      ++ missing "allowBrokerApi" (judge "minz-desktop" desktopApi 2) desktopApiMessages
+      ++ spurious "allowBrokerApi phase 3" (
+        lib.filter (m: lib.any (w: lib.hasInfix w m) desktopApiMessages) (judge "minz-desktop" desktopApi 3)
+      )
     )
     ++ spurious "closed files" (failClosed.fileViolations closedFiles)
     ++ missing "file" (failClosed.fileViolations (closedFiles // openFiles)) [
@@ -833,6 +882,7 @@ in
           identities.ssh.client.fingerprint
           (lib.last (lib.splitString ":" identities.cache_key))
           identities.passkeys.phone.credential_id
+          identities.publishers.manifest.public_key
           (lib.elemAt (lib.splitString "\n" identities.certificates.root.pem) 1)
         ];
 }

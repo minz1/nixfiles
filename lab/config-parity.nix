@@ -39,10 +39,10 @@ pkgs.runCommand "broker-lab-config-parity"
       allowed=$(jq -c .allowed <<< "$pair")
 
       silent "$name" "$production" "$production" '[]'
-      change='del(.ntfy) | .api_listener = true | .oidc.subject = "planted" | .state_dir = "/planted"
+      change='del(.ntfy) | .planted = true | .oidc.subject = "planted" | .state_dir = "/planted"
         | .ui_tls.issuer_organization = "planted"'
       planted=(
-        "api_listener (lab) differs"
+        "planted (lab) differs"
         "ntfy (production) differs"
         "oidc.subject (both) differs"
         "state_dir (both) differs"

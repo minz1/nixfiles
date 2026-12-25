@@ -16,7 +16,14 @@ let
   identities = import ./identities.nix { inherit lib; };
   labTopology = import ./topology.nix { inherit lib topology; };
   fixtures = import ./fixtures.nix { inherit identities labctl pkgs; };
-  phaseSwitches = import ./phases.nix { inherit lib; };
+  phaseSwitches = import ./phases.nix {
+    inherit
+      fixtures
+      identities
+      lib
+      topology
+      ;
+  };
   allowedDifferences = import ./allowed.nix { inherit lib; };
   parity = import ./parity.nix {
     inherit (failClosed) configOf;
@@ -166,6 +173,27 @@ let
         ;
     };
     "2-net" = twoNet 2;
+    "2-net-phase3" = twoNet 3;
+    "3-api" = import ./parts/3-api.nix {
+      inherit
+        fixtures
+        labTest
+        labTopology
+        lib
+        pkgs
+        roles
+        ;
+    };
+    "3-foreign" = import ./parts/3-foreign.nix {
+      inherit
+        fixtures
+        labTest
+        labTopology
+        lib
+        pkgs
+        roles
+        ;
+    };
   };
 
   verdict =
@@ -280,6 +308,11 @@ in
       "2" = [
         "2-app"
         "2-net"
+      ];
+      "3" = [
+        "3-api"
+        "3-foreign"
+        "2-net-phase3"
       ];
     };
   };

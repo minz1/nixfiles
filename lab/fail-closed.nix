@@ -177,7 +177,14 @@ let
     );
 
   knownOptions = {
-    brokerAlerts = [ "caFingerprint" ];
+    broker = [
+      "api"
+      "apiListener"
+    ];
+    brokerAlerts = [
+      "apiAuthFailed"
+      "caFingerprint"
+    ];
     brokerCa = [
       "allowActivate"
       "allowOps"
@@ -252,6 +259,9 @@ let
     rollout: name: host:
     let
       c = host.config;
+      broker = c.homelab.broker or { };
+      alerts = c.homelab.brokerAlerts or { };
+      agentHost = c.homelab.agentHost or { };
       ca = c.homelab.brokerCa or { };
       evidence = c.homelab.brokerEvidence or { };
       target = c.homelab.brokerTarget or { };
@@ -271,10 +281,16 @@ let
       provisioners = c.services.step-ca.settings.authority.provisioners or [ ];
     in
     before 3 (
-      when (hasUnit "broker-api") "there is a broker-api unit"
+      when (broker.apiListener or false) "homelab.broker.apiListener is on"
+      ++ when ((broker.api.clientCaFile or null) != null) "homelab.broker.api.clientCaFile is set"
+      ++ when ((broker.api.identities or [ ]) != [ ]) "homelab.broker.api.identities isn't empty"
+      ++ when ((broker.api.publisherKeys or [ ]) != [ ]) "homelab.broker.api.publisherKeys isn't empty"
+      ++ when (alerts.apiAuthFailed or false) "homelab.brokerAlerts.apiAuthFailed is on"
+      ++ when (agentHost.allowBrokerApi or false) "homelab.agentHost.allowBrokerApi is on"
+      ++ when (hasUnit "broker-api") "there is a broker-api unit"
       ++ when (name == brokerHost && usesPort c 8443) "port 8443 is open or served"
       ++ when (lib.any (e: e.address == brokerIp && e.port == 8443) (
-        c.homelab.agentHost.allowedEndpoints or [ ]
+        agentHost.allowedEndpoints or [ ]
       )) "homelab.agentHost.allowedEndpoints reaches ${brokerIp}:8443"
     )
     ++ before 4 (

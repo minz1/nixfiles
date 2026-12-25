@@ -28,5 +28,9 @@ known
       k.x
       k.y
     ]) (lib.attrValues known.jwks)
+    ++ lib.concatMap (k: [
+      k.id
+      k.public_key
+    ]) (lib.attrValues known.publishers)
   );
 }

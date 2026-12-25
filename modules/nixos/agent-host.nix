@@ -24,6 +24,15 @@ let
       inherit (service) port;
     };
 
+  brokerApiEndpoint = {
+    address = topology.nodes.minz-broker-0.networks.incus_bridge.ip;
+    port = 8443;
+  };
+
+  effectiveEndpoints = lib.unique (
+    cfg.allowedEndpoints ++ lib.optional cfg.allowBrokerApi brokerApiEndpoint
+  );
+
   egressRules = pkgs.writeText "agent-egress.nft" ''
     table inet agent-egress
     delete table inet agent-egress
@@ -40,9 +49,7 @@ let
         ${ruleLines (
           address: "ip daddr ${address} meta l4proto { tcp, udp } th dport 53 accept"
         ) cfg.dnsServers}
-        ${ruleLines (
-          e: "ip daddr ${e.address} tcp dport ${toString e.port} accept"
-        ) cfg.allowedEndpoints}
+        ${ruleLines (e: "ip daddr ${e.address} tcp dport ${toString e.port} accept") effectiveEndpoints}
         ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } counter reject with icmpx admin-prohibited
         ip6 daddr { fc00::/7, fe80::/10 } counter reject with icmpx admin-prohibited
       }
@@ -52,6 +59,8 @@ in
 {
   options.homelab.agentHost = {
     enable = lib.mkEnableOption "an isolated user and headless T3 Code server for AI agents";
+
+    allowBrokerApi = lib.mkEnableOption "egress from the agent user to the escalation broker's API port";
 
     package = lib.mkOption {
       type = lib.types.package;
@@ -100,12 +109,14 @@ in
           };
         }
       );
-      default = map serviceEndpoint [
-        "attic"
-        "git"
-        "git-ssh"
-      ];
-      defaultText = lib.literalExpression "the attic, git and git-ssh services in common/services.nix";
+      default =
+        map serviceEndpoint [
+          "attic"
+          "git"
+          "git-ssh"
+        ]
+        ++ lib.optional cfg.allowBrokerApi brokerApiEndpoint;
+      defaultText = lib.literalExpression "the attic, git and git-ssh services in common/services.nix, plus the broker API when allowBrokerApi is enabled";
       description = "TCP endpoints exempt from the private network block.";
     };
   };

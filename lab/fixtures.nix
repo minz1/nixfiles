@@ -27,6 +27,10 @@ pkgs.runCommand "broker-lab-fixtures"
     [ "$(nix --extra-experimental-features nix-command key convert-secret-to-public < $out/cache.secret)" = "$cache_key" ]
     openssl verify -CAfile $out/root.crt $out/intermediate.crt
     openssl verify -CAfile $out/root.crt -untrusted $out/intermediate.crt $out/services.crt
+    openssl verify -CAfile $out/root.crt -untrusted $out/intermediate.crt $out/broker-api.crt
+    openssl verify -CAfile $out/root.crt -untrusted $out/intermediate.crt $out/broker-api-renewed.crt
+    openssl verify -CAfile $out/agent-ca.crt $out/agent.crt
+    openssl verify -CAfile $out/agent-ca.crt $out/publisher.crt
     openssl verify -CAfile $out/ui-ca.crt $out/ui.crt
     openssl verify -CAfile $out/ui-ca.crt $out/ui-renewed.crt
     chmod -R a+rX $out

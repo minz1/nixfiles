@@ -1,6 +1,7 @@
 { lib }:
 let
   directories = [
+    "broker/"
     "pki/"
     "ssh/"
     "ssl/"
@@ -33,7 +34,10 @@ let
       c.security.pki.certificateFiles
       ++ lib.concatMap (u: u.openssh.authorizedKeys.keyFiles) (lib.attrValues c.users.users)
       ++ given (map (k: k.publicKeyFile) (lib.attrValues c.programs.ssh.knownHosts))
-      ++ given [ (c.homelab.brokerTarget.caPublicKey or null) ]
+      ++ given [
+        (c.homelab.brokerTarget.caPublicKey or null)
+        (c.homelab.broker.api.clientCaFile or null)
+      ]
       ++ lib.optional (trusted != null && trusted != "none") (behind "${trusted}")
       ++ lib.optional (c.homelab.brokerTarget.enable or false) (behind brokerCa)
     )

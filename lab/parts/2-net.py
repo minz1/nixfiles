@@ -1,4 +1,5 @@
 nodes = [minz_broker_0, minz_obs_0, minz_pki_0, stub, gw, clients]
+PHASE = int(LAB["phase"])
 PHONE = f"--source {LAB['phone']}"
 BROKER = "903"
 HEARTBEAT = '{unit="broker.service"} |= `"event":"heartbeat"`'
@@ -52,14 +53,18 @@ with subtest("N1 services, both VPSes and the edge tunnel are refused by the gue
     ]
     watch.refused(
         "guest firewall",
-        [to_broker(node, source, port) for node, source in strangers for port in (22, 443, 9100)],
+        [to_broker(node, source, port) for node, source in strangers for port in (22, 443, 8443, 9100)],
     )
 
 with subtest("N2 the phone reaches 443, and nothing else"):
     watch.reaches([to_broker(clients, LAB["phone"], 443)])
     watch.refused("guest firewall", [to_broker(clients, LAB["phone"], port) for port in (22, 8443, 9100)])
     watch.reaches([to_broker(clients, LAB[device], port) for device in ("desktop", "laptop") for port in (22, 443)])
-    watch.refused("guest firewall", [to_broker(clients, LAB["desktop"], 8443)])
+    watch.refused("guest firewall", [to_broker(clients, LAB["laptop"], 8443)])
+    if PHASE >= 3:
+        watch.reaches([to_broker(clients, LAB["desktop"], 8443)])
+    else:
+        watch.refused("guest firewall", [to_broker(clients, LAB["desktop"], 8443)])
 
 with subtest("a refusal by TLS or by the broker itself isn't taken for the firewall"):
     old_tls = [to_broker(clients, LAB["phone"], 443, "--tls-max 1.2")]
@@ -123,6 +128,44 @@ with subtest("R5 broker-passkey-failed: no data, then a bad assertion, then a ma
     ahead = alerts.move_towards("broker-passkey-failed", 0, 10, [node for node in nodes if node is not minz_obs_0])
     alerts.scheduled("broker-passkey-failed", ahead, "firing")
     accepted(clients, f"deny {PHONE} {bad.id}")
+
+if PHASE >= 3:
+    with subtest("R5 broker-api-auth-failed: quiet, then six refused API calls, then a match"):
+        assert 1 not in alerts.matches("broker-api-auth-failed")
+        before = nanoseconds(minz_obs_0) - 10**9
+        for _ in range(6):
+            status = clients.succeed(
+                f"curl -sS --max-time 5 --cacert {LAB['fixtures']}/root.crt"
+                f" --cert {LAB['fixtures']}/agent-unknown.crt --key {LAB['fixtures']}/agent-unknown.key"
+                f" --interface {LAB['desktop']} -o /dev/null -w '%{{http_code}}'"
+                " https://minz-broker-0.internal:8443/v1/actions"
+            ).strip()
+            assert status == "403", status
+
+        def six_arrived(_last: bool) -> bool:
+            lines = alerts.loki("minz-broker-0", '{unit="broker.service"} |= `"event":"api_auth_failed"`', before)
+            return len(lines) >= 6
+
+        with minz_obs_0.nested("waiting for six api_auth_failed lines in Loki"):
+            retry(six_arrived, timeout=WAIT)
+        assert alerts.matches("broker-api-auth-failed")[-1:] == [1]
+        ahead = alerts.move_towards(
+            "broker-api-auth-failed", 0, 10, [node for node in nodes if node is not minz_obs_0]
+        )
+        alerts.scheduled("broker-api-auth-failed", ahead, "firing")
+
+    with subtest("R5 broker-agent-frozen: no data, then freezing the agent, then a match"):
+        assert alerts.matches("broker-agent-frozen") == []
+        before = nanoseconds(minz_obs_0) - 10**9
+        accepted(clients, f"freeze {PHONE} agent/minz-desktop")
+        found = alerts.wait_loki("minz-broker-0", '{unit="broker.service"} |= `"event":"agent_frozen"`', before)
+        assert "agent/minz-desktop" in found[0], found
+        assert alerts.matches("broker-agent-frozen")[-1:] == [1]
+        ahead = alerts.move_towards(
+            "broker-agent-frozen", 0, 10, [node for node in nodes if node is not minz_obs_0]
+        )
+        alerts.scheduled("broker-agent-frozen", ahead, "firing")
+        accepted(clients, f"unfreeze {PHONE} agent/minz-desktop")
 
 with subtest("R5 broker-silent: no data while heartbeats arrive"):
     assert alerts.wait_loki("minz-broker-0", HEARTBEAT, nanoseconds(minz_obs_0) - 30 * 10**9)

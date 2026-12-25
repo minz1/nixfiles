@@ -39,6 +39,10 @@ caddy-pins:
 govulncheck:
     nix run {{ flake }}#minz-broker-govulncheck
 
+[doc("Issue a client certificate for agent/<host> or publisher/<host>; needs BROKER_AGENT_CA_KEY and BROKER_AGENT_OUT_DIR.")]
+broker-agent-enroll identity:
+    nix run {{ flake }}#broker-agent-enroll -- {{ identity }}
+
 [doc("Build every host's system closure.")]
 build-all:
     nix build --no-link $(just deploy list | sed "s|.*|{{ flake }}#nixosConfigurations.&.config.system.build.toplevel|")

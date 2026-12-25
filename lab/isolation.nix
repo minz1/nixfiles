@@ -40,6 +40,7 @@ in
       stepCa = lib.optionalAttrs c.services.step-ca.enable c.services.step-ca.settings;
       caddy = lib.optionalAttrs c.services.caddy.enable c.services.caddy.settings;
       broker = {
+        api = homelab.broker.api or null;
         jwk = homelab.brokerCa.jwk or null;
         fingerprint = homelab.brokerAlerts.caFingerprint or null;
         signers = target.releaseSigners or [ ];

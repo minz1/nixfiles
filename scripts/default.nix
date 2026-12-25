@@ -86,6 +86,14 @@ let
         openssl
       ];
     };
+    broker-agent-enroll = mkScript "broker-agent-enroll" {
+      runtimeInputs = [
+        coreutils
+        git
+        gnugrep
+        openssl
+      ];
+    };
     broker-lab = mkScript "broker-lab" {
       runtimeInputs = [
         bash
@@ -257,6 +265,7 @@ in
             gnugrep
             gnused
             jq
+            openssl
             rclone
             sops
             busybox
@@ -271,6 +280,7 @@ in
           bash arr-indexer-rss-off.test.sh
           bash attic-push-local.test.sh
           bash b2-mirror.test.sh
+          bash broker-agent-enroll.test.sh
           bash broker-lab.test.sh
           bash ci-affected-hosts.test.sh
           bash ci-sensitive-paths.test.sh
@@ -446,7 +456,7 @@ in
 
     shellcheck = pkgs.runCommand "scripts-shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
       cd ${./.}
-      shellcheck -x -P . ./*.test.sh arr-indexer-rss-off.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh commit-msg-check.sh decypharr-custom-repair.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh deploy-retry.sh
+      shellcheck -x -P . ./*.test.sh arr-indexer-rss-off.sh broker-agent-enroll.sh secrets-copy.sh secrets-same.sh forgejo-bootstrap.sh audiobookshelf-bootstrap.sh bindery-bootstrap.sh commit-msg-check.sh decypharr-custom-repair.sh decypharr-metrics.sh fleet-health.sh smart-metrics.sh media-api.sh forgejo-advisory-check.sh b2-mirror.sh velocity-whitelist-pull.sh deploy-retry.sh
       cd router
       shellcheck -s sh adguard-querylog
       shellcheck -x ./*.sh
