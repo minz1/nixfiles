@@ -430,6 +430,24 @@ let
     homelab.brokerAlerts.apiAuthFailed = true;
   };
   obsApiAlertMessage = "homelab.brokerAlerts.apiAuthFailed is on before phase 3";
+  openDeployAlert = with' "minz-obs-0" {
+    homelab.brokerAlerts.deployTxn = true;
+  };
+  deployAlertMessage = "homelab.brokerAlerts.deployTxn is on before phase 6";
+  openDeploys = with' baseHost {
+    homelab.brokerTarget = {
+      enable = true;
+      caPublicKey = plantedFiles.authority;
+      publisherKeys = [ { inherit (identities.publishers.manifest) id public_key; } ];
+      releaseSigners = [ labPublic ];
+    };
+  };
+  deployMessages = [
+    "there are release signers before phase 6"
+    "there are publisher keys before phase 6"
+    "there is a deploy-txn unit before phase 6"
+    "there is a deploy-txn configuration before phase 6"
+  ];
   wideEgress = broker (egressTable [
     signIn
     "10.10.0.8 . 9443"
@@ -714,6 +732,17 @@ in
     ++ missing "api auth alert" (judge "minz-obs-0" openObsApiAlert 2) [ obsApiAlertMessage ]
     ++ spurious "api auth alert phase 3" (
       lib.filter (lib.hasInfix obsApiAlertMessage) (judge "minz-obs-0" openObsApiAlert 3)
+    )
+    ++ missing "deploy alert" (judge "minz-obs-0" openDeployAlert 5) [ deployAlertMessage ]
+    ++ spurious "deploy alert phase 6" (
+      lib.filter (lib.hasInfix deployAlertMessage) (judge "minz-obs-0" openDeployAlert 6)
+    )
+    ++ missing "deploys" (judge baseHost openDeploys 5) deployMessages
+    ++ spurious "deploys phase 6" (
+      lib.filter (m: lib.any (w: lib.hasInfix w m) deployMessages) (judge baseHost openDeploys 6)
+    )
+    ++ spurious "target without publisher keys" (
+      lib.filter (lib.hasSuffix "before phase 6") (judge baseHost targetHost 5)
     )
     ++ missing "egress" wideEgress [
       "broker-egress allows 10.10.0.8 . tcp . 9443"

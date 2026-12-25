@@ -188,6 +188,7 @@ let
       "apiAuthFailed"
       "brokeredHosts"
       "caFingerprint"
+      "deployTxn"
     ];
     brokerCa = [
       "allowActivate"
@@ -325,6 +326,7 @@ let
     )
     ++ before 6 (
       when (ca.allowActivate or false) "homelab.brokerCa.allowActivate is on"
+      ++ when (alerts.deployTxn or false) "homelab.brokerAlerts.deployTxn is on"
       ++ when ((target.releaseSigners or [ ]) != [ ]) "there are release signers"
       ++ when ((target.publisherKeys or [ ]) != [ ]) "there are publisher keys"
       ++ when (publisher.enable or false) "homelab.closurePublisher.enable is on"

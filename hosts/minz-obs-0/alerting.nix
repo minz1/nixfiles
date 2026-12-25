@@ -174,6 +174,7 @@ in
 {
   options.homelab.brokerAlerts = {
     apiAuthFailed = lib.mkEnableOption "the Grafana alert for broker API authentication failures";
+    deployTxn = lib.mkEnableOption "the Grafana alert for deployments that need the owner";
 
     caFingerprint = lib.mkOption {
       type = lib.types.nullOr (lib.types.strMatching "SHA256:[A-Za-z0-9+/]{43}");
@@ -1050,6 +1051,7 @@ in
             })
             ++ lib.optionals (caFingerprint != null) (
               import ./broker-alert-rules.nix {
+                inherit (config.homelab.brokerAlerts) deployTxn;
                 inherit
                   caFingerprint
                   brokeredHosts

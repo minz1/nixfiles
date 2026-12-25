@@ -1,6 +1,7 @@
 {
   caFingerprint,
   brokeredHosts,
+  deployTxn,
   lib,
   mkLogCountRule,
   topology,
@@ -105,3 +106,10 @@ in
     summary = "Serial {{ $labels.serial }} is in only one of the ${host} and broker logs: a login the broker did not open, or a missing line";
   }
 ) brokeredHosts
+++ lib.optional deployTxn (eventRule {
+  uid = "deploy-txn-needs-owner";
+  title = "Brokered deployment needs the owner";
+  datasourceUid = "loki";
+  logql = ''sum by (host) (count_over_time({unit=~"deploy-txn.*"} |~ `"(to|error)":"needs_owner"` [10m]) or count_over_time({syslog_identifier="broker-activate"} |= `deploy-txn ended with status 69` [10m]))'';
+  summary = "{{ $labels.host }}: a deployment could be neither finished nor undone, so the host refuses every other one. Run 'deploy-txn show' there, repair the host, then 'deploy-txn takeover --owner'";
+})
