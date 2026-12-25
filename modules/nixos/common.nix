@@ -86,6 +86,7 @@ in
     enable = true;
     settings = {
       PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
       PermitRootLogin = "no";
       AllowTcpForwarding = false;
       AllowAgentForwarding = false;
