@@ -27,11 +27,21 @@ remote() {
     ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 "$target" "$@"
 }
 
+valid_txn_bin() {
+    local LC_ALL=C
+    [[ $1 =~ ^/nix/store/[0-9a-z]+-[A-Za-z0-9+._=-]+/bin/deploy-txn$ && $1 != *..* ]]
+}
+
+valid_txn_id() {
+    local LC_ALL=C
+    [[ $1 =~ ^own_[0-9a-hjkmnp-tv-z]{26}$ ]]
+}
+
 find_deploy_txn() {
-    ssh -o ConnectTimeout=10 "$target" bash -s << 'REMOTE'
+    remote bash -s << 'REMOTE'
 if bin=$(readlink -e /run/current-system/sw/bin/deploy-txn); then
     echo "$bin"
-elif [ -e /etc/deploy-txn/config.json ]; then
+elif [ -e /etc/deploy-txn/config.json ] || [ -L /etc/deploy-txn/config.json ]; then
     exit 3
 fi
 REMOTE
@@ -47,7 +57,7 @@ pushed_commit() {
 }
 
 acquire_lock() {
-    local i rc bin out commit
+    local i rc=1 bin out commit
     target=$(fleet target "$host") || exit 1
     commit=$(pushed_commit)
     for ((i = 1; i <= attempts; i++)); do
@@ -61,14 +71,14 @@ acquire_lock() {
             rc=1
         elif [ -z "$bin" ]; then
             return 0
-        elif [[ ! $bin =~ ^/nix/store/[A-Za-z0-9+._?=-]+/bin/deploy-txn$ ]]; then
+        elif ! valid_txn_bin "$bin"; then
             echo "${host}: unexpected deploy-txn path: ${bin}" >&2
             exit 1
         else
-            out=$(remote "sudo -n ${bin} begin --owner${commit:+ --commit ${commit}}") || rc=$?
+            out=$(remote "sudo -n '${bin}' begin --owner${commit:+ --commit ${commit}}") || rc=$?
             case "$rc" in
                 0)
-                    if ! txn_id=$(jq -er .id <<< "$out") || [[ ! $txn_id =~ ^own_[0-9a-z]+$ ]]; then
+                    if ! txn_id=$(jq -er .id <<< "$out") || ! valid_txn_id "$txn_id"; then
                         txn_id=""
                         echo "${host}: deploy-txn begin returned no owner transaction ID; check with: ssh ${target} sudo deploy-txn show" >&2
                         exit 1
@@ -116,7 +126,7 @@ release_lock() {
     if [ "$deploy_rc" -ne 0 ]; then
         flag=" --failed"
         if [ "$keep_lock" -eq 0 ]; then
-            echo "${host}: checking for a remote activation before releasing the deploy lock; interrupt again to leave it held" >&2
+            echo "${host}: checking for a remote activation before releasing deploy lock ${txn_id}; interrupt again to leave it held" >&2
             wait_remote_idle || keep_lock=1
         fi
         if [ "$keep_lock" -eq 1 ]; then
@@ -126,7 +136,7 @@ release_lock() {
     fi
     for ((i = 1; i <= 3; i++)); do
         rc=0
-        remote "sudo -n ${txn_bin} end${flag} ${txn_id}" > /dev/null || rc=$?
+        remote "sudo -n '${txn_bin}' end${flag} ${txn_id}" > /dev/null || rc=$?
         [ "$rc" -eq 0 ] && return 0
         [ "$rc" -eq 75 ] || [ "$rc" -eq 255 ] || break
         [ "$i" -lt 3 ] && sleep 5

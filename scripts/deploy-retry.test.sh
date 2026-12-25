@@ -23,7 +23,8 @@ esac
 EOF
 cat > "$work/bin/ssh" << 'EOF'
 #!/usr/bin/env bash
-while [ "$1" = -o ]; do shift 2; done
+opts=""
+while [ "$1" = -o ]; do opts="${opts} $2"; shift 2; done
 shift
 command="$*"
 echo "ssh $command" >> "$STUB_WORK/log"
@@ -37,6 +38,7 @@ next() {
 }
 case "$command" in
     "bash -s")
+        echo "$opts" > "$STUB_WORK/probe_opts"
         cat > "$STUB_WORK/probe"
         [ -z "${STUB_BIN:-}" ] || echo "$STUB_BIN"
         exit "$(next probes "${STUB_PROBE_RC:-0}")"
@@ -83,7 +85,7 @@ fail() {
     exit 1
 }
 reset() {
-    rm -f "$log" "$work/err" "$work/probe" "$work/probes" "$work/begins" "$work/ends" "$work/deploys"
+    rm -f "$log" "$work/err" "$work/probe" "$work/probe_opts" "$work/probes" "$work/begins" "$work/ends" "$work/deploys"
     : > "$log"
     unset STUB_BIN STUB_PROBE_RC STUB_BEGIN_RC STUB_END_RC STUB_DEPLOY_FAILURES STUB_SIGNAL
     export STUB_ID="$id"
@@ -111,6 +113,9 @@ run minz-obs-0
 expect_rc 0 "unbrokered"
 [ "$(cat "$log")" = "ssh bash -s"$'\n'"$(plain_deploy minz-obs-0)" ] || fail "unbrokered: more than a probe and a plain deploy"
 grep -qF /run/current-system/sw/bin/deploy-txn "$work/probe" || fail "unbrokered: probe does not look for deploy-txn"
+grep -qF -- '[ -L /etc/deploy-txn/config.json ]' "$work/probe" || fail "unbrokered: probe does not check config symlink"
+grep -qF BatchMode=yes "$work/probe_opts" || fail "unbrokered: probe missing BatchMode=yes"
+grep -qF ServerAliveInterval=15 "$work/probe_opts" || fail "unbrokered: probe missing ServerAliveInterval=15"
 
 reset
 export STUB_DEPLOY_FAILURES=9
@@ -123,9 +128,9 @@ reset
 export STUB_BIN="$bin"
 run minz-obs-0
 expect_rc 0 "brokered"
-has "ssh sudo -n $bin begin --owner --commit $sha" || fail "brokered: begin without the pushed commit"
+has "ssh sudo -n '$bin' begin --owner --commit $sha" || fail "brokered: begin without the pushed commit"
 has "[--sudo] [sudo DEPLOY_TXN_ID=$id -u]" || fail "brokered: ID not passed to deploy"
-has "ssh sudo -n $bin end $id" || fail "brokered: lock not released"
+has "ssh sudo -n '$bin' end $id" || fail "brokered: lock not released"
 [ "$(line_of 'begin --owner')" -lt "$(line_of 'deploy [')" ] || fail "brokered: deployed before taking the lock"
 [ "$(line_of 'deploy [')" -lt "$(line_of ' end ')" ] || fail "brokered: released before deploying"
 
@@ -135,7 +140,7 @@ touch "$repo/dirty"
 run minz-obs-0
 rm "$repo/dirty"
 expect_rc 0 "dirty tree"
-has "ssh sudo -n $bin begin --owner" || fail "dirty tree: no lock"
+has "ssh sudo -n '$bin' begin --owner" || fail "dirty tree: no lock"
 [ "$(count '--commit')" = 0 ] || fail "dirty tree: passed a commit"
 
 reset
@@ -189,6 +194,24 @@ expect_rc 1 "bad path"
 [ "$(count 'begin --owner')" = 0 ] || fail "bad path: ran it"
 
 reset
+export STUB_BIN='/nix/store/../bin/deploy-txn'
+run minz-obs-0
+expect_rc 1 "traversal path"
+[ "$(count 'begin --owner')" = 0 ] || fail "traversal path: ran it"
+
+reset
+export STUB_BIN='/nix/store/abc123-deploy-txn?0.1.0/bin/deploy-txn'
+run minz-obs-0
+expect_rc 1 "question mark path"
+[ "$(count 'begin --owner')" = 0 ] || fail "question mark path: ran it"
+
+reset
+export STUB_BIN='/nix/store/abc123-deploy..txn-0.1.0/bin/deploy-txn'
+run minz-obs-0
+expect_rc 1 "double dot path"
+[ "$(count 'begin --owner')" = 0 ] || fail "double dot path: ran it"
+
+reset
 export STUB_PROBE_RC=3
 run minz-obs-0
 expect_rc 1 "config without binary"
@@ -215,6 +238,7 @@ run minz-obs-0
 expect_rc 1 "failed deploy"
 [ "$(count ' end ')" = 1 ] || fail "failed deploy: not released exactly once"
 has "end --failed $id" || fail "failed deploy: released as done"
+said "releasing deploy lock $id" || fail "failed deploy: lock ID missing from wait message"
 [ "$(line_of 'end --failed')" -gt "$(grep -nF 'pgrep' "$log" | tail -n1 | cut -d: -f1)" ] || fail "failed deploy: released before the activation check"
 
 reset
