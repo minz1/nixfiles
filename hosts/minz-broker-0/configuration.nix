@@ -31,7 +31,18 @@ let
       inherit (topology.nodes.${name}) networks;
     in
     (networks.incus_bridge or networks.mgmt).ip;
-  keyless = lib.filter (name: !(cfg.hostKeys ? ${name})) cfg.targets;
+  gitHost = "git.minz1.com";
+  gitNode = topology.services.git-ssh.host;
+  gitAddress = lib.head (lib.splitString ":" topology.nodes.minz-vultr-nix-1.networks.edge.endpoint);
+  keyless = lib.filter (name: !(cfg.hostKeys ? ${name})) (
+    cfg.targets ++ lib.optional cfg.releases.enable gitNode
+  );
+  inherit (import ../../modules/lib/release-signers.nix { inherit lib; }) usable;
+  gitSsh = import ../../modules/lib/git-ssh.nix { inherit lib pkgs; } {
+    host = gitHost;
+    hostKey = cfg.hostKeys.${gitNode} or "";
+    keyFile = config.sops.secrets.broker_git_deploy_key.path;
+  };
 
   ownerTool =
     name:
@@ -130,6 +141,18 @@ let
                 ;
             }) cfg.unitActions;
           }
+          // lib.optionalAttrs (cfg.sensitivePaths != [ ]) {
+            sensitive_paths = map (s: { inherit (s) label paths; }) cfg.sensitivePaths;
+          }
+          // lib.optionalAttrs cfg.releases.enable {
+            releases = {
+              repo_url = "ssh://git@${gitHost}/minz1/nixfiles.git";
+              release_signers = "${cfg.releases.signersFile}";
+              git = lib.getExe pkgs.gitMinimal;
+              ssh = "${gitSsh}/bin/ssh";
+              ssh_keygen = lib.getExe' pkgs.openssh "ssh-keygen";
+            };
+          }
           // lib.optionalAttrs cfg.apiListener {
             api_listener = true;
             api = {
@@ -203,6 +226,36 @@ in
       );
       default = [ ];
       description = "Units the broker offers to start or restart, each on one of its targets.";
+    };
+
+    releases = {
+      enable = lib.mkEnableOption "deployments of signed releases, whose tags the broker fetches from ${gitHost}";
+
+      signersFile = lib.mkOption {
+        type = lib.types.path;
+        default = ../../common/release-signers;
+        description = "SSH public keys that may sign a release tag, in the format of ssh-keygen's allowed signers.";
+      };
+    };
+
+    sensitivePaths = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            label = lib.mkOption {
+              type = lib.types.str;
+              description = "What the review page calls a change to these paths.";
+            };
+            paths = lib.mkOption {
+              type = lib.types.nonEmptyListOf lib.types.str;
+              description = "Patterns relative to the repository; one that ends in a slash covers everything below it.";
+            };
+          };
+        }
+      );
+      default = lib.optionals cfg.releases.enable (import ../../common/broker-sensitive-paths.nix);
+      defaultText = lib.literalExpression "common/broker-sensitive-paths.nix once releases are on";
+      description = "Paths whose changes the review page of a deployment points out.";
     };
 
     apiListener = lib.mkEnableOption "the agent and publisher mTLS API listener on port 8443";
@@ -295,10 +348,13 @@ in
     ) "${hostName}: ownerSubject is not set, so the broker refuses every sign-in";
 
     environment.systemPackages = lib.mkIf targeted (
-      map ownerTool [
-        "broker-audit-export"
-        "broker-recover"
-      ]
+      map ownerTool (
+        [
+          "broker-audit-export"
+          "broker-recover"
+        ]
+        ++ lib.optional cfg.releases.enable "broker-release-manifest"
+      )
     );
 
     users.groups.broker.gid = 903;
@@ -323,6 +379,10 @@ in
         restartUnits = [ "broker.service" ];
       };
       broker_acme_dns = { };
+      broker_git_deploy_key = lib.mkIf cfg.releases.enable {
+        owner = "broker";
+        restartUnits = [ "broker.service" ];
+      };
     };
 
     security.acme.certs.${fqdn} = {
@@ -479,6 +539,7 @@ in
                 ]
                 ++ map (name: "${addressOf name} . tcp . 22") cfg.targets
               )
+              ++ lib.optional cfg.releases.enable "${gitAddress} . tcp . 22"
             )
           } } accept
           counter reject with icmpx admin-prohibited
@@ -502,6 +563,14 @@ in
         {
           assertion = keyless == [ ];
           message = "${hostName}: common/ssh-host-keys.nix has no host key for ${lib.concatStringsSep ", " keyless}";
+        }
+        {
+          assertion = !cfg.releases.enable || usable (builtins.readFile cfg.releases.signersFile);
+          message = "${hostName}: homelab.broker.releases needs release keys in signersFile, one `<name> namespaces=\"git\" ssh-ed25519 <key>` per line";
+        }
+        {
+          assertion = !cfg.releases.enable || (targeted && cfg.api.publisherKeys != [ ]);
+          message = "${hostName}: homelab.broker.releases needs homelab.broker.targets and homelab.broker.api.publisherKeys";
         }
         {
           assertion = !lib.any opensPorts ([ fw ] ++ lib.attrValues fw.interfaces);

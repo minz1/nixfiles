@@ -291,6 +291,7 @@ in
           bash broker-agent-enroll.test.sh
           bash broker-lab.test.sh
           bash broker-recover.test.sh
+          bash broker-release-manifest.test.sh
           bash ci-affected-hosts.test.sh
           bash commit-msg-check.test.sh
           bash decypharr-custom-repair.test.sh

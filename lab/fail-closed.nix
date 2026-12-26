@@ -181,6 +181,8 @@ let
       "api"
       "apiListener"
       "hostKeys"
+      "releases"
+      "sensitivePaths"
       "targets"
       "unitActions"
     ];

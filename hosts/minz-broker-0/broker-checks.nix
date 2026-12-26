@@ -238,6 +238,50 @@ in
           )
       );
 
+  broker-release-assertions =
+    let
+      key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    in
+    assertionCheck "broker-release-assertions" host
+      {
+        homelab.broker = {
+          apiListener = true;
+          api = {
+            clientCaFile = dummyCa;
+            identities = [
+              {
+                uri = "spiffe://minz1.com/publisher/minz-desktop";
+                source = desktopIp;
+              }
+            ];
+            publisherKeys = [
+              {
+                id = "check-1";
+                public_key = "placeholder";
+              }
+            ];
+          };
+          hostKeys = {
+            minz-git-0 = key;
+            minz-unifi-0 = key;
+          };
+          releases = {
+            enable = true;
+            signersFile = builtins.toFile "check-release-signers" "owner namespaces=\"git\" ${key}\n";
+          };
+          targets = [ "minz-unifi-0" ];
+        };
+      }
+      {
+        "needs release keys in signersFile".homelab.broker.releases.signersFile =
+          lib.mkForce ../../common/release-signers;
+        "needs homelab.broker.targets and homelab.broker.api.publisherKeys" = [
+          { homelab.broker.targets = lib.mkForce [ ]; }
+          { homelab.broker.api.publisherKeys = lib.mkForce [ ]; }
+        ];
+        "has no host key for minz-git-0".homelab.broker.hostKeys = lib.mkForce { minz-unifi-0 = key; };
+      };
+
   broker-agent-ca =
     lib.throwIf (nonBrokerRefs != [ ]) "broker-agent-ca: ${lib.concatStringsSep "; " nonBrokerRefs}"
       (
