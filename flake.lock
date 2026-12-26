@@ -519,11 +519,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798183154,
-        "narHash": "sha256-4JkTaopwLaPOvV02DQqaZKcwT8QUyWjiZxtmwa5Pd2Q=",
+        "lastModified": 1798296055,
+        "narHash": "sha256-2Y67yzaQGevt8eoMNYV6IrZDaZ41OYAUqahHw1+RYjU=",
         "ref": "refs/heads/main",
-        "rev": "2d3adf6b43310b869088fe703492ae5bfddf4c92",
-        "revCount": 30,
+        "rev": "283ce3539ba19765f8957170c4d50fa61d7f0ef7",
+        "revCount": 31,
         "type": "git",
         "url": "ssh://git@git.minz1.com/minz1/minz-broker.git"
       },
