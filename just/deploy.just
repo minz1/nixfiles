@@ -19,6 +19,10 @@ _phases:
 phased *hosts:
     nix run {{ flake }}#deploy-phased -- {{ hosts }}
 
+[doc("Take a published release onto a brokered host as the owner, replacing paths that differ from its manifest.")]
+adopt host seq:
+    nix run {{ flake }}#deploy-adopt -- "{{ host }}" "{{ seq }}"
+
 # Cross-check hosts' toplevel closures against Attic for a poisoned cache entry. Defaults to every deployed node.
 verify-cache *hosts:
     #!/usr/bin/env bash

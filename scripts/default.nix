@@ -150,6 +150,16 @@ let
         p.fleet-cli
       ];
     };
+    deploy-adopt = mkScript "deploy-adopt" {
+      runtimeInputs = [
+        coreutils
+        git
+        gnugrep
+        jq
+        openssh
+        p.fleet-cli
+      ];
+    };
     deploy-phased = mkScript "deploy-phased" {
       bashOptions = noErrexit;
       runtimeInputs = [
@@ -223,6 +233,16 @@ let
         p.fleet-cli
       ];
     };
+    release = mkScript "release" {
+      runtimeInputs = [
+        coreutils
+        git
+        gnugrep
+        jq
+        openssh
+        p.fleet-cli
+      ];
+    };
     tofu-destroy-host = mkScript "tofu-destroy-host" {
       runtimeInputs = [
         git
@@ -272,6 +292,7 @@ in
             gnugrep
             gnused
             jq
+            openssh
             openssl
             rclone
             sops
@@ -296,6 +317,7 @@ in
           bash commit-msg-check.test.sh
           bash decypharr-custom-repair.test.sh
           bash decypharr-metrics.test.sh
+          bash deploy-adopt.test.sh
           bash deploy-phased.test.sh
           bash deploy-retry.test.sh
           bash drift-metrics.test.sh
@@ -304,6 +326,7 @@ in
           bash health-check.test.sh
           bash media-api.test.sh
           bash publisher-token-install.test.sh
+          bash release.test.sh
           bash secrets-copy.test.sh
           bash router/adguard-querylog.test.sh
           bash smart-metrics.test.sh

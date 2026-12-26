@@ -9,6 +9,10 @@ mod tofu "just/tofu.just"
 sops-edit node:
     sops secrets/{{ node }}.yaml
 
+[doc("Sign HEAD as the next release for the named hosts, or for every brokered host, and push the tag.")]
+release *args:
+    nix run "{{ justfile_directory() }}#release" -- {{ args }}
+
 setup-dev-ca:
     sudo rm -f /usr/local/share/ca-certificates/minz-pki-0-root.crt
     sudo cp "{{ justfile_directory() }}/hosts/minz-pki-0/root_ca_2026_12.crt" /usr/local/share/ca-certificates/minz-pki-0-root-2026-12.crt
