@@ -149,7 +149,8 @@ with subtest("T4 a manifest changed after prepared aborts, and so does a failure
     stub.succeed(f"cp {seal(manifest('one', 2)).file} /root/swapped")
     swapped = stub.succeed("base64 -w0 /root/swapped").strip()
     for start in range(0, len(swapped), 100_000):
-        target.succeed(f"printf %s {swapped[start : start + 100_000]} >> /run/lab-swapped")
+        end = start + 100_000
+        target.succeed(f"printf %s {swapped[start:end]} >> /run/lab-swapped")
     target.succeed(f"base64 -d /run/lab-swapped > {STATE}/staging/{asked}/envelope.json")
     release("prepared")
     aborted(asked, "manifest has another digest")
@@ -212,7 +213,8 @@ with subtest("T6 adoption replaces a path that differs, and the inventory matche
     envelope = stub.succeed(f"base64 -w0 {release_two.file}").strip()
     target.succeed("rm -f /run/lab-adopt")
     for start in range(0, len(envelope), 100_000):
-        target.succeed(f"printf %s {envelope[start : start + 100_000]} >> /run/lab-adopt")
+        end = start + 100_000
+        target.succeed(f"printf %s {envelope[start:end]} >> /run/lab-adopt")
     adopted = json.loads(target.succeed(f"base64 -d /run/lab-adopt | deploy-txn adopt {owned} {release_two.digest}"))
     assert adopted == {"id": owned, "toplevel": BASE, "repaired": [BALLAST]}, adopted
     target.succeed(f"grep -x ballast {BALLAST}")
