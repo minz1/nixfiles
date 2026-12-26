@@ -103,6 +103,25 @@ let
       minz-unifi-0 = deployable;
       minz-runner-0 = deployable;
     };
+    "7" = {
+      minz-broker-0.homelab.broker.secrets.files = [
+        {
+          file = "secrets/minz-unifi-0.yaml";
+          recipients = lib.mapAttrsToList (name: key: { inherit name key; }) {
+            minz-broker-0-rpc = identities.secret_recipients.rpc;
+            minz-desktop = identities.secret_recipients.desktop;
+            minz-unifi-0 = identities.age;
+          };
+          keys = [
+            {
+              name = "lab_rotated_token";
+              generator = "alnum32";
+            }
+          ];
+        }
+      ];
+      minz-unifi-0.sops.log = [ "keyImport" ];
+    };
   };
 in
 phase: host: {

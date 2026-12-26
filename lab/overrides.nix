@@ -1,4 +1,5 @@
 {
+  ageKeys,
   brokerHost,
   configOf,
   dummySecret,
@@ -45,6 +46,7 @@ let
     "ssh_host_ed25519_key.pub"
   ];
   brokered = options.homelab ? broker && config.homelab.broker.targets != [ ];
+  sealsSecrets = options.homelab ? broker && config.homelab.broker.secrets.files != [ ];
   brokerFields = pkgs.writeText "lab-broker-fields.json" (
     builtins.toJSON {
       heartbeat_seconds = cfg.heartbeatSeconds;
@@ -353,8 +355,21 @@ in
     })
 
     (lib.optionalAttrs (options.homelab ? broker) {
-      lab.secretFiles = lib.mkIf config.homelab.broker.releases.enable {
+      lab.secretFiles = lib.mkIf (config.homelab.broker.releases.enable || sealsSecrets) {
         broker_git_deploy_key = "${fixtures}/ssh-client";
+      };
+    })
+
+    (lib.mkIf (hostName == brokerHost && sealsSecrets) {
+      system.activationScripts.labBrokerAgeKey = {
+        deps = [
+          "users"
+          "groups"
+        ];
+        text = ''
+          install -d -m 0700 -o broker -g broker /persist/var/lib/broker
+          install -m 0400 -o broker -g broker ${ageKeys}/rpc.txt /persist/var/lib/broker/sops-rpc-age.key
+        '';
       };
     })
 

@@ -17,6 +17,7 @@ let
   identities = import ./identities.nix { inherit lib; };
   labTopology = import ./topology.nix { inherit lib topology; };
   fixtures = import ./fixtures.nix { inherit identities labctl pkgs; };
+  ageKeys = import ./age-keys.nix { inherit identities lib pkgs; };
   phaseSwitches = import ./phases.nix {
     inherit
       fixtures
@@ -55,6 +56,7 @@ let
   overrides = import ./overrides.nix {
     inherit (failClosed) brokerHost configOf;
     inherit
+      ageKeys
       dummySecret
       fixtures
       identities
@@ -98,6 +100,7 @@ let
       hosts,
       others ? { },
       partly ? [ ],
+      standIns ? { },
       globalTimeout ? 240,
       testScript,
     }:
@@ -113,7 +116,7 @@ let
         name = host;
         production = productionAt phase host;
         lab = test.nodes.${host};
-        allowed = allowedDifferences phase host;
+        allowed = allowedDifferences phase host ++ standIns.${host} or [ ];
       }) (lib.attrNames hosts);
       differences =
         lib.concatMap parity.compare compared
@@ -317,6 +320,19 @@ let
     };
     "6-power-switch" = onTarget { name = "6-power-switch"; };
     "6-power-commit" = onTarget { name = "6-power-commit"; };
+    "7-secrets" = import ./parts/7-secrets.nix {
+      inherit
+        ageKeys
+        dummySecret
+        fixtures
+        identities
+        labTest
+        labTopology
+        lib
+        pkgs
+        roles
+        ;
+    };
   };
 
   verdict =
@@ -453,6 +469,7 @@ in
         "6-power-commit"
         "4-obs-phase6"
       ];
+      "7" = [ "7-secrets" ];
     };
   };
 }

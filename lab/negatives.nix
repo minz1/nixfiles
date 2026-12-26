@@ -874,6 +874,9 @@ in
     ++ trustCases
     ++ targetCases
     ++ settingsCases
+    ++ missing "secret recipient" [
+      (isolation.material (with' failClosed.brokerHost (phaseSwitches 7 failClosed.brokerHost)))
+    ] (lib.attrValues identities.secret_recipients)
     ++
       missing "identity"
         [ labMaterial ]
