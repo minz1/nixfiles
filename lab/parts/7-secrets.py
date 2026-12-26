@@ -281,9 +281,15 @@ with subtest("K4 neither the value, its hash nor the key name is in Loki"):
     lines = everything(since)
     for shown in ("k4-probe-before", "k4-probe-after", "secret_sealed", "restarting the following units: lab-secret-consumer", "filename-override"):
         assert holding(lines, shown), f"the search doesn't find {shown}"
-    assert holding(lines, value_of(rotated, KEY)) == 0, "the new value is in Loki"
-    assert holding(lines, second) == 0, "the new value's hash is in Loki"
-    assert holding(lines, KEY) == 0, "the key name is in Loki"
+    for label, needle in (
+        ("the new value", value_of(rotated, KEY)),
+        ("the new value's hash", second),
+        ("the key name", KEY),
+    ):
+        hexed = needle.encode().hex()
+        assert holding(lines, needle) == 0, f"{label} is in Loki"
+        assert holding(lines, hexed.upper()) == 0, f"hex-encoded {label} is in Loki"
+        assert holding(lines, hexed.lower()) == 0, f"lowercase hex-encoded {label} is in Loki"
 
 with subtest("S10 a restore from before a rotation starts recovery and runs nothing again"):
     asked = created("secret.rotate", {"file": FILE, "key": KEY})

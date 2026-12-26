@@ -634,6 +634,7 @@ in
         StateDirectory = "broker";
         StateDirectoryMode = "0700";
         ProtectSystem = "strict";
+        MemoryDenyWriteExecute = true;
         MemoryMax = "512M";
         TasksMax = 128;
         TimeoutStartSec = 120;

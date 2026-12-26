@@ -214,6 +214,11 @@ let
       lib.filter (r: !lib.hasInfix "\n  - &${r.name} ${r.key}\n" sopsRules) f.recipients
     )
   ) productionSecrets;
+  noisySecretTargets = lib.filter (
+    name:
+    nixosConfigurations ? ${name}
+    && lib.elem "secretChanges" (nixosConfigurations.${name}.config.sops.log or [ ])
+  ) (map (f: lib.removeSuffix ".yaml" (lib.removePrefix "secrets/" f.file)) productionSecrets);
 in
 {
   broker-firewall-assertions =
@@ -343,56 +348,60 @@ in
         lib.throwIf (unanchoredRecipients != [ ])
           "minz-broker-0: recipients that .sops.yaml doesn't anchor under that name: ${lib.concatStringsSep "; " unanchoredRecipients}"
           (
-            assertionCheck "broker-secrets-assertions" host
-              {
-                homelab.broker = {
-                  targets = [ "minz-unifi-0" ];
-                  hostKeys = {
-                    minz-git-0 = hostKey;
-                    minz-unifi-0 = hostKey;
-                  };
-                  secrets.files = [ good ];
-                };
-              }
-              {
-                "may not hold a secret of secrets/minz-pki-0.yaml" = unfit "secrets/minz-pki-0.yaml";
-                "may not hold a secret of secrets/minz-broker-0.yaml" = unfit "secrets/minz-broker-0.yaml";
-                "may not hold a secret of secrets/minz-vultr-nix-0.yaml" = unfit "secrets/minz-vultr-nix-0.yaml";
-                "may not hold a secret of secrets/minz-desktop.yaml" = unfit "secrets/minz-desktop.yaml";
-                "may not hold a secret of secrets/shared/restic.yaml" = unfit "secrets/shared/restic.yaml";
-                "may not hold a secret of secrets/ca.yaml" = unfit "secrets/ca.yaml";
-                "lists a file twice" = files [
-                  good
-                  good
-                ];
-                "needs exactly the recipients" = [
-                  (changed { recipients = lib.take 2 recipients; })
-                  (changed { recipients = recipients ++ [ (recipient "intruder" "r") ]; })
-                  (changed { recipients = lib.take 2 recipients ++ [ (recipient "minz-broker-0" "z") ]; })
-                ];
-                "needs a different age recipient" = [
-                  (changed { recipients = lib.take 2 recipients ++ [ (recipient "minz-broker-0-rpc" "q") ]; })
-                  (changed { recipients = lib.take 2 recipients ++ [ (recipient "minz-broker-0-rpc" "b") ]; })
-                ];
-                "has an invalid or repeated key name" = [
-                  (changed { keys = [ (rotated // { name = "sops"; }) ]; })
-                  (changed { keys = [ (rotated // { name = "a b"; }) ]; })
-                  (changed { keys = [ (rotated // { name = "a_unencrypted"; }) ]; })
-                  (changed {
-                    keys = [
-                      rotated
-                      rotated
+            lib.throwIf (noisySecretTargets != [ ])
+              "minz-broker-0: secret targets log key names (remove secretChanges from sops.log): ${lib.concatStringsSep ", " noisySecretTargets}"
+              (
+                assertionCheck "broker-secrets-assertions" host
+                  {
+                    homelab.broker = {
+                      targets = [ "minz-unifi-0" ];
+                      hostKeys = {
+                        minz-git-0 = hostKey;
+                        minz-unifi-0 = hostKey;
+                      };
+                      secrets.files = [ good ];
+                    };
+                  }
+                  {
+                    "may not hold a secret of secrets/minz-pki-0.yaml" = unfit "secrets/minz-pki-0.yaml";
+                    "may not hold a secret of secrets/minz-broker-0.yaml" = unfit "secrets/minz-broker-0.yaml";
+                    "may not hold a secret of secrets/minz-vultr-nix-0.yaml" = unfit "secrets/minz-vultr-nix-0.yaml";
+                    "may not hold a secret of secrets/minz-desktop.yaml" = unfit "secrets/minz-desktop.yaml";
+                    "may not hold a secret of secrets/shared/restic.yaml" = unfit "secrets/shared/restic.yaml";
+                    "may not hold a secret of secrets/ca.yaml" = unfit "secrets/ca.yaml";
+                    "lists a file twice" = files [
+                      good
+                      good
                     ];
-                  })
-                ];
-                "needs homelab.broker.targets, which anchor" = {
-                  homelab.broker.targets = lib.mkForce [ ];
-                };
-                "keeps its age key and repository below" = [
-                  { homelab.broker.secrets.age_key_file = "/run/secrets/age.key"; }
-                  { homelab.broker.secrets.repo_dir = "/var/lib/broker/../elsewhere"; }
-                ];
-              }
+                    "needs exactly the recipients" = [
+                      (changed { recipients = lib.take 2 recipients; })
+                      (changed { recipients = recipients ++ [ (recipient "intruder" "r") ]; })
+                      (changed { recipients = lib.take 2 recipients ++ [ (recipient "minz-broker-0" "z") ]; })
+                    ];
+                    "needs a different age recipient" = [
+                      (changed { recipients = lib.take 2 recipients ++ [ (recipient "minz-broker-0-rpc" "q") ]; })
+                      (changed { recipients = lib.take 2 recipients ++ [ (recipient "minz-broker-0-rpc" "b") ]; })
+                    ];
+                    "has an invalid or repeated key name" = [
+                      (changed { keys = [ (rotated // { name = "sops"; }) ]; })
+                      (changed { keys = [ (rotated // { name = "a b"; }) ]; })
+                      (changed { keys = [ (rotated // { name = "a_unencrypted"; }) ]; })
+                      (changed {
+                        keys = [
+                          rotated
+                          rotated
+                        ];
+                      })
+                    ];
+                    "needs homelab.broker.targets, which anchor" = {
+                      homelab.broker.targets = lib.mkForce [ ];
+                    };
+                    "keeps its age key and repository below" = [
+                      { homelab.broker.secrets.age_key_file = "/run/secrets/age.key"; }
+                      { homelab.broker.secrets.repo_dir = "/var/lib/broker/../elsewhere"; }
+                    ];
+                  }
+              )
           )
       );
 

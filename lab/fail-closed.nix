@@ -157,11 +157,17 @@ let
       reject = "counter reject with icmpx admin-prohibited";
       body = lib.filter (l: l != "table inet broker-egress {") lines;
       service = c.systemd.services.broker.serviceConfig or { };
+      egressUser =
+        unit: sc:
+        when ((sc.User or null) != "broker") "${unit} doesn't run as the user that broker-egress limits"
+        ++ when ((sc.DynamicUser or false) != false) "${unit} has DynamicUser";
     in
-    when (
-      (service.User or null) != "broker"
-    ) "broker.service doesn't run as the user that broker-egress limits"
-    ++ when ((service.DynamicUser or false) != false) "broker.service has DynamicUser"
+    egressUser "broker.service" service
+    ++ lib.optionals (c.systemd.services ? broker-secrets-fetch) (
+      egressUser "broker-secrets-fetch.service" (
+        c.systemd.services.broker-secrets-fetch.serviceConfig or { }
+      )
+    )
     ++ (
       if table == null || !c.networking.nftables.enable then
         [ "there is no broker-egress table" ]
