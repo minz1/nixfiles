@@ -194,6 +194,26 @@ let
     lib.optional hasCommittedAgentCa "${committedAgentCa}"
     ++ lib.optional (configuredAgentCa != null) "${configuredAgentCa}"
   );
+
+  brokerReadable = lib.concatLists (
+    lib.filter lib.isList (
+      builtins.split "\"([^\"]*)\"" (
+        lib.head (
+          lib.splitString ")" (
+            lib.elemAt (lib.splitString "\nBROKER_READABLE = (" (builtins.readFile ../../scripts/sops_policy_check.py)) 1
+          )
+        )
+      )
+    )
+  );
+  sopsRules = builtins.readFile ../../.sops.yaml;
+  productionSecrets = host.config.homelab.broker.secrets.files;
+  unanchoredRecipients = lib.concatMap (
+    f:
+    map (r: "${f.file}: ${r.name}") (
+      lib.filter (r: !lib.hasInfix "\n  - &${r.name} ${r.key}\n" sopsRules) f.recipients
+    )
+  ) productionSecrets;
 in
 {
   broker-firewall-assertions =
@@ -281,6 +301,100 @@ in
         ];
         "has no host key for minz-git-0".homelab.broker.hostKeys = lib.mkForce { minz-unifi-0 = key; };
       };
+
+  broker-secrets-assertions =
+    let
+      hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+      ageKey = letter: "age1${lib.concatStrings (lib.genList (_: letter) 58)}";
+      recipient = name: letter: {
+        inherit name;
+        key = ageKey letter;
+      };
+      recipients = [
+        (recipient "minz-unifi-0" "q")
+        (recipient "minz-desktop" "p")
+        (recipient "minz-broker-0-rpc" "z")
+      ];
+      rotated = {
+        name = "check_token";
+        generator = "alnum32";
+      };
+      good = {
+        file = "secrets/minz-unifi-0.yaml";
+        inherit recipients;
+        keys = [ rotated ];
+      };
+      files = list: { homelab.broker.secrets.files = lib.mkForce list; };
+      changed = change: files [ (good // change) ];
+      unfit =
+        file:
+        let
+          name = lib.removeSuffix ".yaml" (baseNameOf file);
+        in
+        changed {
+          inherit file;
+          recipients = [ (recipient name "q") ] ++ lib.tail recipients;
+        };
+    in
+    lib.throwIfNot
+      (lib.sort lib.lessThan (map (f: f.file) productionSecrets) == lib.sort lib.lessThan brokerReadable)
+      "minz-broker-0: homelab.broker.secrets.files and BROKER_READABLE in scripts/sops_policy_check.py list different files"
+      (
+        lib.throwIf (unanchoredRecipients != [ ])
+          "minz-broker-0: recipients that .sops.yaml doesn't anchor under that name: ${lib.concatStringsSep "; " unanchoredRecipients}"
+          (
+            assertionCheck "broker-secrets-assertions" host
+              {
+                homelab.broker = {
+                  targets = [ "minz-unifi-0" ];
+                  hostKeys = {
+                    minz-git-0 = hostKey;
+                    minz-unifi-0 = hostKey;
+                  };
+                  secrets.files = [ good ];
+                };
+              }
+              {
+                "may not hold a secret of secrets/minz-pki-0.yaml" = unfit "secrets/minz-pki-0.yaml";
+                "may not hold a secret of secrets/minz-broker-0.yaml" = unfit "secrets/minz-broker-0.yaml";
+                "may not hold a secret of secrets/minz-vultr-nix-0.yaml" = unfit "secrets/minz-vultr-nix-0.yaml";
+                "may not hold a secret of secrets/minz-desktop.yaml" = unfit "secrets/minz-desktop.yaml";
+                "may not hold a secret of secrets/shared/restic.yaml" = unfit "secrets/shared/restic.yaml";
+                "may not hold a secret of secrets/ca.yaml" = unfit "secrets/ca.yaml";
+                "lists a file twice" = files [
+                  good
+                  good
+                ];
+                "needs exactly the recipients" = [
+                  (changed { recipients = lib.take 2 recipients; })
+                  (changed { recipients = recipients ++ [ (recipient "intruder" "r") ]; })
+                  (changed { recipients = lib.take 2 recipients ++ [ (recipient "minz-broker-0" "z") ]; })
+                ];
+                "needs a different age recipient" = [
+                  (changed { recipients = lib.take 2 recipients ++ [ (recipient "minz-broker-0-rpc" "q") ]; })
+                  (changed { recipients = lib.take 2 recipients ++ [ (recipient "minz-broker-0-rpc" "b") ]; })
+                ];
+                "has an invalid or repeated key name" = [
+                  (changed { keys = [ (rotated // { name = "sops"; }) ]; })
+                  (changed { keys = [ (rotated // { name = "a b"; }) ]; })
+                  (changed { keys = [ (rotated // { name = "a_unencrypted"; }) ]; })
+                  (changed {
+                    keys = [
+                      rotated
+                      rotated
+                    ];
+                  })
+                ];
+                "needs homelab.broker.targets, which anchor" = {
+                  homelab.broker.targets = lib.mkForce [ ];
+                };
+                "keeps its age key and repository below" = [
+                  { homelab.broker.secrets.age_key_file = "/run/secrets/age.key"; }
+                  { homelab.broker.secrets.repo_dir = "/var/lib/broker/../elsewhere"; }
+                ];
+              }
+          )
+      );
 
   broker-agent-ca =
     lib.throwIf (nonBrokerRefs != [ ]) "broker-agent-ca: ${lib.concatStringsSep "; " nonBrokerRefs}"

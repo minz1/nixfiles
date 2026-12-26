@@ -24,6 +24,10 @@ let
   evidencePort = 9444;
   internalCert = config.security.acme.certs."${hostName}.internal".directory;
   targeted = cfg.targets != [ ];
+  secretsOn = cfg.secrets.files != [ ];
+  fetchesGit = cfg.releases.enable || secretsOn;
+  repoUrl = "ssh://git@${gitHost}/minz1/nixfiles.git";
+  brokerState = "/var/lib/broker";
   usesInternalCert = cfg.apiListener || targeted;
   addressOf =
     name:
@@ -35,7 +39,7 @@ let
   gitNode = topology.services.git-ssh.host;
   gitAddress = lib.head (lib.splitString ":" topology.nodes.minz-vultr-nix-1.networks.edge.endpoint);
   keyless = lib.filter (name: !(cfg.hostKeys ? ${name})) (
-    cfg.targets ++ lib.optional cfg.releases.enable gitNode
+    cfg.targets ++ lib.optional fetchesGit gitNode
   );
   inherit (import ../../modules/lib/release-signers.nix { inherit lib; }) usable;
   gitSsh = import ../../modules/lib/git-ssh.nix { inherit lib pkgs; } {
@@ -82,6 +86,40 @@ let
   };
   acmeDirectory = acmeDirectories.production;
 
+  forbiddenSecretFiles = lib.head (
+    lib.splitString "\n)\n" (
+      lib.elemAt (lib.splitString "\nBROKER_FORBIDDEN = (\n" (builtins.readFile ../../scripts/sops_policy_check.py)) 1
+    )
+  );
+  secretFileHost =
+    file:
+    let
+      found = builtins.match "secrets/([a-z0-9]+(-[a-z0-9]+)*)\\.yaml" file;
+    in
+    if found == null then null else lib.head found;
+  secretAllowed =
+    file:
+    let
+      host = secretFileHost file;
+    in
+    host != null
+    && (topology.nodes.${host}.kind or "device") != "device"
+    && !lib.elem host (fleet.withRole "control-plane")
+    && !lib.hasInfix "\"${file}\"" forbiddenSecretFiles;
+  recipientNames = file: [
+    (toString (secretFileHost file))
+    "minz-desktop"
+    "${hostName}-rpc"
+  ];
+  validRecipientKey = key: builtins.match "age1[023456789acdefghjklmnpqrstuvwxyz]{58}" key != null;
+  validSecretKey =
+    name:
+    builtins.match "[A-Za-z0-9_.-]+" name != null
+    && name != "sops"
+    && !lib.hasSuffix "_unencrypted" name;
+  secretFilesWhere = bad: map (f: f.file) (lib.filter bad cfg.secrets.files);
+  inBrokerState = path: lib.hasPrefix "${brokerState}/" path && !lib.hasInfix "/.." path;
+
   unsetSubject = "unset";
   ownerSubject = "84da186603954dd470cb59e86bbc47c5f36df137e3492dcd847295fad958b926";
 
@@ -106,7 +144,7 @@ let
         nativeBuildInputs = [ pkgs.minz-broker ];
         value = builtins.toJSON (
           {
-            state_dir = "/var/lib/broker";
+            state_dir = brokerState;
             ui_tls = {
               cert_file = "${config.security.acme.certs.${fqdn}.directory}/fullchain.pem";
               key_file = "${config.security.acme.certs.${fqdn}.directory}/key.pem";
@@ -131,6 +169,22 @@ let
             passkeys = import ../../common/broker-passkeys.nix;
           }
           // sshAccess
+          // lib.optionalAttrs secretsOn {
+            secrets = {
+              inherit (cfg.secrets)
+                age_key_file
+                git
+                ref
+                repo_dir
+                sops
+                ;
+              files = map (f: {
+                inherit (f) file;
+                recipients = map (r: { inherit (r) key name; }) f.recipients;
+                keys = map (k: { inherit (k) generator name; }) f.keys;
+              }) cfg.secrets.files;
+            };
+          }
           // lib.optionalAttrs (cfg.unitActions != [ ]) {
             unit_actions = map (a: {
               inherit (a)
@@ -146,7 +200,7 @@ let
           }
           // lib.optionalAttrs cfg.releases.enable {
             releases = {
-              repo_url = "ssh://git@${gitHost}/minz1/nixfiles.git";
+              repo_url = repoUrl;
               release_signers = "${cfg.releases.signersFile}";
               git = lib.getExe pkgs.gitMinimal;
               ssh = "${gitSsh}/bin/ssh";
@@ -226,6 +280,90 @@ in
       );
       default = [ ];
       description = "Units the broker offers to start or restart, each on one of its targets.";
+    };
+
+    secrets = {
+      sops = lib.mkOption {
+        type = lib.types.str;
+        default = lib.getExe pkgs.sops;
+        defaultText = lib.literalExpression "lib.getExe pkgs.sops";
+        description = "sops program the broker decrypts and encrypts with.";
+      };
+
+      git = lib.mkOption {
+        type = lib.types.str;
+        default = lib.getExe pkgs.gitMinimal;
+        defaultText = lib.literalExpression "lib.getExe pkgs.gitMinimal";
+        description = "git program the broker reads its copy of the repository with, and updates it with.";
+      };
+
+      ref = lib.mkOption {
+        type = lib.types.str;
+        default = "refs/heads/main";
+        description = "Ref whose commit the broker takes a secret file from.";
+      };
+
+      age_key_file = lib.mkOption {
+        type = lib.types.str;
+        default = "${brokerState}/sops-rpc-age.key";
+        description = "The broker's own age identity, made on the broker and never part of sops.";
+      };
+
+      repo_dir = lib.mkOption {
+        type = lib.types.str;
+        default = "${brokerState}/secrets.git";
+        description = "Bare copy of the repository, which broker-secrets-fetch.service updates.";
+      };
+
+      files = lib.mkOption {
+        type = lib.types.listOf (
+          lib.types.submodule {
+            options = {
+              file = lib.mkOption {
+                type = lib.types.str;
+                description = "Path of a host's secrets file, relative to the repository.";
+              };
+              recipients = lib.mkOption {
+                type = lib.types.listOf (
+                  lib.types.submodule {
+                    options = {
+                      name = lib.mkOption {
+                        type = lib.types.str;
+                        description = "Anchor of the recipient in .sops.yaml.";
+                      };
+                      key = lib.mkOption {
+                        type = lib.types.str;
+                        description = "age recipient.";
+                      };
+                    };
+                  }
+                );
+                description = "The only keys the broker encrypts this file to.";
+              };
+              keys = lib.mkOption {
+                type = lib.types.listOf (
+                  lib.types.submodule {
+                    options = {
+                      name = lib.mkOption {
+                        type = lib.types.str;
+                        description = "Top-level key of the file that the broker may rotate.";
+                      };
+                      generator = lib.mkOption {
+                        type = lib.types.enum [ "alnum32" ];
+                        description = "How the broker makes the new value.";
+                      };
+                    };
+                  }
+                );
+                default = [ ];
+                description = "Keys whose values the broker may replace.";
+              };
+            };
+          }
+        );
+        default = [ ];
+        description = "Secret files the broker may re-encrypt. Any entry turns on the secret actions.";
+      };
     };
 
     releases = {
@@ -379,7 +517,7 @@ in
         restartUnits = [ "broker.service" ];
       };
       broker_acme_dns = { };
-      broker_git_deploy_key = lib.mkIf cfg.releases.enable {
+      broker_git_deploy_key = lib.mkIf fetchesGit {
         owner = "broker";
         restartUnits = [ "broker.service" ];
       };
@@ -478,6 +616,50 @@ in
           };
       };
 
+    systemd.services.broker-secrets-fetch = lib.mkIf secretsOn {
+      description = "Update the broker's copy of the repository that holds its secret files";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      environment = {
+        GIT_CONFIG_GLOBAL = "/dev/null";
+        GIT_CONFIG_NOSYSTEM = "1";
+        GIT_SSH = "${gitSsh}/bin/ssh";
+        GIT_SSH_VARIANT = "ssh";
+        GIT_TERMINAL_PROMPT = "0";
+      };
+      serviceConfig = mkHardened { privateUsers = false; } // {
+        Type = "oneshot";
+        User = "broker";
+        Group = "broker";
+        StateDirectory = "broker";
+        StateDirectoryMode = "0700";
+        ProtectSystem = "strict";
+        MemoryMax = "512M";
+        TasksMax = 128;
+        TimeoutStartSec = 120;
+        ExecStartPre = "${cfg.secrets.git} init --quiet --bare ${cfg.secrets.repo_dir}";
+        ExecStart = lib.concatStringsSep " " [
+          cfg.secrets.git
+          "-C ${cfg.secrets.repo_dir}"
+          "-c protocol.allow=never"
+          "-c protocol.ssh.allow=always"
+          "-c maintenance.auto=false"
+          "-c gc.auto=0"
+          "fetch --quiet --no-tags --no-write-fetch-head"
+          repoUrl
+          "+${cfg.secrets.ref}:${cfg.secrets.ref}"
+        ];
+      };
+    };
+
+    systemd.timers.broker-secrets-fetch = lib.mkIf secretsOn {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "1min";
+        OnUnitActiveSec = "5min";
+      };
+    };
+
     networking.extraHosts = "${bridgeIp}  ${fqdn}\n";
     homelab.health.probes.broker.url = "https://${fqdn}/healthz";
     homelab.drift.expectedListeners = lib.optional cfg.apiListener { port = apiPort; };
@@ -539,7 +721,7 @@ in
                 ]
                 ++ map (name: "${addressOf name} . tcp . 22") cfg.targets
               )
-              ++ lib.optional cfg.releases.enable "${gitAddress} . tcp . 22"
+              ++ lib.optional fetchesGit "${gitAddress} . tcp . 22"
             )
           } } accept
           counter reject with icmpx admin-prohibited
@@ -597,6 +779,53 @@ in
             cfg.apiListener
             || (cfg.api.clientCaFile == null && cfg.api.identities == [ ] && cfg.api.publisherKeys == [ ]);
           message = "${hostName}: homelab.broker.api settings require homelab.broker.apiListener";
+        }
+        {
+          assertion = !secretsOn || targeted;
+          message = "${hostName}: homelab.broker.secrets needs homelab.broker.targets, which anchor every sealed secret";
+        }
+        {
+          assertion = secretFilesWhere (f: !secretAllowed f.file) == [ ];
+          message = "${hostName}: the broker may not hold a secret of ${
+            lib.concatStringsSep ", " (secretFilesWhere (f: !secretAllowed f.file))
+          }";
+        }
+        {
+          assertion = lib.allUnique (map (f: f.file) cfg.secrets.files);
+          message = "${hostName}: homelab.broker.secrets.files lists a file twice";
+        }
+        {
+          assertion =
+            secretFilesWhere (
+              f:
+              lib.sort lib.lessThan (map (r: r.name) f.recipients)
+              != lib.sort lib.lessThan (recipientNames f.file)
+            ) == [ ];
+          message = "${hostName}: each secret file needs exactly the recipients of its host, minz-desktop and ${hostName}-rpc";
+        }
+        {
+          assertion =
+            secretFilesWhere (
+              f:
+              !lib.all (r: validRecipientKey r.key) f.recipients || !lib.allUnique (map (r: r.key) f.recipients)
+            ) == [ ];
+          message = "${hostName}: homelab.broker.secrets needs a different age recipient for every name";
+        }
+        {
+          assertion =
+            secretFilesWhere (
+              f: !lib.all (k: validSecretKey k.name) f.keys || !lib.allUnique (map (k: k.name) f.keys)
+            ) == [ ];
+          message = "${hostName}: homelab.broker.secrets has an invalid or repeated key name";
+        }
+        {
+          assertion =
+            !secretsOn
+            || lib.all inBrokerState [
+              cfg.secrets.age_key_file
+              cfg.secrets.repo_dir
+            ];
+          message = "${hostName}: homelab.broker.secrets keeps its age key and repository below ${brokerState}";
         }
       ];
 

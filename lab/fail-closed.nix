@@ -68,7 +68,7 @@ let
   gitAddress = lib.head (lib.splitString ":" topology.nodes.minz-vultr-nix-1.networks.edge.endpoint);
 
   egressPairs =
-    rollout: releases:
+    rollout: releases: secrets:
     let
       at = address: port: "${address} . tcp . ${toString port}";
       node = name: network: topology.nodes.${name}.networks.${network}.ip;
@@ -84,7 +84,7 @@ let
         (at (guest pkiHost) 9443)
         (at (guest pkiHost) 9444)
       ]
-      ++ lib.optional (rollout >= 6 && releases) (at gitAddress 22);
+      ++ lib.optional (rollout >= 6 && releases || rollout >= 7 && secrets) (at gitAddress 22);
       optional = [
         "${gateway} . udp . 53"
         "${gateway} . tcp . 53"
@@ -110,7 +110,9 @@ let
     rollout: c:
     let
       table = c.networking.nftables.tables.broker-egress or null;
-      want = egressPairs rollout (c.homelab.broker.releases.enable or false);
+      want = egressPairs rollout (c.homelab.broker.releases.enable or false) (
+        (c.homelab.broker.secrets.files or [ ]) != [ ]
+      );
       squeeze = line: lib.concatStringsSep " " (lib.filter (w: w != "") (lib.splitString " " line));
       lines = lib.filter (l: l != "") (map squeeze (lib.splitString "\n" (table.content or "")));
       uid = toString (c.users.users.broker.uid or "missing");
@@ -184,6 +186,7 @@ let
       "apiListener"
       "hostKeys"
       "releases"
+      "secrets"
       "sensitivePaths"
       "targets"
       "unitActions"
@@ -347,6 +350,10 @@ let
         c.nix.settings.trusted-public-keys or [ ]
       )) "Nix trusts the broker's cache"
     )
+    ++ before 7 (
+      when ((broker.secrets.files or [ ]) != [ ]) "homelab.broker.secrets.files isn't empty"
+      ++ when (hasUnit "broker-secrets") "there is a broker-secrets unit"
+    )
     ++ lib.optionals (name == brokerHost) (
       egress rollout c
       ++ when (
@@ -485,6 +492,9 @@ in
         refused 4 '.unit_actions = [{}]'
         accepted 5 '.sensitive_paths = []'
         accepted 6 '.releases = {} | .sensitive_paths = [{}]'
+        accepted 7 '.secrets = {}'
+        refused 3 '.secrets = {}'
+        refused 6 '.secrets = {}'
         refused 1 '.releases = {}'
         refused 1 '.sensitive_paths = [{}]'
         refused 5 '.releases = {}'

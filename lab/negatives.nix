@@ -104,6 +104,7 @@ let
       // lib.optionalAttrs (!(declared ? broker)) {
         broker = {
           releases.enable = unset;
+          secrets = unset;
           sensitivePaths = unset;
           targets = unset;
           unitActions = unset;
@@ -141,6 +142,7 @@ let
       };
       homelab.brokerEvidence.enable = lib.mkForce true;
       homelab.broker.releases.enable = lib.mkForce true;
+      homelab.broker.secrets = lib.mkForce { files = [ "planted" ]; };
       homelab.broker.sensitivePaths = lib.mkForce [ "planted" ];
       homelab.broker.targets = lib.mkForce [ "planted" ];
       homelab.broker.unitActions = lib.mkForce [ "planted" ];
@@ -195,6 +197,9 @@ let
       "there is a deploy-txn unit"
       "there is a deploy-txn configuration"
       "Nix trusts the broker's cache"
+    ];
+    "7" = [
+      "homelab.broker.secrets.files isn't empty"
     ];
   };
   pkiAlways = [
@@ -468,6 +473,35 @@ let
       networking.nftables.tables.broker-egress.content =
         builtins.replaceStrings [ ", ${gitEgress}" ] [ "" ]
           openReleases.config.networking.nftables.tables.broker-egress.content;
+    };
+  };
+  plantedSecrets = {
+    homelab.broker.hostKeys.minz-git-0 = identities.ssh.git-host.public;
+    homelab.broker.secrets.files = [
+      {
+        file = "secrets/${baseHost}.yaml";
+        recipients = [ ];
+        keys = [ ];
+      }
+    ];
+  };
+  openSecrets = with' failClosed.brokerHost {
+    imports = [
+      (phaseSwitches 5 failClosed.brokerHost)
+      plantedSecrets
+    ];
+  };
+  secretMessages = [
+    "homelab.broker.secrets.files isn't empty before phase 7"
+    "there is a broker-secrets unit before phase 7"
+    "broker-egress allows ${gitEgress}"
+  ];
+  secretsWithoutGit = {
+    inherit (openSecrets) options;
+    config = lib.recursiveUpdate openSecrets.config {
+      networking.nftables.tables.broker-egress.content =
+        builtins.replaceStrings [ ", ${gitEgress}" ] [ "" ]
+          openSecrets.config.networking.nftables.tables.broker-egress.content;
     };
   };
   openPublisher = with' "minz-desktop" (phaseSwitches 6 "minz-desktop");
@@ -781,6 +815,14 @@ in
     ++ missing "egress without the Git server" (judge failClosed.brokerHost withoutGit 6) [
       "broker-egress lacks ${gitEgress}"
     ]
+    ++ missing "secrets" (judge failClosed.brokerHost openSecrets 6) secretMessages
+    ++ spurious "secrets phase 7" (judge failClosed.brokerHost openSecrets 7)
+    ++
+      missing "egress for secrets without the Git server"
+        (judge failClosed.brokerHost secretsWithoutGit 7)
+        [
+          "broker-egress lacks ${gitEgress}"
+        ]
     ++ missing "publisher" (judge "minz-desktop" openPublisher 5) publisherMessages
     ++ spurious "publisher phase 6" (judge "minz-desktop" openPublisher 6)
     ++ missing "upstream cache" (judge "minz-desktop" otherUpstream 7) [

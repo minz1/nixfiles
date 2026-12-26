@@ -41,6 +41,9 @@ in
       caddy = lib.optionalAttrs c.services.caddy.enable c.services.caddy.settings;
       broker = {
         api = homelab.broker.api or null;
+        secretRecipients = lib.concatMap (f: map (r: r.key) f.recipients) (
+          homelab.broker.secrets.files or [ ]
+        );
         jwk = homelab.brokerCa.jwk or null;
         fingerprint = homelab.brokerAlerts.caFingerprint or null;
         hostKeys = homelab.broker.hostKeys or { };
