@@ -490,9 +490,8 @@
                     )
                   ) fixtures
                 );
-                spurious = lib.attrNames (
-                  lib.filterAttrs (msg: _: lib.any (lib.hasInfix msg) (failing { })) fixtures
-                );
+                onBase = failing { };
+                spurious = lib.filter (msg: lib.any (lib.hasInfix msg) onBase) (lib.attrNames fixtures);
               in
               pkgs.runCommand name { } (
                 if missed == [ ] && spurious == [ ] then
