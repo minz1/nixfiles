@@ -352,6 +352,12 @@ in
       };
     })
 
+    (lib.optionalAttrs (options.homelab ? broker) {
+      lab.secretFiles = lib.mkIf config.homelab.broker.releases.enable {
+        broker_git_deploy_key = "${fixtures}/ssh-client";
+      };
+    })
+
     (lib.mkIf (hostName == "minz-pki-0") {
       environment.etc."step-ca/certs/root_ca.crt".source =
         lib.mkForce

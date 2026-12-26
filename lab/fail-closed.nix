@@ -65,8 +65,10 @@ let
     in
     lib.elem number (s.opened ++ s.listening) || lib.any (r: r.from <= port && port <= r.to) s.ranges;
 
+  gitAddress = lib.head (lib.splitString ":" topology.nodes.minz-vultr-nix-1.networks.edge.endpoint);
+
   egressPairs =
-    rollout:
+    rollout: releases:
     let
       at = address: port: "${address} . tcp . ${toString port}";
       node = name: network: topology.nodes.${name}.networks.${network}.ip;
@@ -81,7 +83,8 @@ let
       ++ lib.optionals (rollout >= 4) [
         (at (guest pkiHost) 9443)
         (at (guest pkiHost) 9444)
-      ];
+      ]
+      ++ lib.optional (rollout >= 6 && releases) (at gitAddress 22);
       optional = [
         "${gateway} . udp . 53"
         "${gateway} . tcp . 53"
@@ -98,7 +101,6 @@ let
         ]
       )
       ++ lib.optionals (rollout >= 6) [
-        (at (lib.head (lib.splitString ":" topology.nodes.minz-vultr-nix-1.networks.edge.endpoint)) 22)
         (at (node "minz-vultr-nix-0" "mgmt") 22)
         (at (node "minz-vultr-nix-1" "mgmt") 22)
       ];
@@ -108,7 +110,7 @@ let
     rollout: c:
     let
       table = c.networking.nftables.tables.broker-egress or null;
-      want = egressPairs rollout;
+      want = egressPairs rollout (c.homelab.broker.releases.enable or false);
       squeeze = line: lib.concatStringsSep " " (lib.filter (w: w != "") (lib.splitString " " line));
       lines = lib.filter (l: l != "") (map squeeze (lib.splitString "\n" (table.content or "")));
       uid = toString (c.users.users.broker.uid or "missing");
@@ -331,10 +333,14 @@ let
     )
     ++ before 6 (
       when (ca.allowActivate or false) "homelab.brokerCa.allowActivate is on"
+      ++ when (broker.releases.enable or false) "homelab.broker.releases.enable is on"
+      ++ when ((broker.sensitivePaths or [ ]) != [ ]) "homelab.broker.sensitivePaths isn't empty"
       ++ when (alerts.deployTxn or false) "homelab.brokerAlerts.deployTxn is on"
       ++ when ((target.releaseSigners or [ ]) != [ ]) "there are release signers"
       ++ when ((target.publisherKeys or [ ]) != [ ]) "there are publisher keys"
       ++ when (publisher.enable or false) "homelab.closurePublisher.enable is on"
+      ++ when (hasUnit "closure-publisher") "there is a closure-publisher unit"
+      ++ when (hasUser "closure-publisher") "there is a closure-publisher user"
       ++ when (hasUnit "deploy-txn") "there is a deploy-txn unit"
       ++ when (hasEtc "deploy-txn") "there is a deploy-txn configuration"
       ++ when (mentions "broker-deploy" (
@@ -392,11 +398,15 @@ in
       sopsPolicy,
       sopsRules,
       agentCa,
+      releaseSigners,
     }:
     lib.optionals (rollout < 2) (
       when (passkeys != [ ]) "common/broker-passkeys.nix isn't empty before phase 2"
     )
     ++ lib.optionals (rollout < 3) (when agentCa "the agent CA is committed before phase 3")
+    ++ lib.optionals (rollout < 6) (
+      when (releaseSigners != "") "common/release-signers isn't empty before phase 6"
+    )
     ++ lib.optionals (rollout < 7) (
       when (
         !lib.hasInfix "\nBROKER_READABLE = ()\n" sopsPolicy
@@ -473,6 +483,13 @@ in
         accepted 5 '.unit_actions = [{}]'
         refused 1 '.unit_actions = [{}]'
         refused 4 '.unit_actions = [{}]'
+        accepted 5 '.sensitive_paths = []'
+        accepted 6 '.releases = {} | .sensitive_paths = [{}]'
+        refused 1 '.releases = {}'
+        refused 1 '.sensitive_paths = [{}]'
+        refused 5 '.releases = {}'
+        refused 5 '.sensitive_paths = [{}]'
+        refused 3 '.api = {publisher_keys: [{}]} | .releases = {}'
 
         judge_file() {
           local problems

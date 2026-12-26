@@ -317,6 +317,7 @@ let
       lib
       nixosConfigurations
       parity
+      phaseSwitches
       ;
   };
 
@@ -326,6 +327,7 @@ let
     sopsPolicy = builtins.readFile ../scripts/sops_policy_check.py;
     sopsRules = builtins.readFile ../.sops.yaml;
     agentCa = builtins.pathExists ../hosts/minz-pki-0/broker_agent_ca.crt;
+    releaseSigners = builtins.readFile ../common/release-signers;
   };
 in
 {

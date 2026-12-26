@@ -6,6 +6,7 @@
   lib,
   nixosConfigurations,
   parity,
+  phaseSwitches,
 }:
 let
   missing =
@@ -102,6 +103,8 @@ let
       }
       // lib.optionalAttrs (!(declared ? broker)) {
         broker = {
+          releases.enable = unset;
+          sensitivePaths = unset;
           targets = unset;
           unitActions = unset;
         };
@@ -137,6 +140,8 @@ let
         allowActivate = lib.mkForce true;
       };
       homelab.brokerEvidence.enable = lib.mkForce true;
+      homelab.broker.releases.enable = lib.mkForce true;
+      homelab.broker.sensitivePaths = lib.mkForce [ "planted" ];
       homelab.broker.targets = lib.mkForce [ "planted" ];
       homelab.broker.unitActions = lib.mkForce [ "planted" ];
       homelab.brokerAlerts.caFingerprint = lib.mkForce "planted";
@@ -181,6 +186,8 @@ let
       "homelab.brokerTarget.unitActions isn't empty"
     ];
     "6" = [
+      "homelab.broker.releases.enable is on"
+      "homelab.broker.sensitivePaths isn't empty"
       "homelab.brokerCa.allowActivate is on"
       "there are release signers"
       "there are publisher keys"
@@ -448,6 +455,36 @@ let
     "there is a deploy-txn unit before phase 6"
     "there is a deploy-txn configuration before phase 6"
   ];
+  openReleases = with' failClosed.brokerHost (phaseSwitches 6 failClosed.brokerHost);
+  releaseMessages = [
+    "homelab.broker.releases.enable is on before phase 6"
+    "homelab.broker.sensitivePaths isn't empty before phase 6"
+    "broker-egress allows ${gitEgress}"
+  ];
+  gitEgress = "45.32.132.192 . tcp . 22";
+  withoutGit = {
+    inherit (openReleases) options;
+    config = lib.recursiveUpdate openReleases.config {
+      networking.nftables.tables.broker-egress.content =
+        builtins.replaceStrings [ ", ${gitEgress}" ] [ "" ]
+          openReleases.config.networking.nftables.tables.broker-egress.content;
+    };
+  };
+  openPublisher = with' "minz-desktop" (phaseSwitches 6 "minz-desktop");
+  publisherMessages = [
+    "homelab.closurePublisher.enable is on before phase 6"
+    "there is a closure-publisher unit before phase 6"
+    "there is a closure-publisher user before phase 6"
+  ];
+  otherUpstream = {
+    inherit (openPublisher) options;
+    config = lib.recursiveUpdate openPublisher.config {
+      homelab.closurePublisher = {
+        upstreamCacheUrl = "https://minz-attic-0.internal/homelab";
+        upstreamPublicKey = identities.cache_key;
+      };
+    };
+  };
   wideEgress = broker (egressTable [
     signIn
     "10.10.0.8 . 9443"
@@ -478,12 +515,14 @@ let
     sopsPolicy = "\nBROKER_READABLE = ()\n";
     sopsRules = "";
     agentCa = false;
+    releaseSigners = "";
   };
   openFiles = {
     passkeys = [ { } ];
     sopsPolicy = "\nBROKER_READABLE = (\"secrets/minz-unifi-0.yaml\",)\n";
     sopsRules = "&minz-broker-0-rpc";
     agentCa = true;
+    releaseSigners = "planted";
   };
 
   plantedFiles =
@@ -737,6 +776,17 @@ in
     ++ spurious "deploy alert phase 6" (
       lib.filter (lib.hasInfix deployAlertMessage) (judge "minz-obs-0" openDeployAlert 6)
     )
+    ++ missing "releases" (judge failClosed.brokerHost openReleases 5) releaseMessages
+    ++ spurious "releases phase 6" (judge failClosed.brokerHost openReleases 6)
+    ++ missing "egress without the Git server" (judge failClosed.brokerHost withoutGit 6) [
+      "broker-egress lacks ${gitEgress}"
+    ]
+    ++ missing "publisher" (judge "minz-desktop" openPublisher 5) publisherMessages
+    ++ spurious "publisher phase 6" (judge "minz-desktop" openPublisher 6)
+    ++ missing "upstream cache" (judge "minz-desktop" otherUpstream 7) [
+      "homelab.closurePublisher.upstreamCacheUrl isn't"
+      "homelab.closurePublisher.upstreamPublicKey isn't"
+    ]
     ++ missing "deploys" (judge baseHost openDeploys 5) deployMessages
     ++ spurious "deploys phase 6" (
       lib.filter (m: lib.any (w: lib.hasInfix w m) deployMessages) (judge baseHost openDeploys 6)
@@ -764,6 +814,7 @@ in
     ++ missing "file" (failClosed.fileViolations (closedFiles // openFiles)) [
       "common/broker-passkeys.nix isn't empty before phase 2"
       "the agent CA is committed before phase 3"
+      "common/release-signers isn't empty before phase 6"
       "BROKER_READABLE isn't empty before phase 7"
       ".sops.yaml has the RPC key before phase 7"
     ]

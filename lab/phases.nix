@@ -21,6 +21,9 @@ let
   deployable.homelab.brokerTarget.publisherKeys = [
     { inherit (identities.publishers.manifest) id public_key; }
   ];
+  releaseSigners = builtins.toFile "release-signers" ''
+    lab-release namespaces="git" ${identities.ssh.release.public}
+  '';
   switches = {
     "3" = {
       minz-broker-0 = {
@@ -83,6 +86,19 @@ let
     };
     "6" = {
       minz-pki-0.homelab.brokerCa.allowActivate = true;
+      minz-broker-0.homelab.broker = {
+        hostKeys.minz-git-0 = identities.ssh.git-host.public;
+        releases = {
+          enable = true;
+          signersFile = releaseSigners;
+        };
+      };
+      minz-desktop.homelab.closurePublisher = {
+        enable = true;
+        gitHostKey = identities.ssh.git-host.public;
+        signersFile = releaseSigners;
+        signingKeyId = identities.publishers.manifest.id;
+      };
       minz-obs-0.homelab.brokerAlerts.deployTxn = true;
       minz-unifi-0 = deployable;
       minz-runner-0 = deployable;
