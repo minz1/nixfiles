@@ -7,7 +7,7 @@
 }:
 
 let
-  inherit (import ../lib/ssh-authorities.nix { inherit lib; }) caFile principals;
+  inherit (import ../lib/ssh-authorities.nix { inherit lib; }) caFile pamService principals;
 
   forgeHost = topology.services.git.host;
   obsHost = topology.services.loki.host;
@@ -53,6 +53,7 @@ let
           authorizedprincipalscommand = "none";
           authorizedkeysfile = "none";
           authorizedkeyscommand = "none";
+          pamservicename = pamService;
         }
       else
         {
@@ -69,6 +70,7 @@ let
               "/run/opkssh/opkssh verify %u %k %t"
             else
               "none";
+          pamservicename = "sshd";
         }
     );
 
@@ -280,7 +282,7 @@ pkgs.runCommand "broker-sshd"
     passAsFile = [ "records" ];
   }
   ''
-    keywords='^(passwordauthentication|kbdinteractiveauthentication|hostbasedauthentication|gssapiauthentication|permitrootlogin|trustedusercakeys|authorizedprincipalsfile|authorizedprincipalscommand|authorizedkeysfile|authorizedkeyscommand) '
+    keywords='^(passwordauthentication|kbdinteractiveauthentication|hostbasedauthentication|gssapiauthentication|permitrootlogin|trustedusercakeys|authorizedprincipalsfile|authorizedprincipalscommand|authorizedkeysfile|authorizedkeyscommand|pamservicename) '
 
     judge() {
       local record=$1 sshd config user port addr wrong=0

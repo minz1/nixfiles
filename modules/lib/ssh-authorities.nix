@@ -7,6 +7,12 @@ let
   ];
   caFile = "/etc/ssh/broker_ca/user_ca.pub";
   principals = "/etc/ssh/broker_principals/%u";
+  pamService = "broker-target";
+  pamServices.${pamService} = {
+    unixAuth = false;
+    startSession = false;
+    setLoginUid = true;
+  };
   matchBlock = ''
     Match User broker-deploy,broker-ops
       TrustedUserCAKeys ${caFile}
@@ -22,6 +28,7 @@ let
       PermitTTY no
       PermitUserRC no
       MaxSessions 1
+      PAMServiceName ${pamService}
     Match all
   '';
   named =
@@ -57,6 +64,8 @@ in
     hasMatch
     matchBlock
     named
+    pamService
+    pamServices
     principals
     splitBlock
     ;

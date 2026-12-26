@@ -14,6 +14,7 @@ in
     enable = true;
     extraConfig = authorities.matchBlock;
   };
+  security.pam.services = authorities.pamServices;
   users.groups.${account} = { };
   users.users.${account} = {
     isNormalUser = true;

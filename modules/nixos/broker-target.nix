@@ -266,6 +266,7 @@ in
     ) accounts;
 
     services.openssh.extraConfig = lib.mkAfter authorities.matchBlock;
+    security.pam.services = authorities.pamServices;
 
     networking.firewall.extraInputRules = lib.mkIf (node.networks ? mgmt) ''
       iifname "${topology.networks.mgmt.interface}" ip saddr ${topology.nodes.minz-home-nix-0.networks.mgmt.ip} tcp dport 22 accept
