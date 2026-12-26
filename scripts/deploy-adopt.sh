@@ -53,7 +53,7 @@ toplevel=$(jq -er --arg host "$host" --argjson seq "$seq" --arg commit "$commit"
     | select(.host == $host and .release_seq == $seq and .commit == $commit and .tag_object == $tag)
     | .toplevel
 ' "$stage/envelope") || die "the broker's manifest is not for $tag and $host"
-[[ $toplevel =~ ^/nix/store/[0-9a-z]{32}-nixos-system-${host}-[A-Za-z0-9.]+$ ]] || die "unexpected system: $toplevel"
+[[ $toplevel =~ ^/nix/store/[0-9a-df-np-sv-z]{32}-nixos-system-${host}-(lxc-)?[0-9][A-Za-z0-9.]*$ ]] || die "unexpected system: $toplevel"
 
 echo "$tag: $(git -C "$repo" log -1 --format='%h %s' "$commit")"
 echo "$host: $toplevel"
@@ -110,8 +110,10 @@ nix-env --profile /nix/var/nix/profiles/system --set "$toplevel"
 switch boot
 REMOTE
 [ "$rc" -ne 255 ] || die "lost the connection to $host during the switch"
-outcome=failed
-[ "$rc" -eq 0 ] || die "the switch failed on $host (exit $rc)"
-on "$target" "sudo -n '$txn_bin' end $txn_id" > /dev/null || die "deploy-txn end refused the result"
+if [ "$rc" -ne 0 ]; then
+    outcome=failed
+    die "the switch failed on $host (exit $rc)"
+fi
+on "$target" "sudo -n '$txn_bin' end $txn_id" > /dev/null || die "the switch succeeded, but deploy-txn end failed on $host"
 outcome=ended
 echo "$host runs release $seq"

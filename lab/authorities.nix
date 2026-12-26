@@ -37,6 +37,8 @@ let
       ++ given [
         (c.homelab.brokerTarget.caPublicKey or null)
         (c.homelab.broker.api.clientCaFile or null)
+        (c.homelab.broker.releases.signersFile or null)
+        (c.homelab.closurePublisher.signersFile or null)
       ]
       ++ lib.optional (trusted != null && trusted != "none") (behind "${trusted}")
       ++ lib.optional (c.homelab.brokerTarget.enable or false) (behind brokerCa)

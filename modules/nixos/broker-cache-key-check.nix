@@ -71,13 +71,14 @@ lib.throwIf (unnoticed != [ ])
     pkgs.runCommand "broker-cache-key"
       {
         texts = lib.mapAttrs (_: textsOf) hosts;
-        rendered = lib.filterAttrs (_: file: file != null) (
-          lib.mapAttrs (_: host: "${renderedBy host}") hosts
+        rendered = lib.mapAttrs (_: file: "${file}") (
+          lib.filterAttrs (_: file: file != null) (lib.mapAttrs (_: renderedBy) hosts)
         );
         planted = "${renderedBy plantedHost}";
         markers = lib.attrValues markers;
         engine = pkgs.deploy-txn.src;
         key = keyOf "a";
+        versionedKey = "${cache}-1:${lib.concatStrings (lib.replicate 42 "b")}A=";
         __structuredAttrs = true;
       }
       ''
@@ -89,26 +90,38 @@ lib.throwIf (unnoticed != [ ])
           grep -F ${cache} "$1"
         }
         names_key() {
-          grep -rnE --include='*.go' --exclude='*_test.go' '${cache}:[A-Za-z0-9+/]{43}=' "$1"
+          grep -rnE --include='*.go' --exclude='*_test.go' '${cache}(-[A-Za-z0-9._-]+)?:[A-Za-z0-9+/]{43}=' "$1"
+        }
+        refuse() {
+          local message=$1 rc=0
+          shift
+          "$@" > /dev/null && rc=0 || rc=$?
+          case "$rc" in
+            1) ;;
+            0) fail "$message" ;;
+            *) fail "check errored (exit $rc): $message" ;;
+          esac
         }
 
         [ "''${#texts[@]}" -eq ${toString (lib.length (lib.attrNames hosts))} ]
         [ "''${#rendered[@]}" -eq "''${#texts[@]}" ]
         for host in "''${!texts[@]}"; do
           printf '%s\n' "''${texts[$host]}" > settings
-          ! trusts settings || fail "$host trusts the cache ${cache} in its settings"
-          ! trusts "''${rendered[$host]}" || fail "$host trusts the cache ${cache} in nix.conf"
+          refuse "$host trusts the cache ${cache} in its settings" trusts settings
+          refuse "$host trusts the cache ${cache} in nix.conf" trusts "''${rendered[$host]}"
         done
-        ! names_key "$engine" || fail "deploy-txn names the key of the cache ${cache}"
+        refuse "deploy-txn names the key of the cache ${cache}" names_key "$engine"
 
         [ "''${#markers[@]}" -eq ${toString (lib.length (lib.attrNames markers))} ]
         trusts "$planted" > found || fail "a planted nix.conf went unnoticed"
         for marker in "''${markers[@]}"; do
           grep -qF -- "$marker" found || fail "a planted setting went unnoticed in nix.conf: $marker"
         done
-        mkdir sources
+        mkdir sources versioned
         printf 'const trusted = "%s"\n' "$key" > sources/trust.go
         names_key sources > /dev/null || fail "a planted key in deploy-txn went unnoticed"
+        printf 'const trusted = "%s"\n' "$versionedKey" > versioned/trust.go
+        names_key versioned > /dev/null || fail "a planted versioned key in deploy-txn went unnoticed"
         touch "$out"
       ''
   )

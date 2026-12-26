@@ -10,7 +10,7 @@
       "modules/lib/git-ssh.nix"
       "modules/lib/release-signers.nix"
       "modules/nixos/broker-*.nix"
-      "modules/nixos/closure-publisher.nix"
+      "modules/nixos/closure-publisher*.nix"
       "pkgs/minz-broker/"
       "tofu/app/broker.tf"
     ];
@@ -30,6 +30,7 @@
       ".forgejo/workflows/"
       "flake.lock"
       "flake.nix"
+      "modules/nixos/binary-cache.nix"
       "pkgs/deploy-txn/"
       "scripts/deploy-*"
       "scripts/release.sh"
@@ -39,10 +40,13 @@
     label = "Fleet topology and network";
     paths = [
       "common/contracts.nix"
+      "common/fleet/"
+      "common/internal-ca.nix"
       "common/services.nix"
       "common/topology.nix"
       "common/wireguard.nix"
       "modules/nixos/common.nix"
+      "modules/nixos/internal-ca*.nix"
       "modules/nixos/internal-proxy.nix"
       "tofu/infra/acls.tf"
       "tofu/infra/dns.tf"

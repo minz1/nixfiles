@@ -178,5 +178,16 @@ grep -qF "deploy lock $id is still held" "$work/said" || fail "a lost connection
 [ "$(verbs)" = "begin adopt switch" ] || fail "a lost connection: $(verbs)"
 STUB_ADOPT_RC=65 STUB_FAIL_RC=75 adopt "$host" 1
 expect 1 "deploy lock $id is still held"
+STUB_END_RC=255 adopt "$host" 1
+expect 1 "the switch succeeded, but deploy-txn end failed on $host"
+grep -qF "deploy lock $id is still held" "$work/said" || fail "a failed end doesn't name the lock"
+[ "$(verbs)" = "begin adopt switch end" ] || fail "a failed end after switch: $(verbs)"
+
+host=minz-media-0
+system="/nix/store/$(printf '%032d' 0)-nixos-system-$host-lxc-26.05.20260101.abcdef0"
+manifest .
+adopt "$host" 1
+expect 0 "$host runs release 1"
+[ "$(verbs)" = "begin adopt switch end" ] || fail "a container host: $(verbs)"
 
 echo "deploy-adopt: all tests passed"

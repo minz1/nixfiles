@@ -43,9 +43,14 @@ in
         api = homelab.broker.api or null;
         jwk = homelab.brokerCa.jwk or null;
         fingerprint = homelab.brokerAlerts.caFingerprint or null;
+        hostKeys = homelab.broker.hostKeys or { };
         signers = target.releaseSigners or [ ];
         publishers = target.publisherKeys or [ ];
         authority = "${toString (target.caPublicKey or "")}";
+        publisher = {
+          gitHostKey = homelab.closurePublisher.gitHostKey or null;
+          upstreamPublicKey = homelab.closurePublisher.upstreamPublicKey or null;
+        };
       };
     };
 }
