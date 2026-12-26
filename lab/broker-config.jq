@@ -6,10 +6,13 @@ def expect($path; $want):
 expect(["ui_tls", "roots_file"]; [$roots]),
 expect(["ui_tls", "issuer_organization"]; ["Let's Encrypt"]),
 expect(["heartbeat_seconds"]; [null, 0, 300]),
-(if $rollout < 2 then expect(["passkeys"]; [[]]) else empty end),
+(if $rollout < 2 then
+  expect(["passkeys"]; [[]]),
+  expect(["passkey_policy"]; [null])
+else empty end),
 (if $rollout < 3 then
   expect(["api_listener"]; [null, false]),
-  ((keys - ["api_listener", "heartbeat_seconds", "ntfy", "oidc", "passkeys", "state_dir", "ui_tls"])[]
+  ((keys - ["api_listener", "heartbeat_seconds", "ntfy", "oidc", "passkey_policy", "passkeys", "state_dir", "ui_tls"])[]
     | "unknown field \(.) before phase 3")
 else empty end),
 (if $rollout < 7 then

@@ -120,6 +120,7 @@ let
   secretFilesWhere = bad: map (f: f.file) (lib.filter bad cfg.secrets.files);
   inBrokerState = path: lib.hasPrefix "${brokerState}/" path && !lib.hasInfix "/.." path;
 
+  pinnedPasskeys = import ../../common/broker-passkeys.nix;
   unsetSubject = "unset";
   ownerSubject = "84da186603954dd470cb59e86bbc47c5f36df137e3492dcd847295fad958b926";
 
@@ -166,7 +167,12 @@ let
               password_file = config.sops.secrets.ntfy_broker_password.path;
               ca_file = "/etc/ssl/internal-ca.crt";
             };
-            passkeys = import ../../common/broker-passkeys.nix;
+            passkeys = pinnedPasskeys;
+          }
+          // lib.optionalAttrs cfg.passkeyPolicy.enforce {
+            passkey_policy = {
+              enforce = true;
+            };
           }
           // sshAccess
           // lib.optionalAttrs secretsOn {
@@ -235,6 +241,10 @@ let
 in
 {
   options.homelab.broker = {
+    passkeyPolicy = {
+      enforce = lib.mkEnableOption "requiring a device-bound hardware passkey for high-risk decisions";
+    };
+
     targets = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = fleet.withRole "brokered";
@@ -827,6 +837,10 @@ in
               cfg.secrets.repo_dir
             ];
           message = "${hostName}: homelab.broker.secrets keeps its age key and repository below ${brokerState}";
+        }
+        {
+          assertion = !cfg.passkeyPolicy.enforce || lib.any (k: !(k.backup_eligible or true)) pinnedPasskeys;
+          message = "${hostName}: homelab.broker.passkeyPolicy.enforce requires at least one device-bound passkey in common/broker-passkeys.nix";
         }
       ];
 

@@ -191,6 +191,7 @@ let
       "api"
       "apiListener"
       "hostKeys"
+      "passkeyPolicy"
       "releases"
       "secrets"
       "sensitivePaths"
@@ -301,7 +302,8 @@ let
       hasEtc = prefix: lib.any (lib.hasPrefix prefix) (lib.attrNames c.environment.etc);
       provisioners = c.services.step-ca.settings.authority.provisioners or [ ];
     in
-    before 3 (
+    before 2 (when (broker.passkeyPolicy.enforce or false) "homelab.broker.passkeyPolicy.enforce is on")
+    ++ before 3 (
       when (broker.apiListener or false) "homelab.broker.apiListener is on"
       ++ when ((broker.api.clientCaFile or null) != null) "homelab.broker.api.clientCaFile is set"
       ++ when ((broker.api.identities or [ ]) != [ ]) "homelab.broker.api.identities isn't empty"
@@ -481,8 +483,10 @@ in
         accepted 1 .
         accepted 1 '.heartbeat_seconds = 300'
         accepted 2 '.passkeys = [{}]'
+        accepted 2 '.passkeys = [{}] | .passkey_policy = {enforce: true}'
         accepted 3 '.api_listener = true | .passkeys = [{}]'
         refused 1 '.passkeys = [{}]'
+        refused 1 '.passkey_policy = {enforce: true}'
         refused 1 'del(.passkeys)'
         refused 1 '.heartbeat_seconds = 5'
         refused 1 '.ui_tls.roots_file = "/etc/ssl/certs/ca-bundle.crt"'

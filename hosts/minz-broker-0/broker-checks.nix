@@ -257,6 +257,7 @@ in
                         api.clientCaFile = dummyCa;
                       };
                       "settings require homelab.broker.apiListener".homelab.broker.api.clientCaFile = dummyCa;
+                      "requires at least one device-bound passkey".homelab.broker.passkeyPolicy.enforce = true;
                     }
                   )
               )
