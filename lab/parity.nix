@@ -121,6 +121,7 @@ let
         lib.filterAttrs (name: _: lib.hasPrefix "deploy-txn/" name) c.environment.etc
       );
       deployLock = c.system.preSwitchChecks.deployTxn or null;
+      fsyncStorePaths = c.nix.settings.fsync-store-paths or false;
       timesyncd = c.services.timesyncd.enable;
       stepCa = lib.optionalAttrs c.services.step-ca.enable c.services.step-ca.settings;
       grafana = lib.optionalAttrs c.services.grafana.enable {

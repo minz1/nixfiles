@@ -124,7 +124,11 @@ in
           "ALL ALL=(ALL:ALL) NOPASSWD: ALL"
         ];
     "lists an action twice".homelab.brokerTarget.unitActions = [ action ];
-    "guards this host".homelab.brokerTarget.unitActions = [ (action // { unit = "sshd.service"; }) ];
+    "guards this host" = [
+      { homelab.brokerTarget.unitActions = [ (action // { unit = "sshd.service"; }) ]; }
+      { homelab.brokerTarget.unitActions = [ (action // { unit = "deploy-txn-recover.service"; }) ]; }
+      { homelab.brokerTarget.unitActions = [ (action // { unit = "deploy-txn-rollback@x.service"; }) ]; }
+    ];
     "lists a key ID twice".homelab.brokerTarget.publisherKeys = [ publisher ];
     "doesn't have".homelab.brokerTarget.unitActions = [ (action // { unit = "ghost.service"; }) ];
   };

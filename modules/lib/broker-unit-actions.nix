@@ -19,7 +19,11 @@ in
 {
   inherit actions;
 
-  guardsHost = unit: lib.elem (baseName unit) guardUnits || lib.hasPrefix "broker-" unit;
+  guardsHost =
+    unit:
+    lib.elem (baseName unit) guardUnits
+    || lib.hasPrefix "broker-" unit
+    || lib.hasPrefix "deploy-txn-" unit;
 
   onTargets = targets: lib.filter (a: lib.elem a.host targets) actions;
 
