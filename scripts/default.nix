@@ -207,6 +207,14 @@ let
       ];
       runtimeEnv.BROKER_SOURCE = "${minz-broker.src}";
     };
+    publisher-token-install = mkScript "publisher-token-install" {
+      runtimeInputs = [
+        coreutils
+        git
+        jq
+        sops
+      ];
+    };
     reboot-fleet = mkScript "reboot-fleet" {
       bashOptions = noErrexit;
       runtimeInputs = [
@@ -294,6 +302,7 @@ in
           bash forgejo-advisory-check.test.sh
           bash health-check.test.sh
           bash media-api.test.sh
+          bash publisher-token-install.test.sh
           bash secrets-copy.test.sh
           bash router/adguard-querylog.test.sh
           bash smart-metrics.test.sh

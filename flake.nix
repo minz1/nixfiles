@@ -368,7 +368,9 @@
             nixos-wsl.nixosModules.default
             home-manager.nixosModules.home-manager
             (./hosts + "/${name}/configuration.nix")
-            { nixpkgs.overlays = [ (_: _: { inherit (brokerPrograms) brokerctl; }) ]; }
+            {
+              nixpkgs.overlays = [ (_: _: { inherit (brokerPrograms) brokerctl closure-publisher; }) ];
+            }
           ];
         };
 
@@ -712,6 +714,10 @@
             inherit assertionCheck lib pkgs;
             deniedHost = nixosConfigurations.minz-pki-0;
             host = nixosConfigurations.minz-obs-0;
+          }
+          // import ./modules/nixos/closure-publisher-checks.nix {
+            inherit assertionCheck lib;
+            host = nixosConfigurations.minz-desktop;
           }
           // import ./hosts/minz-broker-0/broker-checks.nix {
             inherit

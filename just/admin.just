@@ -43,6 +43,10 @@ govulncheck:
 broker-agent-enroll identity:
     nix run {{ flake }}#broker-agent-enroll -- {{ identity }}
 
+[doc("Install the closure publisher's Attic token from secrets/closure-publisher.env; run on the desktop.")]
+publisher-token-install:
+    nix run {{ flake }}#publisher-token-install
+
 [doc("Freeze every agent and put the broker into recovery, for a restored or doubted database.")]
 broker-recover:
     ssh "$(just admin _target minz-broker-0)" sudo broker-recover

@@ -208,6 +208,9 @@ let
     ];
     closurePublisher = [
       "enable"
+      "gitHostKey"
+      "signersFile"
+      "signingKeyId"
       "upstreamCacheUrl"
       "upstreamPublicKey"
     ];

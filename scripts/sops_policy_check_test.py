@@ -201,10 +201,12 @@ class PolicyTest(PolicyFixture):
         self.write("secrets/tofu.env", sealed_env("minz-a-0", "minz-desktop"))
         self.assertEqual(len(self.problems()), 2)
 
-    def test_attic_push_env_is_desktop_only_when_present(self):
-        self.rules[r"secrets/attic-push\.env$"] = ["minz-a-0", "minz-desktop"]
-        self.write("secrets/attic-push.env", sealed_env("minz-a-0", "minz-desktop"))
-        self.assert_problem("secrets/attic-push.env may only be readable by minz-desktop")
+    def test_cache_tokens_are_desktop_only_when_present(self):
+        for name in ("attic-push", "closure-publisher"):
+            with self.subTest(name=name):
+                self.rules[rf"secrets/{name}\.env$"] = ["minz-a-0", "minz-desktop"]
+                self.write(f"secrets/{name}.env", sealed_env("minz-a-0", "minz-desktop"))
+                self.assert_problem(f"secrets/{name}.env may only be readable by minz-desktop")
 
     def test_offline_only_file_readable_by_anyone_else(self):
         for names in (

@@ -76,6 +76,8 @@ let
   '';
 in
 {
+  imports = [ ./internal-ca-file.nix ];
+
   options.homelab.agentHost = {
     enable = lib.mkEnableOption "an isolated user and headless T3 Code server for AI agents";
 
@@ -268,11 +270,6 @@ in
     })
     (lib.mkIf (cfg.enable && cfg.allowBrokerApi) {
       networking.hosts.${brokerApiEndpoint.address} = [ "${brokerHost}.internal" ];
-
-      environment.etc."ssl/internal-ca.crt" = {
-        text = lib.mkDefault (lib.concatMapStrings builtins.readFile (import ../../common/internal-ca.nix));
-        mode = lib.mkDefault "0444";
-      };
 
       users.users.${user}.packages = [ pkgs.brokerctl ];
 

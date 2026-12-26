@@ -15,6 +15,7 @@ DESKTOP_ONLY = (
     "secrets/incus-client.yaml",
     "secrets/shared/providers.yaml",
     "secrets/attic-push.env",
+    "secrets/closure-publisher.env",
 )
 BROKER_HOST = "minz-broker-0"
 BROKER_HOST_FILE = f"secrets/{BROKER_HOST}.yaml"
