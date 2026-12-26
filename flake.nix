@@ -408,6 +408,7 @@
             )
             ++ [
               "broker-agent-ca"
+              "broker-cache-key"
               "broker-ceiling"
               "broker-fail-closed"
               "broker-lab-isolation"
@@ -522,6 +523,10 @@
                   }
                   touch $out
                 '';
+            broker-cache-key = import ./modules/nixos/broker-cache-key-check.nix {
+              inherit lib pkgs;
+              hosts = nixosConfigurations;
+            };
             broker-unit-actions = import ./modules/nixos/broker-unit-actions-check.nix {
               inherit lib pkgs topology;
               hosts = fleetNixosConfigurations;
