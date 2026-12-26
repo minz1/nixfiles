@@ -392,6 +392,7 @@
           ;
         inherit (minz-broker-labctl.packages.${system}) labctl;
         inherit (scripts.packages) broker-lab;
+        programs = { inherit (scripts.packages) deploy-adopt release; };
         source = self;
       };
 

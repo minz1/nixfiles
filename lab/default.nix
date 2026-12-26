@@ -6,6 +6,7 @@
   lib,
   nixosConfigurations,
   pkgs,
+  programs,
   source,
   topology,
 }:
@@ -300,6 +301,19 @@ let
         wan = roles.gateway;
       };
     };
+    "6-publish" = import ./parts/6-publish.nix {
+      inherit
+        labctl
+        fixtures
+        identities
+        labTest
+        labTopology
+        lib
+        pkgs
+        programs
+        roles
+        ;
+    };
     "6-power-switch" = onTarget { name = "6-power-switch"; };
     "6-power-commit" = onTarget { name = "6-power-commit"; };
   };
@@ -433,6 +447,7 @@ in
       "6" = [
         "6-verify"
         "6-lock"
+        "6-publish"
         "6-power-switch"
         "6-power-commit"
         "4-obs-phase6"

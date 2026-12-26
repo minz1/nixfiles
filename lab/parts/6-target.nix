@@ -19,10 +19,6 @@ let
   target = "minz-unifi-0";
   attic = "minz-attic-0";
 
-  tokenKey = pkgs.runCommand "lab-attic-token-key" { nativeBuildInputs = [ pkgs.openssl ]; } ''
-    openssl genrsa -traditional 2048 | base64 -w0 > $out
-  '';
-
   hold = marker: action: ''
     if [ -e /run/lab-hold/${marker}-${action} ]; then
       touch /run/lab-hold/${marker}-${action}.reached
@@ -98,7 +94,7 @@ labTest {
       {
         lab.ownCertificate = true;
         lab.persistInMemory = true;
-        lab.secretFiles.attic_jwt_secret = "${tokenKey}";
+        lab.secretFiles.attic_jwt_secret = "${import ./attic-token-key.nix { inherit pkgs; }}";
         virtualisation.memorySize = 1536;
         virtualisation.additionalPaths = lib.attrValues nodes.${target}.system.build.labNext;
         environment.systemPackages = [ pkgs.attic-client ];
