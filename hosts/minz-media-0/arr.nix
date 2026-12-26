@@ -70,7 +70,10 @@ let
     description = "Keep ${app} RSS polling off for quota-limited indexers";
     after = [ "${app}.service" ];
     requires = [ "${app}.service" ];
-    wantedBy = [ "${app}.service" ];
+    wantedBy = [
+      "${app}.service"
+      "multi-user.target"
+    ];
     partOf = [ "${app}.service" ];
     serviceConfig = mkHardened { } // {
       Type = "oneshot";
