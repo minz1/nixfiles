@@ -181,6 +181,7 @@ let
         labctl
         dummySecret
         fixtures
+        identities
         labTest
         labTopology
         lib

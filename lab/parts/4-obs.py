@@ -241,6 +241,60 @@ with subtest("S19 a mint runs no shell on the CA host, and head.json is readable
     assert alerts.loki("minz-pki-0", SHELL, after) == []
     assert pki.succeed(f"stat -c %a {HEAD}").strip() == "644"
 
+if int(LAB["phase"]) >= 6:
+    RAN_GIT = AUDISP + ' |= "key=\\"svc-exec\\"" |= "comm=\\"git\\""'
+
+    with subtest("S19 the broker fetches a release tag, and no shell runs on its host"):
+        stub.wait_for_open_port(22, timeout=WAIT)
+        create_repository()
+        write("release", "one")
+        head_commit = commit("lab: first release")
+        tag_object = sign_tag(1, head_commit, ["minz-unifi-0"])
+        push(f"origin main {TAGS}/1")
+        system = f"/nix/store/{'0' * 32}-nixos-system-minz-unifi-0-26.05.20260101.abcdef0"
+        plain = {
+            "schema": 1,
+            "release_seq": 1,
+            "tag_object": tag_object,
+            "commit": head_commit,
+            "allow_older": False,
+            "host": "minz-unifi-0",
+            "system": "x86_64-linux",
+            "toplevel": system,
+            "target_protocol": 1,
+            "kernel": "6.12.10",
+            "nixpkgs_rev": "abcdef0" + "0" * 33,
+            "checks": [{"name": name, "drv": f"/nix/store/{'a' * 32}-{name}.drv"} for name in LAB["checks"].split()],
+            "closure": [
+                {
+                    "path": system,
+                    "nar_sha256": "sha256-" + "A" * 43 + "=",
+                    "nar_size": 1234,
+                    "references": [],
+                    "origin": "built",
+                }
+            ],
+        }
+        digest = stub.succeed(
+            f"printf %s {shlex.quote(json.dumps(plain))} > /tmp/manifest",
+            "labctl seal --input /tmp/manifest --output /tmp/sealed --print-sha256 2>&1",
+        ).split()[-1]
+        status, body = api("publisher", f"-X PUT --data-binary @/tmp/sealed {API}/manifests/{digest}")
+        assert status in (200, 201, 204), body
+        unifi.succeed("nix-env --profile /nix/var/nix/profiles/system --set $(readlink /run/current-system)")
+        since = nanoseconds()
+        broker.succeed("setpriv --reuid=903 --regid=903 --clear-groups sh -c true")
+        alerts.wait_loki("minz-broker-0", SHELL, since)
+        after = int(obs.succeed("date +%s%N"))
+        git_cursor = log_end(stub)
+        status, body = ask_deploy("minz-unifi-0", digest)
+        assert status == 409 and "the owner has to adopt a release first" in body, (status, body)
+        logged(stub, git_cursor, f"Accepted publickey for git from {LAB['broker']} ")
+        broker.succeed("logger -t lab s19-fetch-done")
+        alerts.wait_loki("minz-broker-0", '{syslog_identifier="lab"} |= "s19-fetch-done"', after)
+        alerts.wait_loki("minz-broker-0", RAN_GIT, after)
+        assert alerts.loki("minz-broker-0", SHELL, after) == []
+
 with subtest("L6 broker-audit passes, and reports a changed audit row"):
     clean_audit()
     sql(broker, "UPDATE audit SET at = at + 1 WHERE seq = 1")
