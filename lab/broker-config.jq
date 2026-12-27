@@ -6,6 +6,7 @@ def expect($path; $want):
 expect(["ui_tls", "roots_file"]; [$roots]),
 expect(["ui_tls", "issuer_organization"]; ["Let's Encrypt"]),
 expect(["heartbeat_seconds"]; [null, 0, 300]),
+expect(["dev_executors"]; [null]),
 (if $rollout < 2 then
   expect(["passkeys"]; [[]]),
   expect(["passkey_policy"]; [null])

@@ -507,6 +507,7 @@ in
         accepted 5 '.sensitive_paths = []'
         accepted 6 '.releases = {} | .sensitive_paths = [{}]'
         accepted 7 '.secrets = {}'
+        refused 7 '.dev_executors = {git: {enable: true}}'
         refused 3 '.secrets = {}'
         refused 6 '.secrets = {}'
         refused 1 '.releases = {}'
