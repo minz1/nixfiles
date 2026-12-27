@@ -23,7 +23,8 @@ else empty end),
   expect(["sensitive_paths"]; [null, []])
 else empty end),
 (if $rollout < 5 then
-  expect(["unit_actions"]; [null, []])
+  expect(["unit_actions"]; [null, []]),
+  expect(["leases"]; [null])
 else empty end),
 (if $rollout < 4 then
   expect(["ssh_ca"]; [null]),

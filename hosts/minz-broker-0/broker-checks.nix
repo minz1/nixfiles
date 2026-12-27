@@ -258,6 +258,10 @@ in
                       };
                       "settings require homelab.broker.apiListener".homelab.broker.api.clientCaFile = dummyCa;
                       "requires at least one device-bound passkey".homelab.broker.passkeyPolicy.enforce = true;
+                      "requires homelab.broker.apiListener and homelab.broker.unitActions".homelab.broker.leases.enable =
+                        true;
+                      "maxDurationSeconds must be between 1 and 1800".homelab.broker.leases.maxDurationSeconds = 1801;
+                      "maxUses must be between 1 and 10".homelab.broker.leases.maxUses = 11;
                     }
                   )
               )

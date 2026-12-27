@@ -191,6 +191,7 @@ let
       "api"
       "apiListener"
       "hostKeys"
+      "leases"
       "passkeyPolicy"
       "releases"
       "secrets"
@@ -335,6 +336,7 @@ let
     ++ before 5 (
       when (ca.allowOps or false) "homelab.brokerCa.allowOps is on"
       ++ when ((broker.unitActions or [ ]) != [ ]) "homelab.broker.unitActions isn't empty"
+      ++ when (broker.leases.enable or false) "homelab.broker.leases.enable is on"
       ++ when (
         !lib.elem (target.unitActions or [ ]) [
           [ ]
@@ -498,8 +500,10 @@ in
         refused 3 '.evidence = {}'
         refused 3 '.targets = [{}]'
         accepted 5 '.unit_actions = [{}]'
+        accepted 5 '.unit_actions = [{}] | .leases = {enable: true}'
         refused 1 '.unit_actions = [{}]'
         refused 4 '.unit_actions = [{}]'
+        refused 4 '.leases = {enable: true}'
         accepted 5 '.sensitive_paths = []'
         accepted 6 '.releases = {} | .sensitive_paths = [{}]'
         accepted 7 '.secrets = {}'

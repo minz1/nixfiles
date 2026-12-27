@@ -201,6 +201,13 @@ let
                 ;
             }) cfg.unitActions;
           }
+          // lib.optionalAttrs cfg.leases.enable {
+            leases = {
+              enable = true;
+              max_duration_seconds = cfg.leases.maxDurationSeconds;
+              max_uses = cfg.leases.maxUses;
+            };
+          }
           // lib.optionalAttrs (cfg.sensitivePaths != [ ]) {
             sensitive_paths = map (s: { inherit (s) label paths; }) cfg.sensitivePaths;
           }
@@ -243,6 +250,20 @@ in
   options.homelab.broker = {
     passkeyPolicy = {
       enforce = lib.mkEnableOption "requiring a device-bound hardware passkey for high-risk decisions";
+    };
+
+    leases = {
+      enable = lib.mkEnableOption "scoped time-bounded unit leases for ordinary hosts";
+      maxDurationSeconds = lib.mkOption {
+        type = lib.types.int;
+        default = 1800;
+        description = "Maximum lease duration in seconds (capped at 1800).";
+      };
+      maxUses = lib.mkOption {
+        type = lib.types.int;
+        default = 10;
+        description = "Maximum uses per lease (capped at 10).";
+      };
     };
 
     targets = lib.mkOption {
@@ -841,6 +862,18 @@ in
         {
           assertion = !cfg.passkeyPolicy.enforce || lib.any (k: !(k.backup_eligible or true)) pinnedPasskeys;
           message = "${hostName}: homelab.broker.passkeyPolicy.enforce requires at least one device-bound passkey in common/broker-passkeys.nix";
+        }
+        {
+          assertion = !cfg.leases.enable || (cfg.apiListener && cfg.unitActions != [ ]);
+          message = "${hostName}: homelab.broker.leases.enable requires homelab.broker.apiListener and homelab.broker.unitActions";
+        }
+        {
+          assertion = cfg.leases.maxDurationSeconds >= 1 && cfg.leases.maxDurationSeconds <= 1800;
+          message = "${hostName}: homelab.broker.leases.maxDurationSeconds must be between 1 and 1800";
+        }
+        {
+          assertion = cfg.leases.maxUses >= 1 && cfg.leases.maxUses <= 10;
+          message = "${hostName}: homelab.broker.leases.maxUses must be between 1 and 10";
         }
       ];
 
