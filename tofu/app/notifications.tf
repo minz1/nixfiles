@@ -123,3 +123,26 @@ resource "sonarr_notification_webhook" "mendarr" {
   username = "sonarr"
   password = data.sops_file.sonarr_webhook.data["sonarr_webhook_secret"]
 }
+
+resource "radarr_notification_webhook" "mendarr" {
+  name   = "mendarr"
+  url    = "https://${var.fleet.services["services-caddy"].host}.internal${local.contracts.radarrIngestPath}"
+  method = 1
+
+  on_grab                          = true
+  on_download                      = true
+  on_upgrade                       = true
+  on_rename                        = false
+  on_movie_added                   = false
+  on_movie_delete                  = false
+  on_movie_file_delete             = true
+  on_movie_file_delete_for_upgrade = true
+  on_health_issue                  = false
+  on_health_restored               = false
+  on_application_update            = false
+  on_manual_interaction_required   = true
+  include_health_warnings          = false
+
+  username = "radarr"
+  password = data.sops_file.radarr_webhook.data["radarr_webhook_secret"]
+}

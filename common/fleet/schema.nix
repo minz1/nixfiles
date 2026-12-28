@@ -265,6 +265,7 @@ let
       mendarrPath = mkOption { type = types.str; };
       seerrIngestPath = mkOption { type = types.str; };
       sonarrIngestPath = mkOption { type = types.str; };
+      radarrIngestPath = mkOption { type = types.str; };
       bazarrIngestPath = mkOption { type = types.str; };
       pki = mkOption { type = pki; };
       localPorts = mkOption {

@@ -117,6 +117,7 @@ let
       mendarrPath = "/m";
       seerrIngestPath = "/i";
       sonarrIngestPath = "/s";
+      radarrIngestPath = "/r";
       bazarrIngestPath = "/b";
       pki = {
         certLifetimeHours = 168;

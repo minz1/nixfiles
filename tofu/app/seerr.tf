@@ -144,6 +144,7 @@ resource "seerr_notification_webhook" "mendarr" {
       media_tmdbid          = "{{media_tmdbid}}"
       media_jellyfinMediaId = "{{media_jellyfinMediaId}}"
       reported_by           = "{{reportedBy_username}}"
+      "{{extra}}"           = []
     })
   }
 }

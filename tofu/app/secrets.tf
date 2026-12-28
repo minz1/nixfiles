@@ -34,6 +34,10 @@ data "sops_file" "sonarr_webhook" {
   source_file = "${path.root}/../../secrets/shared/sonarr-webhook.yaml"
 }
 
+data "sops_file" "radarr_webhook" {
+  source_file = "${path.root}/../../secrets/shared/radarr-webhook.yaml"
+}
+
 data "sops_file" "bindery" {
   source_file = "${path.root}/../../secrets/shared/bindery.yaml"
 }

@@ -49,6 +49,7 @@ in
     mendarrPath = "/media";
     seerrIngestPath = "/ingest/seerr";
     sonarrIngestPath = "/ingest/sonarr";
+    radarrIngestPath = "/ingest/radarr";
     bazarrIngestPath = "/ingest/bazarr";
     pki = {
       certLifetimeHours = 168;

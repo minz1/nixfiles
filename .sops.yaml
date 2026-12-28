@@ -208,6 +208,12 @@ creation_rules:
           - *minz-services-0
           - *minz-desktop
 
+  - path_regex: secrets/shared/radarr-webhook\.yaml$
+    key_groups:
+      - age:
+          - *minz-services-0
+          - *minz-desktop
+
   - path_regex: secrets/shared/bazarr-webhook\.yaml$
     key_groups:
       - age:
