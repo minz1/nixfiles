@@ -1,7 +1,6 @@
 { lib, pkgs, ... }:
 {
   imports = [
-    ../../modules/nixos/closure-publisher.nix
     ../../modules/nixos/wsl-common.nix
     ./updates.nix
     ./desktop-link.nix

@@ -512,46 +512,6 @@
         "type": "github"
       }
     },
-    "minz-broker": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798349318,
-        "narHash": "sha256-ziAQT6OFbD+WvtRLvpEAzycYMKq5kMsWaV10Xcdae9E=",
-        "ref": "refs/heads/main",
-        "rev": "9a88bf90d460662fca63667dac1f53cd020e5ee1",
-        "revCount": 46,
-        "type": "git",
-        "url": "ssh://git@git.minz1.com/minz1/minz-broker.git"
-      },
-      "original": {
-        "type": "git",
-        "url": "ssh://git@git.minz1.com/minz1/minz-broker.git"
-      }
-    },
-    "minz-broker-labctl": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798212386,
-        "narHash": "sha256-/2yflSTeLIutj3vpZ+wSYzhy/vnru1mu/FgJ7QX/j5c=",
-        "ref": "refs/heads/main",
-        "rev": "4cb21b9a32d737b5d62367f0c08bb87fe938c5ff",
-        "revCount": 10,
-        "type": "git",
-        "url": "ssh://git@git.minz1.com/minz1/minz-broker-labctl.git"
-      },
-      "original": {
-        "type": "git",
-        "url": "ssh://git@git.minz1.com/minz1/minz-broker-labctl.git"
-      }
-    },
     "nix-topology": {
       "inputs": {
         "flake-parts": "flake-parts_4",
@@ -955,8 +915,6 @@
         "lanzaboote": "lanzaboote",
         "llm-agents": "llm-agents",
         "mendarr": "mendarr",
-        "minz-broker": "minz-broker",
-        "minz-broker-labctl": "minz-broker-labctl",
         "nix-topology": "nix-topology",
         "nixos-anywhere": "nixos-anywhere",
         "nixos-wsl": "nixos-wsl",

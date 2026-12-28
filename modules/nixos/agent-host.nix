@@ -24,33 +24,7 @@ let
       inherit (service) port;
     };
 
-  brokerHost = "minz-broker-0";
-  brokerApiEndpoint = {
-    address = topology.nodes.${brokerHost}.networks.incus_bridge.ip;
-    port = 8443;
-  };
-  brokerDir = "broker";
-  brokerEnvironment = {
-    BROKER_URL = "https://${brokerHost}.internal:${toString brokerApiEndpoint.port}";
-    BROKER_CA = "/etc/ssl/internal-ca.crt";
-    BROKER_CERT = "${home}/${brokerDir}/client.crt";
-    BROKER_KEY = "${home}/${brokerDir}/client.key";
-  };
-  brokerMcpServer = pkgs.writeText "agent-broker-mcp.json" (
-    builtins.toJSON {
-      command = lib.getExe pkgs.brokerctl;
-      args = [ "mcp" ];
-      env = brokerEnvironment;
-    }
-  );
-  brokerMcpInstall = pkgs.writers.writePython3Bin "agent-broker-mcp" {
-    libraries = [ pkgs.python3Packages.tomlkit ];
-    flakeIgnore = [ "E501" ];
-  } (builtins.readFile ../../scripts/agent_broker_mcp.py);
-
-  effectiveEndpoints = lib.unique (
-    cfg.allowedEndpoints ++ lib.optional cfg.allowBrokerApi brokerApiEndpoint
-  );
+  effectiveEndpoints = lib.unique cfg.allowedEndpoints;
 
   egressRules = pkgs.writeText "agent-egress.nft" ''
     table inet agent-egress
@@ -80,8 +54,6 @@ in
 
   options.homelab.agentHost = {
     enable = lib.mkEnableOption "an isolated user and headless T3 Code server for AI agents";
-
-    allowBrokerApi = lib.mkEnableOption "egress from the agent user to the escalation broker's API port";
 
     package = lib.mkOption {
       type = lib.types.package;
@@ -130,14 +102,12 @@ in
           };
         }
       );
-      default =
-        map serviceEndpoint [
-          "attic"
-          "git"
-          "git-ssh"
-        ]
-        ++ lib.optional cfg.allowBrokerApi brokerApiEndpoint;
-      defaultText = lib.literalExpression "the attic, git and git-ssh services in common/services.nix, plus the broker API when allowBrokerApi is enabled";
+      default = map serviceEndpoint [
+        "attic"
+        "git"
+        "git-ssh"
+      ];
+      defaultText = lib.literalExpression "the attic, git and git-ssh services in common/services.nix";
       description = "TCP endpoints exempt from the private network block.";
     };
   };
@@ -267,25 +237,6 @@ in
           ];
         };
       };
-    })
-    (lib.mkIf (cfg.enable && cfg.allowBrokerApi) {
-      networking.hosts.${brokerApiEndpoint.address} = [ "${brokerHost}.internal" ];
-
-      users.users.${user}.packages = [ pkgs.brokerctl ];
-
-      systemd.services.agent-t3 = {
-        path = [ pkgs.brokerctl ];
-        environment = brokerEnvironment;
-        serviceConfig = {
-          StateDirectory = [ "agent-workspace/${brokerDir}" ];
-          ExecStartPre = [ "${lib.getExe brokerMcpInstall} ${brokerMcpServer} ${home}" ];
-        };
-      };
-    })
-    (lib.mkIf (cfg.enable && !cfg.allowBrokerApi) {
-      systemd.services.agent-t3.serviceConfig.ExecStartPre = [
-        "${lib.getExe brokerMcpInstall} --remove ${home}"
-      ];
     })
   ];
 }

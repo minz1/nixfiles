@@ -4,7 +4,6 @@
   fleetJson,
   deploy-rs,
   nixos-anywhere,
-  labMarks,
 }:
 let
   noShebang = f: lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile f);
@@ -85,36 +84,6 @@ let
         p.fleet-cli
       ];
     };
-    broker-agent-enroll = mkScript "broker-agent-enroll" {
-      runtimeInputs = [
-        coreutils
-        git
-        gnugrep
-        openssl
-      ];
-    };
-    broker-audit = mkScript "broker-audit" {
-      runtimeInputs = [
-        coreutils
-        openssh
-        python3
-        p.fleet-cli
-      ];
-      runtimeEnv.BROKER_AUDIT = ./broker_audit.py;
-    };
-    broker-lab = mkScript "broker-lab" {
-      runtimeInputs = [
-        bash
-        coreutils
-        findutils
-        gawk
-        git
-        gnugrep
-        jq
-        procps
-      ];
-      runtimeEnv.LAB_MARKS = writeText "lab-marks" (lib.concatLines labMarks);
-    };
     ci-affected-hosts = mkScript "ci-affected-hosts" {
       runtimeInputs = [
         curl
@@ -150,16 +119,6 @@ let
         p.fleet-cli
       ];
     };
-    deploy-adopt = mkScript "deploy-adopt" {
-      runtimeInputs = [
-        coreutils
-        git
-        gnugrep
-        jq
-        openssh
-        p.fleet-cli
-      ];
-    };
     deploy-phased = mkScript "deploy-phased" {
       bashOptions = noErrexit;
       runtimeInputs = [
@@ -176,12 +135,8 @@ let
     deploy-retry = mkScript "deploy-retry" {
       runtimeInputs = [
         coreutils
-        (deploy-rs.overrideAttrs (old: {
-          patches = (old.patches or [ ]) ++ [ ./deploy-rs-sudo-override.patch ];
-        }))
+        deploy-rs
         git
-        gnugrep
-        jq
         p.fleet-cli
       ];
     };
@@ -210,36 +165,11 @@ let
     media-api-remote = mkScript "media-api-remote" {
       runtimeInputs = [ p.fleet-cli ];
     };
-    minz-broker-govulncheck = mkScript "minz-broker-govulncheck" {
-      runtimeInputs = [
-        govulncheck
-        minz-broker.go
-      ];
-      runtimeEnv.BROKER_SOURCE = "${minz-broker.src}";
-    };
-    publisher-token-install = mkScript "publisher-token-install" {
-      runtimeInputs = [
-        coreutils
-        git
-        jq
-        sops
-      ];
-    };
     reboot-fleet = mkScript "reboot-fleet" {
       bashOptions = noErrexit;
       runtimeInputs = [
         coreutils
         p.deploy-wait-healthy
-        p.fleet-cli
-      ];
-    };
-    release = mkScript "release" {
-      runtimeInputs = [
-        coreutils
-        git
-        gnugrep
-        jq
-        openssh
         p.fleet-cli
       ];
     };
@@ -309,15 +239,10 @@ in
           bash arr-indexer-rss-off.test.sh
           bash attic-push-local.test.sh
           bash b2-mirror.test.sh
-          bash broker-agent-enroll.test.sh
-          bash broker-lab.test.sh
-          bash broker-recover.test.sh
-          bash broker-release-manifest.test.sh
           bash ci-affected-hosts.test.sh
           bash commit-msg-check.test.sh
           bash decypharr-custom-repair.test.sh
           bash decypharr-metrics.test.sh
-          bash deploy-adopt.test.sh
           bash deploy-phased.test.sh
           bash deploy-retry.test.sh
           bash drift-metrics.test.sh
@@ -325,8 +250,6 @@ in
           bash forgejo-advisory-check.test.sh
           bash health-check.test.sh
           bash media-api.test.sh
-          bash publisher-token-install.test.sh
-          bash release.test.sh
           bash secrets-copy.test.sh
           bash router/adguard-querylog.test.sh
           bash smart-metrics.test.sh
@@ -401,7 +324,6 @@ in
               ps.flake8
               ps.ldap3
               ps.pyyaml
-              ps.tomlkit
             ]))
           ];
         }

@@ -23,7 +23,6 @@ let
       "opkssh"
       "audiobookshelf"
       "bindery"
-      "broker"
     ])
     ++ [ "forgejo" ];
   oidcBackchannelPaths =

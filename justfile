@@ -2,16 +2,11 @@ mod admin "just/admin.just"
 mod bootstrap "just/bootstrap.just"
 mod ci "just/ci.just"
 mod deploy "just/deploy.just"
-mod lab "just/lab.just"
 mod media "just/media.just"
 mod tofu "just/tofu.just"
 
 sops-edit node:
     sops secrets/{{ node }}.yaml
-
-[doc("Sign HEAD as the next release for the named hosts, or for every brokered host, and push the tag.")]
-release *args:
-    nix run "{{ justfile_directory() }}#release" -- {{ args }}
 
 setup-dev-ca:
     sudo rm -f /usr/local/share/ca-certificates/minz-pki-0-root.crt

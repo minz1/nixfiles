@@ -10,15 +10,8 @@ let
   stepCaPort = topology.services.step-ca.port;
   caSettings = builtins.fromJSON (builtins.readFile ./ca.json);
   certLifetime = "${toString topology.contracts.pki.certLifetimeHours}h";
-  brokerCa = config.homelab.brokerCa;
-  brokerSsh = (import ./broker-ssh.nix { inherit lib topology; }).provisioner brokerCa.jwk;
 in
 {
-  imports = [
-    ./broker-ca.nix
-    ./broker-evidence.nix
-  ];
-
   system.stateVersion = "25.11";
 
   homelab.opkssh.enable = false;
@@ -47,39 +40,31 @@ in
     enable = true;
     address = "0.0.0.0";
     port = stepCaPort;
-    settings =
-      caSettings
-      // {
-        root = "/etc/step-ca/certs/root_ca.crt";
-        crt = "/etc/step-ca/certs/intermediate_ca.crt";
-        key = config.sops.secrets.step_ca_intermediate_key.path;
-        db = {
-          type = "badgerv2";
-          dataSource = "/var/lib/step-ca/db";
-          badgerFileLoadingMode = "";
-        };
-        authority = caSettings.authority // {
-          provisioners =
-            map (
-              p:
-              if p.type == "ACME" then
-                p
-                // {
-                  claims = {
-                    defaultTLSCertDuration = certLifetime;
-                    maxTLSCertDuration = certLifetime;
-                  };
-                }
-              else
-                p
-            ) caSettings.authority.provisioners
-            ++ lib.optional brokerCa.enable brokerSsh;
-        };
-      }
-      // lib.optionalAttrs brokerCa.enable {
-        logger.format = "json";
-        ssh.userKey = "/run/credentials/step-ca.service/ssh_user_ca";
+    settings = caSettings // {
+      root = "/etc/step-ca/certs/root_ca.crt";
+      crt = "/etc/step-ca/certs/intermediate_ca.crt";
+      key = config.sops.secrets.step_ca_intermediate_key.path;
+      db = {
+        type = "badgerv2";
+        dataSource = "/var/lib/step-ca/db";
+        badgerFileLoadingMode = "";
       };
+      authority = caSettings.authority // {
+        provisioners = map (
+          p:
+          if p.type == "ACME" then
+            p
+            // {
+              claims = {
+                defaultTLSCertDuration = certLifetime;
+                maxTLSCertDuration = certLifetime;
+              };
+            }
+          else
+            p
+        ) caSettings.authority.provisioners;
+      };
+    };
     intermediatePasswordFile = config.sops.secrets.step_ca_password.path;
   };
 

@@ -14,10 +14,6 @@ let
   keyDirs = [
     "ssh/authorized_keys.d"
     "opk"
-  ]
-  ++ lib.optionals (config.homelab.brokerTarget.enable or false) [
-    "ssh/broker_ca"
-    "ssh/broker_principals"
   ];
   keyFiles =
     lib.mapAttrs' (name: file: lib.nameValuePair "/etc/${name}" "${file.source}") (

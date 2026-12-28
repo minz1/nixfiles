@@ -15,30 +15,7 @@ DESKTOP_ONLY = (
     "secrets/incus-client.yaml",
     "secrets/shared/providers.yaml",
     "secrets/attic-push.env",
-    "secrets/closure-publisher.env",
 )
-BROKER_HOST = "minz-broker-0"
-BROKER_HOST_FILE = f"secrets/{BROKER_HOST}.yaml"
-BROKER_RPC = "minz-broker-0-rpc"
-BROKER_READABLE = ()
-BROKER_FORBIDDEN = (
-    "secrets/ca.yaml",
-    "secrets/tofu.env",
-    "secrets/incus-client.yaml",
-    "secrets/attic-push.env",
-    "secrets/closure-publisher.env",
-    "secrets/shared/providers.yaml",
-    "secrets/shared/restic.yaml",
-    "secrets/shared/forgejo.yaml",
-    "secrets/minz-home-nix-0.yaml",
-    "secrets/minz-pki-0.yaml",
-    "secrets/minz-authentik-0.yaml",
-    "secrets/minz-broker-0.yaml",
-    "secrets/minz-attic-0.yaml",
-    "secrets/minz-vultr-nix-0.yaml",
-    "secrets/minz-vultr-nix-1.yaml",
-)
-CONTROL_PLANE = "control-plane"
 OTHER_KEY_TYPES = ("pgp", "kms", "gcp_kms", "azure_kv", "azure_keyvault", "hc_vault", "hc_vault_transit_uri", "hckms")
 DOTENV_RECIPIENT = re.compile(r"^sops_age__list_\d+__map_recipient=(.*)$", re.MULTILINE)
 DOTENV_OTHER = re.compile(r"^sops_(%s|key_groups)__" % "|".join(OTHER_KEY_TYPES), re.MULTILINE)
@@ -227,7 +204,7 @@ def deployed_hosts(nodes):
     return sorted(name for name, node in nodes.items() if node["kind"] != "device" and node["hasConfig"])
 
 
-def check_anchors(root, nodes, names):
+def check_anchors(names):
     problems = []
     holders = {}
     for name, key in names.items():
@@ -235,54 +212,7 @@ def check_anchors(root, nodes, names):
     for sharing in holders.values():
         if len(sharing) > 1:
             problems.append(f".sops.yaml: {', '.join(sorted(sharing))} must not share a key")
-    for name in sorted(names):
-        if name.startswith(BROKER_HOST) and name not in (BROKER_HOST, BROKER_RPC):
-            problems.append(f".sops.yaml: anchor {name} looks like a broker key, only {BROKER_HOST} and {BROKER_RPC} may")
-    if BROKER_HOST not in names and (BROKER_HOST in deployed_hosts(nodes) or (root / BROKER_HOST_FILE).exists()):
-        problems.append(f".sops.yaml: no key anchored as {BROKER_HOST}")
-    if BROKER_RPC not in names and BROKER_READABLE:
-        problems.append(f".sops.yaml: no key anchored as {BROKER_RPC}")
     return problems
-
-
-def exact_regexes(relative):
-    regex = re.escape(relative).replace(r"\-", "-") + "$"
-    return {regex, "^" + regex}
-
-
-def check_broker_access(nodes, names, rules, rule_keys, file_keys):
-    problems = []
-    denied = {name for name, node in nodes.items() if CONTROL_PLANE in node.get("roles", [])}
-    denied_keys = {names[name] for name in denied if name in names}
-
-    def reaches_denied_host(relative):
-        keys = {*rule_keys.get(first_rule(rules, relative), []), *file_keys.get(relative, [])}
-        return bool(keys & denied_keys)
-
-    forbidden = {*BROKER_FORBIDDEN, *(f"secrets/{name}.yaml" for name in denied)}
-    forbidden |= {relative for relative in {*file_keys, *BROKER_READABLE} if reaches_denied_host(relative)}
-    for relative in sorted(forbidden & set(BROKER_READABLE)):
-        problems.append(f"{relative} is in BROKER_READABLE, but the broker may never read it")
-
-    for name, readable in ((BROKER_HOST, {BROKER_HOST_FILE}), (BROKER_RPC, set(BROKER_READABLE) - forbidden)):
-        key = names.get(name)
-        if key is None:
-            continue
-        for index, keys in rule_keys.items():
-            regex = rules[index].get("path_regex")
-            if key in keys and not any(regex in exact_regexes(relative) for relative in readable):
-                problems.append(
-                    f".sops.yaml rule {regex or index} includes {name}, but is not the exact rule of a file {name} may read"
-                )
-        for relative, keys in file_keys.items():
-            if key in keys and relative not in readable:
-                problems.append(f"{relative} is encrypted to {name}, which may not read it")
-    return problems
-
-
-def absent_broker_keys(root):
-    names, _ = parse_policy((root / ".sops.yaml").read_text(encoding="utf-8"))
-    return [name for name in (BROKER_HOST, BROKER_RPC) if name not in names]
 
 
 def check(root, nodes):
@@ -290,7 +220,7 @@ def check(root, nodes):
         names, rules = parse_policy((root / ".sops.yaml").read_text(encoding="utf-8"))
     except PolicyError as error:
         return [f".sops.yaml {error}"]
-    problems = check_anchors(root, nodes, names)
+    problems = check_anchors(names)
     labels = {key: name for name, key in names.items()}
 
     def describe(recipients):
@@ -333,8 +263,7 @@ def check(root, nodes):
             return [desktop]
         host = re.fullmatch(r"secrets/([^/]+)\.yaml", relative)
         if host and (host[1] in nodes or host[1] in names):
-            readers = [host[1], BROKER_RPC] if relative in BROKER_READABLE else [host[1]]
-            return sorted([desktop, *(names.get(name, f"<no key anchored as {name}>") for name in readers)])
+            return sorted([desktop, names.get(host[1], f"<no key anchored as {host[1]}>")])
         return None
 
     def check_rule(relative):
@@ -357,14 +286,12 @@ def check(root, nodes):
     for relative in sorted(known - set(relatives)):
         check_rule(relative)
 
-    file_keys = {}
     for relative, path in relatives.items():
         try:
             if path.suffix == ".crt":
                 check_certificate(path)
                 continue
             actual = sorted(file_recipients(path))
-            file_keys[relative] = actual
         except PolicyError as error:
             problems.append(f"{relative} {error}")
             continue
@@ -385,7 +312,7 @@ def check(root, nodes):
             problems.append(
                 f"{relative} is encrypted to {describe(actual)}, but its rule says {describe(allowed[index])}; {hint}"
             )
-    return problems + check_broker_access(nodes, names, rules, allowed, file_keys)
+    return problems
 
 
 def main(argv=None):
@@ -399,8 +326,6 @@ def main(argv=None):
         print(problem, file=sys.stderr)
     if problems:
         return 1
-    for name in absent_broker_keys(options.root):
-        print(f"{name}: not created yet")
     print("sops policy: ok")
     return 0
 
