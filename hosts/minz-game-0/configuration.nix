@@ -258,6 +258,38 @@ let
     '';
   };
 
+  dailyRestart = pkgs.writeShellApplication {
+    name = "atm10ultimate-daily-restart";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.systemd
+      pkgs.mcrcon
+    ];
+    text = ''
+      unit=atm10ultimate.service
+      [ "$(systemctl is-active "$unit")" = active ] || exit 0
+      MCRCON_PASS=$(< "$CREDENTIALS_DIRECTORY/rcon_password")
+      export MCRCON_PASS
+      announce() {
+        mcrcon -H 127.0.0.1 -P ${toString rconPort} "tellraw @a {\"text\":\"$1\"}" >/dev/null || true
+      }
+      announce "Server restarting in 5 minutes."
+      sleep 240
+      [ "$(systemctl is-active "$unit")" = active ] || exit 0
+      announce "Server restarting in 1 minute."
+      sleep 55
+      [ "$(systemctl is-active "$unit")" = active ] || exit 0
+      announce "Server restarting in 5..."
+      sleep 1
+      for n in 4 3 2 1; do
+        announce "$n..."
+        sleep 1
+      done
+      mcrcon -H 127.0.0.1 -P ${toString rconPort} "save-all flush" >/dev/null || true
+      systemctl restart "$unit"
+    '';
+  };
+
   packFetch = pkgs.writeShellApplication {
     name = "atm10ultimate-pack-fetch";
     runtimeInputs = [
@@ -488,6 +520,25 @@ in
     };
   };
 
+  systemd.services.atm10ultimate-daily-restart = {
+    description = "Announce countdown and restart ATM10 Ultimate daily";
+    after = [ "atm10ultimate.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = lib.getExe dailyRestart;
+      LoadCredential = [ "rcon_password:${config.sops.secrets.rcon_password.path}" ];
+      TimeoutStartSec = "25min";
+    };
+  };
+
+  systemd.timers.atm10ultimate-daily-restart = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*-*-* 04:55:00 America/New_York";
+      AccuracySec = "1s";
+    };
+  };
+
   systemd.services.atm10ultimate-pack = {
     description = "Fetch the pinned ATM10 Ultimate pack zip from Forgejo";
     after = [ "network-online.target" ];
@@ -566,6 +617,7 @@ in
       environmentFiles = [ config.sops.templates.mc-env.path ];
       # itzg healthcheck fires during modpack download causing false failures.
       podmanArgs = [ "--no-healthcheck" ];
+      stopTimeout = 60;
     };
     serviceConfig = {
       # + runs as root; the JVM's UID must own config/ or mods can't write their configs.
@@ -576,6 +628,7 @@ in
       ];
       RestartSec = "30s";
       TimeoutStartSec = "15min";
+      TimeoutStopSec = "90s";
     };
     unitConfig = {
       After = [
